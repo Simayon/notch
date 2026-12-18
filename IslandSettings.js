@@ -8,7 +8,7 @@
 // type: "bool" | "enum" | "int" | "string" | "tristate" (unset/true/false)
 //       | "weekday" (unset/1..7) | "cities" ([{name, zone}])
 
-var SECTIONS = ["general", "look", "open", "bar", "world", "agenda", "focus", "notify", "system"]
+var SECTIONS = ["general", "look", "corner", "open", "bar", "world", "agenda", "focus", "notify", "system"]
 
 var SCHEMA = [
   { key: "language", type: "enum", options: ["", "en", "es", "pt"], def: "", section: "general" },
@@ -31,12 +31,26 @@ var SCHEMA = [
   { key: "motionStyle", type: "enum", options: ["liquid", "soft", "minimal"], def: "liquid", section: "look" },
   { key: "lyricsSide", type: "enum", options: ["right", "left"], def: "right", section: "look" },
   { key: "cornerMode", type: "bool", def: false, section: "look" },
-  { key: "cornerDroplet", type: "bool", def: false, section: "look" },
-  { key: "cornerStyle", type: "enum", options: ["smart", "dashboard", "rings"], def: "smart", section: "look" },
-  { key: "cornerLyrics", type: "enum", options: ["center", "above"], def: "center", section: "look" },
+  { key: "cornerDroplet", type: "bool", def: false, section: "corner" },
+  { key: "cornerStyle", type: "enum", options: ["smart", "dashboard", "rings"], def: "smart", section: "corner" },
+  { key: "cornerExpand", type: "enum", options: ["side", "down", "list"], def: "side", section: "corner" },
+  { key: "cornerLyrics", type: "enum", options: ["center", "above"], def: "center", section: "corner" },
+  { key: "cornerSize", type: "enum", options: ["small", "regular", "large"], def: "regular", section: "corner" },
+  { key: "cornerLabel", type: "bool", def: true, section: "corner" },
+  { key: "ringLabel", type: "bool", def: false, section: "corner" },
+  { key: "cornerHold", type: "int", min: 0, max: 2000, step: 100, def: 400, section: "corner" },
+  { key: "cornerMarginX", type: "int", min: 0, max: 80, step: 2, def: 0, section: "corner" },
+  { key: "cornerMarginY", type: "int", min: 0, max: 80, step: 2, def: 0, section: "corner" },
+  { key: "ringBattery", type: "bool", def: true, section: "corner" },
+  { key: "ringActivity", type: "bool", def: true, section: "corner" },
+  { key: "ringVolume", type: "bool", def: true, section: "corner" },
+  { key: "ringBluetooth", type: "bool", def: true, section: "corner" },
+  { key: "ringWifi", type: "bool", def: true, section: "corner" },
+  { key: "statusBattery", type: "enum", options: ["inside", "beside"], def: "inside", section: "look" },
+  { key: "statusAlerts", type: "enum", options: ["badge", "bell"], def: "badge", section: "look" },
   { key: "statusSurface", type: "enum", options: ["bar", "black", "glass"], def: "bar", section: "look" },
   { key: "statusOrder", type: "string", def: "wifi speed bluetooth clock alerts volume caps battery", section: "look" },
-  { key: "statusSpeed", type: "enum", options: ["always", "transfer", "hover"], def: "transfer", section: "look" },
+  { key: "statusSpeed", type: "enum", options: ["always", "transfer", "hover", "off"], def: "transfer", section: "look" },
   { key: "statusFullscreen", type: "enum", options: ["all", "critical", "off"], def: "all", section: "look" },
   { key: "statusPreview", type: "enum", options: ["normal", "icon", "app", "custom"], def: "normal", section: "notify" },
   { key: "statusPrivate", type: "string", def: "", section: "notify" },
@@ -99,7 +113,7 @@ var SCHEMA = [
 // Nerd Font glyphs for the sidebar.
 var SECTION_ICONS = {
   general: String.fromCodePoint(0xF0493), look: String.fromCodePoint(0xF03D8),
-  open: String.fromCodePoint(0xF0CFD), bar: String.fromCodePoint(0xF0379),
+  corner: String.fromCodePoint(0xF0E8F), open: String.fromCodePoint(0xF0CFD), bar: String.fromCodePoint(0xF0379),
   world: String.fromCodePoint(0xF059F), agenda: String.fromCodePoint(0xF00ED),
   focus: String.fromCodePoint(0xF051B), notify: String.fromCodePoint(0xF009A),
   system: String.fromCodePoint(0xF061A)
@@ -116,8 +130,14 @@ var GROUPS = {
   look: [
     { id: "island", keys: ["openWidth", "floating", "blur", "animations", "motionStyle"] },
     { id: "idle", keys: ["idleNotch", "idleIcon", "idleIconTint", "idleMotion"] },
-    { id: "strip", keys: ["statusStrip", "statusSurface", "statusOrder", "statusSpeed", "statusFullscreen", "lyricsSide"] },
-    { id: "corner", keys: ["cornerMode", "cornerLyrics", "cornerDroplet", "cornerStyle", "@cornerPreview"] }
+    { id: "strip", keys: ["statusStrip", "statusSurface", "statusOrder", "statusSpeed", "statusBattery", "statusAlerts", "statusFullscreen", "lyricsSide"] },
+    { id: "corner", keys: ["cornerMode"] }
+  ],
+  corner: [
+    { id: "cplace", keys: ["cornerLyrics", "cornerMarginX", "cornerMarginY"] },
+    { id: "cdroplet", keys: ["cornerDroplet", "cornerExpand", "cornerHold", "cornerSize"] },
+    { id: "cface", keys: ["cornerStyle", "cornerLabel", "ringLabel", "@cornerPreview"] },
+    { id: "crings", keys: ["ringBattery", "ringActivity", "ringVolume", "ringBluetooth", "ringWifi"] }
   ],
   open: [
     { id: "opening", keys: ["hoverOpen", "hoverDelay", "keyboard", "peekDuration"] },
@@ -153,7 +173,11 @@ var NEEDS = {
   statusSpeed: { key: "statusStrip" }, statusFullscreen: { key: "statusStrip" },
   lyricsSide: { key: "statusStrip" }, cornerMode: { key: "statusStrip" },
   cornerLyrics: { key: "cornerMode" }, cornerDroplet: { key: "cornerMode" },
-  cornerStyle: { key: "cornerDroplet" },
+  cornerStyle: { key: "cornerDroplet" }, cornerExpand: { key: "cornerDroplet" },
+  cornerSize: { key: "cornerDroplet" }, cornerLabel: { key: "cornerStyle", value: "smart" }, ringLabel: { key: "cornerStyle", value: "rings" }, cornerHold: { key: "cornerDroplet" },
+  ringBattery: { key: "cornerStyle", value: "rings" }, ringActivity: { key: "cornerStyle", value: "rings" },
+  ringVolume: { key: "cornerStyle", value: "rings" }, ringBluetooth: { key: "cornerStyle", value: "rings" },
+  ringWifi: { key: "cornerStyle", value: "rings" },
   forecast: { key: "weather" }, units: { key: "weather" },
   notifyHistoryLimit: { key: "notifyHistory" },
   notifyBody: { key: "notifications", value: "island" }, notifyBadge: { key: "notifications", value: "island" },

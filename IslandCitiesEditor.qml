@@ -14,6 +14,8 @@ import "IslandCities.js" as IslandCities
 // island control.
 Column {
   id: root
+  // The font for its text; the settings window passes a readable sans.
+  property string uiFamily: Style.font.family
 
   required property var island
   property var cities: []
@@ -84,7 +86,7 @@ Column {
           elide: Text.ElideRight
           text: cityRow.modelData.name
           color: root.textColor
-          font.family: Style.font.family
+          font.family: root.uiFamily
           font.pixelSize: Style.font.bodySmall
           font.bold: true
         }
@@ -93,7 +95,7 @@ Column {
           elide: Text.ElideRight
           text: cityRow.modelData.zone
           color: root.dimColor
-          font.family: Style.font.family
+          font.family: root.uiFamily
           font.pixelSize: Style.font.caption
         }
       }
@@ -195,7 +197,7 @@ Column {
           text: modelData
           color: root.textColor
           elide: Text.ElideRight
-          font.family: Style.font.family
+          font.family: root.uiFamily
           font.pixelSize: Style.font.bodySmall
         }
 
@@ -214,7 +216,7 @@ Column {
       visible: zoneField.editing && root.matches.length === 0
       text: root.tr("cities_noMatches")
       color: root.dimColor
-      font.family: Style.font.family
+      font.family: root.uiFamily
       font.pixelSize: Style.font.caption
     }
   }

@@ -8,6 +8,10 @@ import "IslandModel.js" as IslandModel
 // Tab reaches it, ← and → pick the neighbour.
 Rectangle {
   id: root
+  // The font for its text; the settings window passes a readable sans.
+  property string uiFamily: Style.font.family
+  property int textSize: Style.font.caption
+  property real chipHeight: Style.space(20)
 
   property var options: []
   property var value: null
@@ -61,7 +65,7 @@ Rectangle {
         readonly property bool active: JSON.stringify(modelData.value) === JSON.stringify(root.value)
         implicitWidth: label.implicitWidth + 2 * Style.spacing.lg
         width: Math.min(implicitWidth, row.width)
-        height: Style.space(20)
+        height: root.chipHeight
         radius: Style.space(6)
         color: active ? Util.alpha(Commons.Color.accent, 0.22)
           : Util.alpha(Commons.Color.bar.text, mouse.containsMouse ? 0.08 : 0)
@@ -81,9 +85,9 @@ Rectangle {
           elide: Text.ElideRight
           color: chip.active ? Commons.Color.accent : Commons.Color.bar.text
           opacity: chip.active || mouse.containsMouse ? 1 : 0.78
-          font.family: Style.font.family
-          font.pixelSize: Style.font.caption
-          font.bold: chip.active
+          font.family: root.uiFamily
+          font.pixelSize: root.textSize
+          font.weight: chip.active ? Font.DemiBold : Font.Medium
         }
         MouseArea {
           id: mouse

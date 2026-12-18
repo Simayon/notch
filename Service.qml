@@ -177,10 +177,20 @@ Item {
   // when cycling formats), applied locally first so the page reacts on the
   // click; the shell.json watcher closes the loop. Without that API, the
   // CLI writes one key at a time.
+  // Settings that can hold a private link are never put on a command line
+  // (anyone on the machine can read arguments); without the inline writer
+  // they are not saved from here, and the page says how to set them.
+  readonly property var privateKeys: ["icsSources"]
+  property bool privateBlocked: false
   function saveSetting(key, value) {
     var entry = IslandSettings.withValue(settings, key, value, pluginId)
     if (caps.persist) {
+      privateBlocked = false
       writeEntry(entry)
+      return
+    }
+    if (privateKeys.indexOf(key) >= 0) {
+      privateBlocked = true
       return
     }
     settings = entry

@@ -21,7 +21,7 @@ Item {
   readonly property var need: IslandSettings.needOf(key)
   readonly property bool available: !need || island.cfg[need.key] === need.value
   readonly property real padX: Style.space(16)
-  readonly property real padY: Style.space(11)
+  readonly property real padY: Style.space(13)
   readonly property real inner: Math.max(0, width - 2 * padX)
   // Wide controls and long text fields get their own line under the name.
   readonly property bool wideField: spec.key === "statusOrder" || spec.key === "icsSources" || spec.key === "agendaCommand"
@@ -38,14 +38,15 @@ Item {
     x: row.padX
     y: row.stacked ? row.padY : (row.height - height) / 2
     width: row.stacked ? row.inner : Math.max(0, row.inner - control.width - Style.spacing.xl)
-    spacing: Style.space(2)
+    spacing: Style.space(3)
     Text {
       width: parent.width
       text: row.view.tr("set_" + row.key)
       color: row.view.textColor
       elide: Text.ElideRight
-      font.family: Style.font.family
-      font.pixelSize: Style.font.body
+      font.family: row.view.uiFont
+      font.pixelSize: row.view.labelSize
+      font.weight: Font.Medium
     }
     Text {
       width: parent.width
@@ -53,17 +54,21 @@ Item {
       text: visible ? row.view.tr(row.hintKey) : ""
       color: row.view.dimColor
       wrapMode: Text.WordWrap
-      font.family: Style.font.family
-      font.pixelSize: Style.font.caption
+      lineHeight: 1.2
+      font.family: row.view.uiFont
+      font.pixelSize: row.view.hintSize
     }
     Text {
       width: parent.width
       visible: !row.available
-      text: visible ? row.view.tr("settings_needs", row.view.tr("set_" + row.need.key)) : ""
+      text: !visible ? "" : row.need.value === true
+        ? row.view.tr("settings_needs", row.view.tr("set_" + row.need.key))
+        : row.view.tr("settings_needsValue", row.view.tr("set_" + row.need.key)).replace("%2", row.view.tr("opt_" + row.need.value))
       color: Commons.Color.accent
       wrapMode: Text.WordWrap
-      font.family: Style.font.family
-      font.pixelSize: Style.font.caption
+      font.family: row.view.uiFont
+      font.pixelSize: row.view.hintSize
+      font.weight: Font.Medium
     }
   }
 
@@ -104,6 +109,7 @@ Item {
   Component {
     id: stepperComp
     IslandStepper {
+      uiFamily: row.view.uiFont
       label: row.view.tr("set_" + row.key)
       value: row.value
       from: row.spec.min
@@ -141,6 +147,7 @@ Item {
         }
       }
       IslandStepper {
+        uiFamily: row.view.uiFont
         anchors.verticalCenter: parent.verticalCenter
         label: row.view.tr("set_idleIcon")
         text: picker.shown.length > 22 ? picker.shown.slice(0, 21) + "…" : picker.shown
@@ -159,6 +166,9 @@ Item {
   Component {
     id: segmentComp
     IslandSegment {
+      uiFamily: row.view.uiFont
+      textSize: Style.font.body
+      chipHeight: Style.space(26)
       maxWidth: row.inner
       label: row.view.tr("set_" + row.key)
       options: row.view.optionsFor(row.spec)
@@ -172,6 +182,7 @@ Item {
   Component {
     id: citiesComp
     IslandCitiesEditor {
+      uiFamily: row.view.uiFont
       island: row.island
       width: row.inner
       cities: row.value
@@ -181,6 +192,7 @@ Item {
   Component {
     id: fieldComp
     IslandField {
+      uiFamily: row.view.uiFont
       island: row.island
       label: row.view.tr("set_" + row.key)
       revertOnLeave: true

@@ -8,6 +8,8 @@ import qs.Commons as Commons
 // Tab reaches it too, on a pinned island, and Tab leaves it.
 Rectangle {
   id: root
+  // The font for its text; the settings window passes a readable sans.
+  property string uiFamily: Style.font.family
 
   required property var island
   property string text: ""
@@ -69,7 +71,7 @@ Rectangle {
     color: Commons.Color.bar.text
     selectionColor: Util.alpha(Commons.Color.accent, 0.4)
     selectedTextColor: Commons.Color.bar.text
-    font.family: Style.font.family
+    font.family: root.uiFamily
     font.pixelSize: Style.font.bodySmall
     selectByMouse: true
     activeFocusOnTab: root.visible

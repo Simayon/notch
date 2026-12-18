@@ -83,7 +83,26 @@
       "statusSpeed": "transfer",
       "statusFullscreen": "all",
       "statusPreview": "normal",
-      "statusPrivate": ""
+      "statusPrivate": "",
+      "cornerMode": false,
+      "cornerDroplet": false,
+      "cornerStyle": "smart",
+      "cornerExpand": "side",
+      "cornerLyrics": "center",
+      "cornerSize": "regular",
+      "cornerLabel": true,
+      "ringLabel": false,
+      "cornerHold": 400,
+      "cornerMarginX": 0,
+      "cornerMarginY": 0,
+      "ringBattery": true,
+      "ringActivity": true,
+      "ringVolume": true,
+      "ringBluetooth": true,
+      "ringWifi": true,
+      "statusBattery": "inside",
+      "statusAlerts": "badge",
+      "weather": false
     },
     "schema": [
       {
@@ -588,12 +607,13 @@
       {
         "key": "statusSpeed",
         "type": "enum",
+        "label": "Download speed",
         "options": [
           "always",
           "transfer",
-          "hover"
+          "hover",
+          "off"
         ],
-        "label": "Download speed",
         "defaultValue": "transfer"
       },
       {
@@ -624,6 +644,156 @@
         "type": "string",
         "label": "Icon-only apps",
         "defaultValue": ""
+      },
+      {
+        "key": "cornerMode",
+        "type": "boolean",
+        "label": "Corner mode",
+        "defaultValue": false
+      },
+      {
+        "key": "cornerDroplet",
+        "type": "boolean",
+        "label": "Corner droplet",
+        "defaultValue": false
+      },
+      {
+        "key": "cornerStyle",
+        "type": "enum",
+        "label": "Droplet style",
+        "options": [
+          "smart",
+          "dashboard",
+          "rings"
+        ],
+        "defaultValue": "smart"
+      },
+      {
+        "key": "cornerExpand",
+        "type": "enum",
+        "label": "Droplet opens",
+        "options": [
+          "side",
+          "down",
+          "list"
+        ],
+        "defaultValue": "side"
+      },
+      {
+        "key": "cornerLyrics",
+        "type": "enum",
+        "label": "Corner lyrics position",
+        "options": [
+          "center",
+          "above"
+        ],
+        "defaultValue": "center"
+      },
+      {
+        "key": "cornerSize",
+        "type": "enum",
+        "label": "Droplet size",
+        "options": [
+          "small",
+          "regular",
+          "large"
+        ],
+        "defaultValue": "regular"
+      },
+      {
+        "key": "cornerLabel",
+        "type": "boolean",
+        "label": "Value beside the ring (Smart)",
+        "defaultValue": true
+      },
+      {
+        "key": "ringLabel",
+        "type": "boolean",
+        "label": "Count beside the rings",
+        "defaultValue": false
+      },
+      {
+        "key": "cornerHold",
+        "type": "integer",
+        "label": "Stays open after you leave",
+        "min": 0,
+        "max": 2000,
+        "step": 100,
+        "defaultValue": 400
+      },
+      {
+        "key": "cornerMarginX",
+        "type": "integer",
+        "label": "Distance from the screen edge",
+        "min": 0,
+        "max": 80,
+        "step": 2,
+        "defaultValue": 0
+      },
+      {
+        "key": "cornerMarginY",
+        "type": "integer",
+        "label": "Distance below the bar",
+        "min": 0,
+        "max": 80,
+        "step": 2,
+        "defaultValue": 0
+      },
+      {
+        "key": "ringBattery",
+        "type": "boolean",
+        "label": "Battery ring",
+        "defaultValue": true
+      },
+      {
+        "key": "ringActivity",
+        "type": "boolean",
+        "label": "Timer and music ring",
+        "defaultValue": true
+      },
+      {
+        "key": "ringVolume",
+        "type": "boolean",
+        "label": "Volume ring",
+        "defaultValue": true
+      },
+      {
+        "key": "ringBluetooth",
+        "type": "boolean",
+        "label": "Bluetooth half ring",
+        "defaultValue": true
+      },
+      {
+        "key": "ringWifi",
+        "type": "boolean",
+        "label": "Wi-Fi in the centre",
+        "defaultValue": true
+      },
+      {
+        "key": "statusBattery",
+        "type": "enum",
+        "label": "Battery percentage",
+        "options": [
+          "inside",
+          "beside"
+        ],
+        "defaultValue": "inside"
+      },
+      {
+        "key": "statusAlerts",
+        "type": "enum",
+        "label": "Notification count",
+        "options": [
+          "badge",
+          "bell"
+        ],
+        "defaultValue": "badge"
+      },
+      {
+        "key": "weather",
+        "type": "boolean",
+        "label": "Weather",
+        "defaultValue": false
       }
     ]
   }

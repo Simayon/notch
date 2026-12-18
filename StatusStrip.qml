@@ -10,7 +10,7 @@ import Quickshell.Services.UPower
 import qs.Commons
 import qs.Commons as Commons
 
-Row {
+Grid {
   id: strip
   required property var island
   required property bool resting
@@ -32,6 +32,14 @@ Row {
   readonly property bool motion: island.animate && cfg.motionStyle !== "minimal" && resting && Style.duration(250) > 0
   // Each slot owns half its gap so a radio can enter without a spacing jump.
   spacing: 0
+  // Stacked top to bottom (the corner drop-down list) instead of in a row.
+  property bool vertical: false
+  columns: vertical ? 1 : Math.max(1, order.length)
+  horizontalItemAlignment: Grid.AlignHCenter
+  verticalItemAlignment: Grid.AlignVCenter
+  // A stacked list gets even gaps and one icon cell, so the rows line up.
+  rowSpacing: vertical ? Style.space(7) : 0
+  readonly property real cell: Style.space(22)
 
   required property bool nearby
   signal chosen()
@@ -106,7 +114,7 @@ Row {
       const signalLevel = connectedNetwork?.signalStrength ?? 1
       return signalLevel < 0.25 ? "󰤟" : signalLevel < 0.45 ? "󰤢" : signalLevel < 0.6 ? "󰤥" : "󰤨"
     case "speed":
-      if (!link || (cfg.statusSpeed === "hover" && !nearby) || (cfg.statusSpeed === "transfer" && rate < 1024)) return ""
+      if (!link || cfg.statusSpeed === "off" || (cfg.statusSpeed === "hover" && !nearby) || (cfg.statusSpeed === "transfer" && rate < 1024)) return ""
       return "↓" + (rate >= 1048576 ? Commons.I18n.formatNumber(rate / 1048576, 1) + " MiB/s"
         : Commons.I18n.formatNumber(Math.round(rate / 1024)) + " KiB/s")
     case "bluetooth": return bluetoothConnected ? "󰂱" : Bluetooth.defaultAdapter?.enabled ? "󰂯" : ""
@@ -114,7 +122,7 @@ Row {
     case "alerts": {
       if (!island.notificationsLive) return ""
       const bell = island.doNotDisturb ? "󰂛" : "󰂚"
-      return island.unread ? bell + " " + Commons.I18n.formatNumber(island.unread) : bell
+      return island.unread && cfg.statusAlerts === "bell" ? bell + " " + Commons.I18n.formatNumber(island.unread) : bell
     }
     case "volume": return !sink?.audio ? "" : sink.audio.muted ? "󰝟" : sink.audio.volume < 0.5 ? "󰖀" : "󰕾"
     case "caps": return caps.lit ? "⇪" : ""
@@ -132,6 +140,9 @@ Row {
       readonly property bool variable: radio || modelData === "speed" || modelData === "caps"
       readonly property string value: strip.label(modelData)
       readonly property bool present: value !== ""
+      // The unread count as a number in a circle, and the battery level inside its outline.
+      readonly property bool badge: modelData === "alerts" && strip.cfg.statusAlerts !== "bell" && strip.island.unread > 0
+      readonly property bool inside: modelData === "battery" && strip.cfg.statusBattery !== "beside"
       // A toggle made from the expanded controls should animate on return.
       property bool deferred: false
       onPresentChanged: deferred = radio && present && !strip.resting
@@ -178,7 +189,10 @@ Row {
         id: labelText
         textFormat: Text.PlainText
         text: slot.variable && !slot.present ? slot.lastGlyph : slot.value
-        width: implicitWidth * slot.reveal
+        visible: !slot.badge && !slot.inside
+        anchors.verticalCenter: parent.verticalCenter
+        // In a list every icon gets the same cell width.
+        width: (strip.vertical && !slot.inside ? Math.max(implicitWidth, strip.cell) : implicitWidth) * slot.reveal
         clip: !slot.radio && slot.reveal < 1
         font.features: { "tnum": 1 }
         horizontalAlignment: Text.AlignHCenter
@@ -193,15 +207,34 @@ Row {
         color: slot.modelData === "alerts" && strip.island.doNotDisturb
           ? (strip.cfg.statusSurface === "black" ? Commons.Color.warning : Commons.Color.accent) : strip.ink
         font.family: Style.font.family
-        font.pixelSize: Style.font.body
+        // The speaker glyph draws small for its size.
+        font.pixelSize: slot.modelData === "volume" ? Style.font.heading : Style.font.body
+      }
+      Rectangle {
+        id: badgeCircle
+        visible: slot.badge
+        anchors.verticalCenter: parent.verticalCenter
+        width: strip.vertical ? strip.cell : Style.space(18)
+        height: width
+        radius: width / 2
+        color: strip.island.doNotDisturb ? Commons.Color.warning : Commons.Color.accent
+        Text {
+          anchors.centerIn: parent
+          textFormat: Text.PlainText
+          text: strip.island.unread > 99 ? "99+" : String(strip.island.unread)
+          color: Commons.Color.bar.background
+          font.family: Style.font.family
+          font.bold: true
+          font.pixelSize: strip.island.unread > 9 ? Style.space(9) : Style.space(11)
+        }
       }
       Rectangle {
         id: cell
         visible: slot.modelData === "battery"
         anchors.verticalCenter: parent.verticalCenter
-        width: Style.space(23)
-        height: Style.space(12)
-        radius: Style.space(3)
+        width: slot.inside ? Style.space(34) : Style.space(23)
+        height: slot.inside ? Style.space(16) : Style.space(12)
+        radius: slot.inside ? Style.space(4) : Style.space(3)
         color: "transparent"
         border.color: strip.ink
         Rectangle {
@@ -215,11 +248,22 @@ Row {
           height: parent.height - 4
           width: Math.max(0, (parent.width - 4) * strip.level / 100)
           radius: 1
+          opacity: slot.inside ? 0.38 : 1
           color: strip.charging ? Commons.Color.accent : strip.level <= 20 ? Commons.Color.urgent : strip.ink
         }
         Text {
           anchors.centerIn: parent
-          visible: strip.charging
+          visible: slot.inside
+          textFormat: Text.PlainText
+          text: Commons.I18n.formatNumber(strip.level)
+          color: strip.ink
+          font.family: Style.font.family
+          font.bold: true
+          font.pixelSize: Style.space(10)
+        }
+        Text {
+          anchors.centerIn: parent
+          visible: strip.charging && !slot.inside
           text: "ϟ"
           font.bold: true
           font.pixelSize: Style.space(14)

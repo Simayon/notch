@@ -554,7 +554,7 @@ PanelWindow {
         if (hovered) { holdTimer.stop(); lyricPill.hoverHold = true } else holdTimer.restart()
       }
     }
-    Timer { id: holdTimer; interval: 420; onTriggered: lyricPill.hoverHold = false }
+    Timer { id: holdTimer; interval: win.island.cfg.cornerHold ?? 400; onTriggered: lyricPill.hoverHold = false }
     // One continuous morph: 0 is the droplet, 1 the full pill. Size, corner
     // roundness and both faces all follow this single value, so the droplet
     // swells into the pill and settles back without a swap. Ease-out, no bounce.
@@ -563,9 +563,16 @@ PanelWindow {
       enabled: win.island.animate && win.morph && win.droplet
       NumberAnimation { duration: Style.duration(420); easing.type: Easing.Bezier; easing.bezierCurve: [0.22, 1, 0.36, 1, 1, 1] }
     }
-    readonly property real fullW: statusLoader.implicitWidth + Style.space(30)
-    // The expanded pill is as tall as the droplet, so the morph only changes its width.
-    readonly property real fullH: Math.max(statusLoader.implicitHeight + Style.space(14), win.droplet ? glance.implicitHeight : 0)
+    // Drop-down: the droplet keeps its face and grows downward (upward from a
+    // bottom bar) into a card with the status row beneath it.
+    readonly property bool down: win.droplet && (win.island.cfg.cornerExpand === "down" || win.island.cfg.cornerExpand === "list")
+    readonly property real flip: win.edge === "bottom" ? -1 : 1
+    readonly property real rowGap: Style.space(4)
+    readonly property real fullW: down ? Math.max(glance.implicitWidth, statusLoader.implicitWidth + Style.space(30))
+      : statusLoader.implicitWidth + Style.space(30)
+    // Sideways, the expanded pill is as tall as the droplet, so the morph only changes its width.
+    readonly property real fullH: down ? glance.implicitHeight + rowGap + statusLoader.implicitHeight + Style.space(12)
+      : Math.max(statusLoader.implicitHeight + Style.space(14), win.droplet ? glance.implicitHeight : 0)
     width: visible ? glance.implicitWidth + (fullW - glance.implicitWidth) * expand : 0
     height: visible ? glance.implicitHeight + (fullH - glance.implicitHeight) * expand : 0
     // The droplet's face leaves early and the pill's content arrives late, so
@@ -578,8 +585,9 @@ PanelWindow {
       anchors.centerIn: parent
       island: win.island
       look: win.island.cfg.cornerStyle
+      anchors.verticalCenterOffset: lyricPill.down ? lyricPill.flip * (glance.implicitHeight / 2 - lyricPill.height / 2) : 0
       visible: win.droplet && opacity > 0
-      opacity: win.droplet ? 1 - lyricPill.faceOut : 0
+      opacity: win.droplet ? (lyricPill.down ? 1 : 1 - lyricPill.faceOut) : 0
     }
     visible: statusLoader.detached && (shown || opacity > 0)
     enabled: shown
@@ -591,7 +599,7 @@ PanelWindow {
     readonly property real besideX: stacked ? (win.width - width) / 2
       : leftSide ? win.bodyCenter - offset * separation - width : win.bodyCenter + offset * separation
     // The corner pill's right edge lines up with the bar's (it sits Style.space(9) in from the screen edge, plus the bar border).
-    readonly property real cornerX: win.width - Style.space(9) - width
+    readonly property real cornerX: win.width - Style.space(9) - Style.space(win.island.cfg.cornerMarginX ?? 0) - width
     x: Math.round(besideX + (cornerX - besideX) * dock)
     readonly property real lyricHeight: win.peekView ? win.peekView.implicitHeight + 2 * Style.spacing.lg : height
     readonly property real depth: win.barSize + win.gap + (stacked ? lyricHeight + margin
@@ -599,11 +607,13 @@ PanelWindow {
     readonly property real homeY: win.edge === "bottom" ? win.height - depth - height : depth
     // With lyrics docked above the pill, the pill sits below them.
     readonly property real lyricBelow: win.lyricDock ? body.height + Style.space(8) : 0
-    readonly property real cornerY: win.edge === "bottom" ? win.height - win.barSize - win.gap - Style.space(4) - lyricBelow - height
-      : win.barSize + win.gap + Style.space(4) + lyricBelow
+    readonly property real cornerGap: Style.space(4) + Style.space(win.island.cfg.cornerMarginY ?? 0)
+    readonly property real cornerY: win.edge === "bottom" ? win.height - win.barSize - win.gap - cornerGap - lyricBelow - height
+      : win.barSize + win.gap + cornerGap + lyricBelow
     y: Math.round(homeY + (cornerY - homeY) * dock)
     Behavior on y { enabled: lyricPill.shown && win.morph && !win.corner; NumberAnimation { duration: Style.duration(145); easing.type: Easing.OutCubic } }
-    radius: height / 2
+    radius: down ? Math.min(height / 2, glance.implicitHeight / 2) : height / 2
+    clip: down
     color: win.island.cfg.statusSurface === "black" ? "black"
       : win.island.cfg.statusSurface === "glass" ? Qt.rgba(win.shellBg.r, win.shellBg.g, win.shellBg.b, 0.58) : win.shellFillEnd
     border.color: win.shellStroke
@@ -727,6 +737,9 @@ PanelWindow {
         parent: detached ? lyricPill : content
         active: win.hasStrip
         anchors.centerIn: parent
+        // Drop-down: the row sits under (or over, from a bottom bar) the droplet's face.
+        anchors.verticalCenterOffset: detached && lyricPill.down
+          ? lyricPill.flip * (glance.implicitHeight + lyricPill.rowGap + implicitHeight / 2 - lyricPill.height / 2) : 0
         readonly property bool resting: win.compact || win.lyricStrip || win.cornerShow
         enabled: resting && lyricPill.expand > 0.85
         opacity: resting ? (win.droplet ? lyricPill.contentIn : 1) : 0
@@ -741,6 +754,7 @@ PanelWindow {
           onChosen: enterTimer.stop()
           island: win.island
           resting: win.mode === "closed" || win.lyricStrip
+          vertical: win.cornerStrip && win.droplet && win.island.cfg.cornerExpand === "list"
         }
       }
 

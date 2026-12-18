@@ -17,9 +17,23 @@ Item {
   property string section: "general"
   property string query: ""
   readonly property bool searching: query.trim() !== ""
+  // The Corner page only exists while Corner mode is on.
+  readonly property var navSections: IslandSettings.SECTIONS.filter(function(s) { return s !== "corner" || island.cfg.cornerMode })
+  onNavSectionsChanged: if (navSections.indexOf(section) < 0) section = "look"
 
   readonly property color textColor: Commons.Color.bar.text
-  readonly property color dimColor: Util.alpha(Commons.Color.bar.text, 0.72)
+  readonly property color dimColor: Util.alpha(Commons.Color.bar.text, 0.78)
+  // A proportional sans for reading; glyph icons keep the shell's icon font.
+  readonly property string uiFont: {
+    var have = Qt.fontFamilies()
+    var prefer = ["Inter", "Adwaita Sans", "Noto Sans", "Cantarell", "DejaVu Sans"]
+    for (var i = 0; i < prefer.length; i++) if (have.indexOf(prefer[i]) >= 0) return prefer[i]
+    return Style.font.family
+  }
+  readonly property int titleSize: Style.font.displayLarge
+  readonly property int groupSize: Style.font.subtitle
+  readonly property int labelSize: Style.font.subtitle
+  readonly property int hintSize: Style.font.body
   readonly property real sideWidth: Style.space(210)
 
   implicitWidth: Style.space(860)
@@ -41,7 +55,7 @@ Item {
   }
 
   function suffixFor(key) {
-    if (key === "hoverDelay" || key === "peekDuration" || key === "notifyPeekDuration" || key === "agentPeekDuration" || key === "notifyKeyboardIdle") return " ms"
+    if (key === "cornerHold" || key === "hoverDelay" || key === "peekDuration" || key === "notifyPeekDuration" || key === "agentPeekDuration" || key === "notifyKeyboardIdle") return " ms"
     if (key === "notifyHistoryLimit" || key === "longBreakEvery") return ""
     if (key === "focusMinutes" || key === "breakMinutes" || key === "longBreakMinutes") return " min"
     if (key === "reminderLead" || key === "icsRefresh" || key === "agentStale") return " min"
@@ -76,8 +90,9 @@ Item {
 
   readonly property string noteText: !island.hasEntry ? tr("note_noEntry")
     : (!island.omarchyTested ? tr("note_version", island.omarchyVersion)
+      : (island.privateBlocked && (searching || section === "agenda") ? tr("note_privateBlocked")
       : ((section === "system" || section === "notify") && island.notifyFailed ? tr("note_notifyFailed")
-      : ((section === "system" || section === "notify") && island.notificationsStandby ? tr("note_notifyStandby") : "")))
+      : ((section === "system" || section === "notify") && island.notificationsStandby ? tr("note_notifyStandby") : ""))))
 
   onSectionChanged: { flick.contentY = 0; pageIn.restart() }
   onQueryChanged: { flick.contentY = 0; pageIn.restart() }
@@ -101,8 +116,8 @@ Item {
     Accessible.onPressAction: pill.clicked()
     IslandFocusRing { radius: pill.radius + Style.space(2) }
     width: pillText.implicitWidth + 2 * Style.spacing.xl
-    height: Style.space(28)
-    radius: Style.space(9)
+    height: Style.space(32)
+    radius: Style.space(10)
     color: pill.danger ? Util.alpha(Commons.Color.urgent, pillMouse.containsMouse ? 0.28 : 0.18)
       : Util.alpha(root.textColor, pillMouse.containsMouse ? 0.14 : 0.08)
     scale: pillMouse.pressed ? 0.96 : 1
@@ -113,9 +128,9 @@ Item {
       anchors.centerIn: parent
       text: pill.label
       color: pill.danger ? Commons.Color.urgent : root.textColor
-      font.family: Style.font.family
-      font.pixelSize: Style.font.caption
-      font.bold: true
+      font.family: root.uiFont
+      font.pixelSize: root.hintSize
+      font.weight: Font.DemiBold
     }
     MouseArea {
       id: pillMouse
@@ -143,8 +158,8 @@ Item {
       Rectangle {
         id: searchBox
         width: parent.width
-        height: Style.space(34)
-        radius: Style.space(10)
+        height: Style.space(38)
+        radius: Style.space(11)
         color: Util.alpha(root.textColor, 0.08)
         border.width: searchInput.activeFocus ? 1 : 0
         border.color: Commons.Color.accent
@@ -167,8 +182,8 @@ Item {
           clip: true
           color: root.textColor
           selectionColor: Util.alpha(Commons.Color.accent, 0.4)
-          font.family: Style.font.family
-          font.pixelSize: Style.font.bodySmall
+          font.family: root.uiFont
+          font.pixelSize: root.labelSize
           Accessible.role: Accessible.EditableText
           Accessible.name: root.tr("set_search")
           onTextChanged: root.query = text
@@ -207,22 +222,22 @@ Item {
         Accessible.role: Accessible.PageTabList
         Accessible.name: root.tr("a11y_sections")
         function go(delta) {
-          var next = IslandModel.stepChoice(IslandSettings.SECTIONS, root.section, delta)
+          var next = IslandModel.stepChoice(root.navSections, root.section, delta)
           if (next === root.section) return
           root.section = next
-          var item = navItems.itemAt(IslandSettings.SECTIONS.indexOf(next))
+          var item = navItems.itemAt(root.navSections.indexOf(next))
           if (item) item.forceActiveFocus()
         }
         Repeater {
           id: navItems
-          model: IslandSettings.SECTIONS
+          model: root.navSections
           Rectangle {
             id: item
             required property string modelData
             readonly property bool active: !root.searching && root.section === modelData
             width: nav.width
-            height: Style.space(36)
-            radius: Style.space(10)
+            height: Style.space(40)
+            radius: Style.space(11)
             color: active ? Util.alpha(Commons.Color.accent, 0.18)
               : Util.alpha(root.textColor, navMouse.containsMouse ? 0.08 : 0)
             Behavior on color { ColorAnimation { duration: Style.duration(140) } }
@@ -263,9 +278,9 @@ Item {
               elide: Text.ElideRight
               text: root.tr("sec_" + item.modelData)
               color: item.active ? root.textColor : root.dimColor
-              font.family: Style.font.family
-              font.pixelSize: Style.font.bodySmall
-              font.bold: item.active
+              font.family: root.uiFont
+              font.pixelSize: root.labelSize
+              font.weight: item.active ? Font.DemiBold : Font.Medium
             }
             MouseArea {
               id: navMouse
@@ -287,9 +302,9 @@ Item {
       anchors.margins: Style.space(14)
       wrapMode: Text.WordWrap
       text: root.tr("credit", "simayon.notch" + (root.island.version ? " v" + root.island.version : ""))
-      color: Util.alpha(root.textColor, 0.45)
-      font.family: Style.font.family
-      font.pixelSize: Style.font.caption
+      color: Util.alpha(root.textColor, 0.55)
+      font.family: root.uiFont
+      font.pixelSize: Style.font.bodySmall
     }
   }
 
@@ -322,9 +337,9 @@ Item {
           width: parent.width
           text: root.searching ? root.tr("settings_results") : root.tr("sec_" + root.section)
           color: root.textColor
-          font.family: Style.font.family
-          font.pixelSize: Style.font.title + Style.space(6)
-          font.bold: true
+          font.family: root.uiFont
+          font.pixelSize: root.titleSize
+          font.weight: Font.Bold
         }
         Text {
           width: parent.width
@@ -332,8 +347,9 @@ Item {
           text: root.tr("secdesc_" + root.section)
           color: root.dimColor
           wrapMode: Text.WordWrap
-          font.family: Style.font.family
-          font.pixelSize: Style.font.bodySmall
+          lineHeight: 1.2
+          font.family: root.uiFont
+          font.pixelSize: root.labelSize
         }
       }
 
@@ -354,8 +370,9 @@ Item {
           wrapMode: Text.WordWrap
           text: root.noteText
           color: root.textColor
-          font.family: Style.font.family
-          font.pixelSize: Style.font.caption
+          lineHeight: 1.2
+          font.family: root.uiFont
+          font.pixelSize: root.hintSize
         }
       }
 
@@ -365,8 +382,8 @@ Item {
         text: root.tr("settings_noResults", root.query.trim())
         color: root.dimColor
         wrapMode: Text.WordWrap
-        font.family: Style.font.family
-        font.pixelSize: Style.font.bodySmall
+        font.family: root.uiFont
+        font.pixelSize: root.labelSize
       }
 
       Repeater {
@@ -380,12 +397,10 @@ Item {
           Text {
             x: Style.space(4)
             text: group.modelData.title
-            color: root.dimColor
-            font.family: Style.font.family
-            font.pixelSize: Style.font.caption
-            font.bold: true
-            font.capitalization: Font.AllUppercase
-            font.letterSpacing: 0.8
+            color: root.textColor
+            font.family: root.uiFont
+            font.pixelSize: root.groupSize
+            font.weight: Font.Bold
           }
 
           Rectangle {
@@ -483,8 +498,8 @@ Item {
           wrapMode: Text.WordWrap
           text: root.tr("settings_previewOff")
           color: root.dimColor
-          font.family: Style.font.family
-          font.pixelSize: Style.font.caption
+          font.family: root.uiFont
+          font.pixelSize: root.hintSize
         }
         Text {
           visible: preview.on
@@ -492,9 +507,9 @@ Item {
           anchors.bottom: parent.bottom
           anchors.margins: Style.space(10)
           text: root.tr("settings_preview")
-          color: Util.alpha(root.textColor, 0.5)
-          font.family: Style.font.family
-          font.pixelSize: Style.font.caption
+          color: Util.alpha(root.textColor, 0.6)
+          font.family: root.uiFont
+          font.pixelSize: Style.font.bodySmall
         }
       }
     }
@@ -542,8 +557,9 @@ Item {
         text: root.tr("note_reset")
         color: root.dimColor
         wrapMode: Text.WordWrap
-        font.family: Style.font.family
-        font.pixelSize: Style.font.caption
+        lineHeight: 1.2
+        font.family: root.uiFont
+        font.pixelSize: root.hintSize
       }
     }
   }

@@ -6,6 +6,8 @@ import qs.Commons as Commons
 // as one stop, ← and → step it.
 Item {
   id: root
+  // The font for its text; the settings window passes a readable sans.
+  property string uiFamily: Style.font.family
 
   property int value: 0
   property int from: 0
@@ -66,7 +68,7 @@ Item {
       horizontalAlignment: Text.AlignHCenter
       text: root.text !== "" ? root.text : root.value + root.suffix
       color: Commons.Color.bar.text
-      font.family: Style.font.family
+      font.family: root.uiFamily
       font.pixelSize: Style.font.bodySmall
       font.bold: true
       font.features: { "tnum": 1 }
