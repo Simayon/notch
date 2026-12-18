@@ -25,6 +25,9 @@ PanelWindow {
       cornerPosition: island.cfg.cornerPosition, cornerBottom: cornerBottom,
       effectiveCorner: selectedCorner, dropletStyle: glance.look,
       triangularMask: lyricPill.triangularMask, list: !!statusLoader.item?.vertical,
+      stripMetrics: { cell: statusLoader.item?.cell ?? 0, gap: statusLoader.item?.iconGap ?? 0,
+        icon: statusLoader.item?.iconSize ?? 0, gridWidth: statusLoader.implicitWidth, gridHeight: statusLoader.implicitHeight,
+        rowGap: lyricPill.rowGap, fullWidth: lyricPill.fullW, fullHeight: lyricPill.fullH },
       viewport: {width: width, height: height},
       cornerBounds: {x: lyricPill.x, y: lyricPill.y, width: lyricPill.width, height: lyricPill.height},
       panelBounds: {x: body.x, y: body.y, width: body.width, height: body.height},
@@ -704,12 +707,15 @@ PanelWindow {
     // bottom bar) into a card with the status row beneath it.
     readonly property bool down: win.droplet && (win.island.cfg.cornerExpand === "down" || win.island.cfg.cornerExpand === "list")
     readonly property real flip: win.cornerBottom ? -1 : 1
-    readonly property real rowGap: Style.space(4)
-    readonly property real fullW: down ? Math.max(glance.implicitWidth, statusLoader.implicitWidth + Style.space(30))
-      : statusLoader.implicitWidth + Style.space(30)
-    // Sideways, the expanded pill is as tall as the droplet, so the morph only changes its width.
-    readonly property real fullH: down ? glance.implicitHeight + rowGap + statusLoader.implicitHeight + Style.space(12)
-      : Math.max(statusLoader.implicitHeight + Style.space(14), win.droplet ? glance.implicitHeight : 0)
+    readonly property real rowGap: statusLoader.item?.iconGap ?? Style.space(6)
+    readonly property real stripInlinePad: statusLoader.item?.inlinePad ?? Style.space(15)
+    readonly property real stripCrossPad: statusLoader.item?.crossPad ?? Style.space(7)
+    readonly property bool list: down && win.island.cfg.cornerExpand === "list"
+    readonly property real fullW: Math.max(win.droplet ? glance.implicitWidth : 0,
+      statusLoader.implicitWidth + 2 * (list ? stripCrossPad : stripInlinePad))
+    // Sideways and the horizontal dropdown use identical control-row metrics.
+    readonly property real fullH: down ? glance.implicitHeight + rowGap + statusLoader.implicitHeight + stripCrossPad
+      : Math.max(statusLoader.implicitHeight + 2 * stripCrossPad, win.droplet ? glance.implicitHeight : 0)
     width: visible ? glance.implicitWidth + (fullW - glance.implicitWidth) * expand : 0
     height: visible ? glance.implicitHeight + (fullH - glance.implicitHeight) * expand : 0
     // The droplet's face leaves early and the pill's content arrives late, so

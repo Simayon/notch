@@ -31,6 +31,17 @@ Rectangle {
         compare(pixels.pixel(right ? 10 : 47, bottom ? 10 : 47), "#ffffff")
       }
     }
+    function test_compact_battery_fits_the_common_24px_cell() {
+      battery.compact = true
+      battery.inside = true
+      battery.upright = true
+      const terminal = findChild(battery, "batteryTerminal")
+      verify(battery.height + terminal.height <= 24)
+      verify(battery.height > battery.width)
+      battery.upright = false
+      verify(battery.width + terminal.width <= 26)
+      battery.compact = false
+    }
     function test_battery_terminal_and_fill_follow_list_orientation() {
       const terminal = findChild(battery, "batteryTerminal")
       const fill = findChild(battery, "batteryFill")

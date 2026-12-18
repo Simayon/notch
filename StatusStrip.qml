@@ -46,9 +46,14 @@ Grid {
   verticalItemAlignment: Grid.AlignVCenter
   // A stacked list gets even gaps and one icon cell, so the rows line up.
   // In the open droplet every icon sits in its own equal cell, evenly spaced.
-  rowSpacing: vertical ? Style.space(8) : 0
-  columnSpacing: droplet && !vertical ? Style.space(6) : 0
+  rowSpacing: droplet && vertical ? iconGap : 0
+  columnSpacing: droplet && !vertical ? iconGap : 0
   readonly property real cell: Style.space(24)
+  readonly property real iconGap: Style.space(6)
+  readonly property real iconSize: Style.space(16)
+  readonly property real badgeSize: Style.space(17)
+  readonly property real inlinePad: Style.space(15)
+  readonly property real crossPad: Style.space(7)
 
   required property bool nearby
   signal chosen()
@@ -152,8 +157,8 @@ Grid {
       HoverHandler { id: slotHover; cursorShape: Qt.PointingHandCursor }
       Rectangle {
         anchors.fill: parent
-        anchors.margins: -Style.space(4)
-        radius: Style.space(9)
+        anchors.margins: strip.droplet ? 0 : -Style.space(4)
+        radius: Style.space(7)
         color: Util.alpha(strip.ink, 0.18)
         opacity: slotHover.hovered ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Style.duration(110) } }
@@ -163,6 +168,7 @@ Grid {
       anchors.centerIn: parent
       readonly property string modelData: wrap.modelData
       readonly property bool radio: modelData === "bluetooth"
+      readonly property bool valueLabel: modelData === "speed" || modelData === "clock" || modelData === "battery"
       readonly property bool variable: radio || modelData === "speed" || modelData === "caps"
       readonly property string value: strip.label(modelData)
       readonly property bool present: value !== ""
@@ -187,14 +193,15 @@ Grid {
           easing.bezierCurve: slot.present ? [0.22, 0.72, 0.24, 1, 1, 1] : [0.25, 0.65, 0.32, 1, 1, 1]
         }
       }
-      spacing: Style.space(4)
-      leftPadding: Style.space(4) * reveal
-      rightPadding: Style.space(5) * reveal
+      spacing: Style.space(strip.droplet ? 3 : 4)
+      leftPadding: strip.droplet ? 0 : Style.space(4) * reveal
+      rightPadding: strip.droplet ? 0 : Style.space(5) * reveal
       visible: reveal > 0
       // Retain the glyph until the closing motion has finished.
       property string lastGlyph: ""
       onValueChanged: if (variable && present) lastGlyph = value
       TapHandler {
+        parent: strip.droplet ? wrap : slot
         gesturePolicy: TapHandler.WithinBounds
         onTapped: {
           strip.chosen()
@@ -222,8 +229,7 @@ Grid {
         text: slot.variable && !slot.present ? slot.lastGlyph : slot.value
         visible: !slot.badge && !slot.inside
         anchors.verticalCenter: parent.verticalCenter
-        // In a list every icon gets the same cell width.
-        width: (strip.vertical && !slot.inside ? Math.max(implicitWidth, strip.cell) : implicitWidth) * slot.reveal
+        width: implicitWidth * slot.reveal
         clip: !slot.radio && slot.reveal < 1
         font.features: { "tnum": 1 }
         horizontalAlignment: Text.AlignHCenter
@@ -238,14 +244,15 @@ Grid {
         color: slot.modelData === "alerts" && strip.island.doNotDisturb
           ? (strip.cfg.statusSurface === "black" ? Commons.Color.warning : Commons.Color.accent) : strip.ink
         font.family: Style.font.family
-        // The speaker glyph draws small for its size.
-        font.pixelSize: slot.modelData === "volume" ? Style.font.heading : Style.font.body
+        font.pixelSize: strip.droplet
+          ? (slot.valueLabel ? Style.font.bodySmall : strip.iconSize)
+          : (slot.modelData === "volume" ? Style.font.heading : Style.font.body)
       }
       Rectangle {
         id: badgeCircle
         visible: slot.badge
         anchors.verticalCenter: parent.verticalCenter
-        width: strip.vertical ? strip.cell : Style.space(18)
+        width: strip.droplet ? strip.badgeSize : Style.space(18)
         height: width
         radius: width / 2
         color: strip.island.doNotDisturb ? Commons.Color.warning : Commons.Color.accent
@@ -263,6 +270,7 @@ Grid {
         visible: slot.modelData === "battery"
         anchors.verticalCenter: parent.verticalCenter
         upright: strip.vertical
+        compact: strip.droplet
         inside: slot.inside
         charging: strip.charging
         level: strip.level

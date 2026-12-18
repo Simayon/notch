@@ -5,6 +5,7 @@ import qs.Commons as Commons
 Rectangle {
   id: root
   property bool upright: false
+  property bool compact: false
   property bool inside: false
   property bool charging: false
   property int level: 0
@@ -12,8 +13,10 @@ Rectangle {
   property color ink: Commons.Color.bar.text
   readonly property real charge: Math.max(0, Math.min(level, 100)) / 100
   readonly property real inset: Style.space(2)
-  implicitWidth: Style.space(upright ? (inside ? 17 : 12) : (inside ? 34 : 23))
-  implicitHeight: Style.space(upright ? (inside ? 27 : 21) : (inside ? 16 : 12))
+  implicitWidth: Style.space(upright ? (inside ? (compact ? 15 : 17) : 12)
+    : (inside ? (compact ? 23 : 34) : compact ? 17 : 23))
+  implicitHeight: Style.space(upright ? (inside ? (compact ? 20 : 27) : compact ? 17 : 21)
+    : (inside ? (compact ? 13 : 16) : 12))
   radius: Style.space(inside ? 4 : 3)
   color: "transparent"
   border.color: ink
@@ -44,14 +47,14 @@ Rectangle {
     color: root.ink
     font.family: Style.font.family
     font.bold: true
-    font.pixelSize: Style.space(root.upright ? 8 : 10)
+    font.pixelSize: Style.space(root.upright ? (root.compact ? 7 : 8) : (root.compact ? 9 : 10))
   }
   Text {
     anchors.centerIn: parent
     visible: root.charging && !root.inside
     text: "ϟ"
     font.bold: true
-    font.pixelSize: Style.space(14)
+    font.pixelSize: Style.space(root.compact ? 11 : 14)
     color: Commons.Color.bar.background
     style: Text.Outline
     styleColor: Commons.Color.accent
