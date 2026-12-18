@@ -353,11 +353,12 @@ function downloadResult(row, previous) {
   var download = /\bdownload(?:s|ing)?\b/i
   var prior = previous && previous.hasProgress && download.test(previous.summary + " " + previous.app + " " + previous.appIcon)
   if (!prior && !download.test(title + " " + row.app + " " + row.appIcon)) return ""
+  if (!prior && !row.hasProgress && !download.test(title)) return ""
   // A filename like "cancelled.zip" is not an outcome.
   var status = title + (/^(?:cancelled|canceled|aborted|failed|paused|interrupted|error|complete|completed|finished)[!. ]*$/i.test(body) ? " " + body : "")
   if (/\b(?:cancelled|canceled|aborted)(?![\w.-])/i.test(status)) return "cancelled"
   if (/\b(?:failed|error|interrupted|paused)(?![\w.-])/i.test(status)) return "stopped"
-  if (/\bdownload\s+(?:completed?|finished|successful)\b/i.test(title)
+  if (/\bdownload\s+(?:completed?|finished|successful)\b/i.test(status)
       || prior && /^(?:completed?|finished|done)[!. ]*$/i.test(title)) return "complete"
   return row.hasProgress && row.progress === 100 ? "complete" : ""
 }

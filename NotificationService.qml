@@ -96,7 +96,7 @@ Item {
     onTriggered: {
       for (const key of Object.keys(svc.finishing)) {
         const job = svc.finishing[key]
-        if (job.due > Date.now()) continue
+        if (job.due > Date.now() || svc._changed[key]) continue
         delete svc.finishing[key]
         if (svc.refs[key]) svc.finish(job.row, "complete")
       }
@@ -110,7 +110,7 @@ Item {
     const result = Object.assign({}, row, {
       outcome: outcome, hasProgress: false, summary: summary,
       body: row.body || (/^download(ing)?[.… ]*$/i.test(row.summary) ? "" : row.summary),
-      actions: row.actions.filter(a => !/^(cancel|pause|resume)$/i.test(a.id)),
+      actions: row.actions.filter(a => !/^(cancel|pause|resume)$/i.test(a.id) && !/^(cancel|pause|resume)$/i.test(a.text)),
       time: Date.now(), read: false
     })
     arrive(result)
@@ -119,7 +119,7 @@ Item {
     const outcome = NM.downloadResult(row, old)
     if (outcome === "complete" || outcome === "cancelled") {
       if (!old && !row.hasProgress) {
-        const prior = NM.matchingDownload(rows, row)
+        const prior = NM.matchingDownload(rows.map(r => updates[r.key] || r), row)
         if (prior) dismiss(prior)
       }
       if (outcome === "complete" && row.hasProgress && row.progress === 100 && !old?.outcome) {

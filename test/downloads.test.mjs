@@ -20,6 +20,8 @@ test('cancellation takes precedence over stale progress and filenames are not st
   assert.equal(model.downloadResult(row(100, 'Download failed')), 'stopped')
   assert.equal(model.downloadResult(row(45, 'Downloading', 'cancelled.zip')), '')
   assert.equal(model.downloadResult(row(100, 'Meeting cancelled')), '')
+  assert.equal(model.downloadResult(row(undefined, 'Meeting cancelled', 'Notice', 'Downloads')), '')
+  assert.equal(model.downloadResult(row(undefined, 'Download', 'Completed'), row(99)), 'complete')
 })
 
 test('a distinct result ID only matches one sender and filename', () => {
