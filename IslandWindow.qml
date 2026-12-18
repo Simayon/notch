@@ -505,32 +505,39 @@ PanelWindow {
     id: lyricPill
     readonly property int margin: Style.space(10)
     readonly property bool shown: win.lyricStrip && statusLoader.implicitWidth > 0
-    width: shown ? statusLoader.implicitWidth + Style.space(30) : 0
-    height: shown ? statusLoader.implicitHeight + Style.space(14) : 0
-    visible: shown
-    readonly property real offset: win.targetWidth / 2 + win.ear + margin
+    width: visible ? statusLoader.implicitWidth + Style.space(30) : 0
+    height: visible ? statusLoader.implicitHeight + Style.space(14) : 0
+    visible: statusLoader.detached && opacity > 0
+    enabled: shown
+    readonly property real offset: Math.min(body.width, win.openWidth) / 2 + win.ear + margin
     readonly property bool fitsLeft: win.bodyCenter - offset - width >= margin
     readonly property bool fitsRight: win.bodyCenter + offset + width <= win.width - margin
     readonly property bool leftSide: fitsLeft && (!fitsRight || win.island.cfg.lyricsSide === "left")
     readonly property bool stacked: !fitsLeft && !fitsRight
     x: Math.round(stacked ? (win.width - width) / 2
       : leftSide ? win.bodyCenter - offset - width : win.bodyCenter + offset)
-    readonly property real depth: win.barSize + win.gap + (stacked ? win.targetHeight + margin
-      : Math.max(0, (win.targetHeight - height) / 2))
+    readonly property real lyricHeight: win.peekView ? win.peekView.implicitHeight + 2 * Style.spacing.lg : height
+    readonly property real depth: win.barSize + win.gap + (stacked ? lyricHeight + margin
+      : Math.max(0, (lyricHeight - height) / 2))
     y: Math.round(win.edge === "bottom" ? win.height - depth - height : depth)
+    Behavior on y { enabled: lyricPill.shown && win.morph; NumberAnimation { duration: Style.duration(145); easing.type: Easing.OutCubic } }
     radius: height / 2
     color: win.island.cfg.statusSurface === "black" ? "black"
       : win.island.cfg.statusSurface === "glass" ? Qt.rgba(win.shellBg.r, win.shellBg.g, win.shellBg.b, 0.58) : win.shellFillEnd
     border.color: win.shellStroke
     border.width: win.shellStrokeWidth
     transformOrigin: leftSide ? Item.Right : Item.Left
-    onShownChanged: if (shown && win.morph) revealPill.restart()
-    ParallelAnimation {
-      id: revealPill
-      NumberAnimation { target: lyricPill; property: "opacity"; from: 0; to: 1; duration: Style.duration(145); easing.type: Easing.OutCubic }
-      NumberAnimation { target: lyricPill; property: "scale"; from: 0.95; to: 1; duration: Style.duration(200); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+    opacity: shown ? 1 : 0
+    scale: win.morph ? 0.96 + opacity * 0.04 : 1
+    Behavior on opacity {
+      enabled: win.island.animate
+      NumberAnimation {
+        duration: Style.duration(lyricPill.shown ? 160 : 75)
+        easing.type: Easing.Bezier
+        easing.bezierCurve: Style.easeOut
+      }
     }
-    Behavior on y { enabled: lyricPill.shown && win.morph; NumberAnimation { duration: Style.duration(155); easing.type: Easing.OutCubic } }
+
   }
 
   Item {
@@ -633,7 +640,9 @@ PanelWindow {
 
       Loader {
         id: statusLoader
-        parent: win.lyricStrip ? lyricPill : content
+        // Never move a fading satellite into the middle of an incoming alert.
+        readonly property bool detached: win.lyricStrip || (!win.compact && lyricPill.opacity > 0)
+        parent: detached ? lyricPill : content
         active: win.hasStrip
         anchors.centerIn: parent
         readonly property bool resting: win.compact || win.lyricStrip
@@ -689,7 +698,7 @@ PanelWindow {
                 }
               }
               opacity: presence
-              visible: presence > 0
+              visible: presence > 0 && !(win.island.peekReason === "notification" && !note)
               transformOrigin: win.edge === "bottom" ? Item.Bottom : (win.edge === "left" ? Item.Left
                 : (win.edge === "right" ? Item.Right : Item.Top))
               scale: !win.morph || body.osdMotion ? 1 : 0.97 + 0.03 * presence

@@ -49,7 +49,8 @@ Row {
     id: counters
     path: "/proc/net/dev"
     printErrors: false
-    preload: false
+    preload: true
+    blockLoading: false
     onLoaded: {
       const line = text().split("\n").find(s => s.trim().startsWith(strip.link + ":"))
       if (!line) return strip.resetRate()
@@ -67,7 +68,7 @@ Row {
     interval: 1500
     triggeredOnStart: true
     repeat: true
-    onTriggered: { counters.reload(); counters.text() }
+    onTriggered: counters.reload()
     onRunningChanged: if (!running) strip.resetRate()
   }
 
@@ -83,7 +84,11 @@ Row {
     id: caps
     path: leds.count && strip.order.includes("caps") ? leds.get(0, "filePath") + "/brightness" : ""
     printErrors: false
-    preload: false
+    preload: true
+    blockLoading: false
+    property bool lit: false
+    onLoaded: lit = text().trim() === "1"
+    onLoadFailed: lit = false
   }
   Timer {
     running: strip.resting && caps.path !== ""
@@ -112,7 +117,7 @@ Row {
       return island.unread ? bell + " " + Commons.I18n.formatNumber(island.unread) : bell
     }
     case "volume": return !sink?.audio ? "" : sink.audio.muted ? "󰝟" : sink.audio.volume < 0.5 ? "󰖀" : "󰕾"
-    case "caps": return caps.text().trim() === "1" ? "⇪" : ""
+    case "caps": return caps.lit ? "⇪" : ""
     case "battery": return level < 0 ? "" : Commons.I18n.formatNumber(level) + "%"
     }
     return ""
@@ -124,6 +129,7 @@ Row {
       id: slot
       required property string modelData
       readonly property bool radio: modelData === "bluetooth"
+      readonly property bool variable: radio || modelData === "speed" || modelData === "caps"
       readonly property string value: strip.label(modelData)
       readonly property bool present: value !== ""
       // A toggle made from the expanded controls should animate on return.
@@ -137,7 +143,7 @@ Row {
       }
       property real reveal: present && !deferred ? 1 : 0
       Behavior on reveal {
-        enabled: slot.radio && strip.motion
+        enabled: slot.variable && strip.motion
         NumberAnimation {
           duration: Style.duration(slot.present ? 195 : 125)
           easing.type: Easing.Bezier
@@ -149,8 +155,8 @@ Row {
       rightPadding: Style.space(5) * reveal
       visible: reveal > 0
       // Retain the glyph until the closing motion has finished.
-      property string lastGlyph: "󰂯"
-      onValueChanged: if (radio && present) lastGlyph = value
+      property string lastGlyph: ""
+      onValueChanged: if (variable && present) lastGlyph = value
       TapHandler {
         gesturePolicy: TapHandler.WithinBounds
         onTapped: {
@@ -167,8 +173,10 @@ Row {
       Text {
         id: labelText
         textFormat: Text.PlainText
-        text: slot.radio && !slot.present ? slot.lastGlyph : slot.value
+        text: slot.variable && !slot.present ? slot.lastGlyph : slot.value
         width: implicitWidth * slot.reveal
+        clip: !slot.radio && slot.reveal < 1
+        font.features: { "tnum": 1 }
         horizontalAlignment: Text.AlignHCenter
         opacity: slot.reveal
         transform: Scale {
