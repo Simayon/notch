@@ -157,7 +157,7 @@ PanelWindow {
   // The body centers on the clock but never runs off the screen; it glides
   // when a page change resizes it next to a screen corner.
   readonly property real wantedCenter: (lyricDock || sideOpen)
-    ? screenLength - Style.space(14) - ear - targetAlong / 2
+    ? screenLength - Style.space(10) - ear - targetAlong / 2
     : IslandGeometry.clampCenter(clockCenter,
         Math.max(targetAlong, vertical ? 0 : openWidth) + 2 * ear, screenLength, Style.space(8))
   property real bodyCenter: wantedCenter
@@ -589,7 +589,8 @@ PanelWindow {
     readonly property bool stacked: !fitsLeft && !fitsRight
     readonly property real besideX: stacked ? (win.width - width) / 2
       : leftSide ? win.bodyCenter - offset * separation - width : win.bodyCenter + offset * separation
-    readonly property real cornerX: win.width - Style.space(12) - width
+    // The corner pill's right edge lines up with the bar's (it sits Style.space(9) in from the screen edge, plus the bar border).
+    readonly property real cornerX: win.width - Style.space(9) - width
     x: Math.round(besideX + (cornerX - besideX) * dock)
     readonly property real lyricHeight: win.peekView ? win.peekView.implicitHeight + 2 * Style.spacing.lg : height
     readonly property real depth: win.barSize + win.gap + (stacked ? lyricHeight + margin
@@ -597,8 +598,8 @@ PanelWindow {
     readonly property real homeY: win.edge === "bottom" ? win.height - depth - height : depth
     // With lyrics docked above the pill, the pill sits below them.
     readonly property real lyricBelow: win.lyricDock ? body.height + Style.space(8) : 0
-    readonly property real cornerY: win.edge === "bottom" ? win.height - win.barSize - win.gap - Style.space(8) - lyricBelow - height
-      : win.barSize + win.gap + Style.space(8) + lyricBelow
+    readonly property real cornerY: win.edge === "bottom" ? win.height - win.barSize - win.gap - Style.space(4) - lyricBelow - height
+      : win.barSize + win.gap + Style.space(4) + lyricBelow
     y: Math.round(homeY + (cornerY - homeY) * dock)
     Behavior on y { enabled: lyricPill.shown && win.morph && !win.corner; NumberAnimation { duration: Style.duration(145); easing.type: Easing.OutCubic } }
     radius: height / 2

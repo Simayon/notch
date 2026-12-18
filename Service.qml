@@ -1126,7 +1126,11 @@ Item {
     Process {
       id: reader
       property string path: ""
-      command: ["sh", "-c", 'cat -- "$1"; rm -f -- "$1"', "sh", path]
+      // Regular files only (a FIFO or a link is never opened), at most 8 KiB, and
+      // 3 seconds; the file is removed whatever it was.
+      command: ["sh", "-c",
+        'f=$1; if [ -f "$f" ] && [ ! -L "$f" ]; then timeout 3 head -c 8192 -- "$f"; fi; rm -f -- "$f"',
+        "sh", path]
       running: true
       stdout: StdioCollector {
         onStreamFinished: {
@@ -1134,14 +1138,21 @@ Item {
           if (f) root.agentUpdate(f)
         }
       }
-      onExited: reader.destroy()
+      onExited: { root.agentReaders = Math.max(0, root.agentReaders - 1); reader.destroy() }
     }
   }
+  // Readers in flight; more than a few at once are refused.
+  property int agentReaders: 0
   // Only files in the island's own private directory, and no ".." in them.
   function readAgentFile(path) {
     var dir = Quickshell.env("XDG_RUNTIME_DIR")
     if (!dir || typeof path !== "string" || path.indexOf(dir + "/island-agent/") !== 0
         || path.indexOf("..") !== -1) return "invalid"
+    if (agentReaders >= 4) {
+      Quickshell.execDetached(["rm", "-f", "--", path])
+      return "busy"
+    }
+    agentReaders += 1
     agentFileReader.createObject(root, { path: path })
     return "ok"
   }
