@@ -95,5 +95,17 @@ message=$(jq -c --arg agent "$agent" --arg state "$state" --arg pid "$pid" --arg
   + (if $address != "" then { address: $address } else {} end)' <<<"$payload" 2>/dev/null || true)
 
 [[ -n $message ]] || exit 0
-timeout 3 omarchy-shell -q island agentJson "$message" >/dev/null 2>&1 || true
+# The payload carries notification text, so it never goes in a command line:
+# it is handed over in a private file (0600, in a 0700 directory under the
+# runtime dir) that the island reads and deletes.
+runtime=${XDG_RUNTIME_DIR:-}
+[[ -n $runtime && -d $runtime ]] || exit 0
+dir="$runtime/island-agent"
+umask 077
+mkdir -p -m 700 -- "$dir" 2>/dev/null || exit 0
+file=$(mktemp "$dir/msg.XXXXXX" 2>/dev/null) || exit 0
+printf '%s' "$message" >"$file"
+if ! timeout 3 omarchy-shell -q island agentFile "$file" >/dev/null 2>&1; then
+  rm -f -- "$file"
+fi
 exit 0

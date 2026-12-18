@@ -487,6 +487,8 @@ Item {
   property string page: defaultPage
   onDefaultPageChanged: if (!isOpen) page = defaultPage
   property string tabHint: ""
+  // Where the open island hangs: "clock" (centred) or "corner" (opened from the corner pill).
+  property string openAnchor: "clock"
   // The day picked on the calendar page; "" is today.
   property string calendarDay: ""
   function showPage(name) {
@@ -499,6 +501,7 @@ Item {
     if (peekReason === "notification" || peekReason === "agent") peeking = false
     calendarDay = ""
     tabHint = ""
+    openAnchor = "clock"
     wantsKeyboard = false
     keyboardGrab = false
     page = defaultPage
@@ -525,13 +528,16 @@ Item {
     player.position = Math.max(0, Math.min(1, fraction)) * length
   }
 
+  // How many corner glances are showing a progress ring and need a live position.
+  property int positionWanted: 0
+
   // MprisPlayer.position is computed on read but never notifies on its own;
   // Quickshell's docs say to emit positionChanged() on a timer while playing.
   // Only the open island shows the position; closed, nothing needs it.
   Timer {
     interval: 1000
     repeat: true
-    running: root.playing && root.isOpen
+    running: root.playing && (root.isOpen || root.positionWanted > 0)
     triggeredOnStart: true
     onTriggered: if (root.player) root.player.positionChanged()
   }
@@ -1115,6 +1121,31 @@ Item {
     agentTimer.restart()
   }
   // One event from an agent: "ok", "invalid" or "off".
+  Component {
+    id: agentFileReader
+    Process {
+      id: reader
+      property string path: ""
+      command: ["sh", "-c", 'cat -- "$1"; rm -f -- "$1"', "sh", path]
+      running: true
+      stdout: StdioCollector {
+        onStreamFinished: {
+          var f = AgentModel.parseJson(text)
+          if (f) root.agentUpdate(f)
+        }
+      }
+      onExited: reader.destroy()
+    }
+  }
+  // Only files in the island's own private directory, and no ".." in them.
+  function readAgentFile(path) {
+    var dir = Quickshell.env("XDG_RUNTIME_DIR")
+    if (!dir || typeof path !== "string" || path.indexOf(dir + "/island-agent/") !== 0
+        || path.indexOf("..") !== -1) return "invalid"
+    agentFileReader.createObject(root, { path: path })
+    return "ok"
+  }
+
   function agentUpdate(fields) {
     if (!cfg.agents) {
       if (agentSessions.length > 0) agentSessions = []
@@ -1618,6 +1649,10 @@ Item {
       var f = AgentModel.parseJson(payload)
       return f ? root.agentUpdate(f) : "invalid"
     }
+    // The same payload in a file under $XDG_RUNTIME_DIR/island-agent/, which
+    // is read and deleted; what scripts/agent-hook.sh uses so notification
+    // text never appears in a command line.
+    function agentFile(path: string): string { return root.readAgentFile(path) }
     function agents(): string {
       return JSON.stringify(root.cfg.agents ? AgentModel.listing(root.agentSessions, true) : [])
     }

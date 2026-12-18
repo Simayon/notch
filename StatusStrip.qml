@@ -167,7 +167,11 @@ Row {
             Quickshell.execDetached(["omarchy-shell", "shell", "summon", "omarchy." + panel])
           else if (panel === "network") Quickshell.execDetached(["omarchy-menu", "network"])
           else if (key === "clock") strip.island.clockClicked()
-          else strip.island.openOn(key === "alerts" ? "notifications" : "home")
+          else {
+            // From the corner pill the list opens at the side, not from the clock.
+            if (strip.cfg.cornerMode) strip.island.openAnchor = "corner"
+            strip.island.openOn(key === "alerts" ? "notifications" : "home")
+          }
         }
       }
       Text {

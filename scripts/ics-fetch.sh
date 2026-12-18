@@ -39,8 +39,13 @@ for src in "$@"; do
   esac
   case "$src" in
     https://*)
-      curl -fsL --proto '=https' --proto-redir '=https' --max-time 25 --max-filesize 10000000 \
-        -A "omarchy-island" -- "$src" 2>/dev/null | head -c "$(remaining)" >>"$tmp"
+      # The link is a secret, so it goes to curl on stdin (curl -K -), never in argv.
+      esc=${src//\\/\\\\}
+      esc=${esc//\"/\\\"}
+      printf 'url = "%s"\n' "$esc" \
+        | curl -K - -fsL --proto '=https' --proto-redir '=https' --max-time 25 --max-filesize 10000000 \
+            -A "omarchy-island" 2>/dev/null | head -c "$(remaining)" >>"$tmp"
+      unset esc
       printf '\n' >>"$tmp"
       ;;
     http://*) ;;  # not over plain HTTP: the link is a secret
