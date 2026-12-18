@@ -997,7 +997,7 @@ Item {
     active: false
     sourceComponent: Window {
       visible: true
-      title: "Island Settings"
+      title: "Notch Settings"
       width: 740
       height: 640
       minimumWidth: 540

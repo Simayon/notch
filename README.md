@@ -1,37 +1,82 @@
-# Notch for Omarchy
+# Notch
 
-I started by trying to add a few features to [Island](https://github.com/thealejandro/island). As I used it every day, my design philosophy became more opinionated. I wanted the music to have room to breathe, quick adjustments to stay close to the clock, and settings to live in their own window. That became Notch.
+Notch puts playback, laptop controls and notifications under the Omarchy clock. Hover to expand the panel, adjust the volume or brightness, and move away to return to the compact strip.
 
-[Watch the 14-second QML demo with sample data](demo.mp4)
+![Notch showing a two-line track title](preview.png)
 
-![Now Playing preview with sample data](preview.png)
-
-## Requirements
-
-Designed for Omarchy with Hyprland, Quickshell, PipeWire, UPower, Bluetooth and MPRIS support. Uses Omarchy shell commands, Bash, coreutils, findutils, jq, timedatectl and Nerd Fonts. Laptop brightness needs brightnessctl and a writable backlight. Notification actions use libnotify and wl-clipboard. Optional lyrics and remote calendar feeds use curl. Agent hooks use jq and timeout.
+[Watch the 14-second preview](demo.mp4) · [MIT license](LICENSE)
 
 ## Install
 
-Use one Island service at a time. If you're switching from the original, back up your settings and remove it first. Both share the same shell commands.
+Run these commands in a terminal on Omarchy.
 
-```sh
-omarchy plugin add https://github.com/Simayon/omarchy-notch.git --enable
+```bash
+omarchy plugin add https://github.com/Simayon/notch.git --enable
 omarchy-shell island page home
 ```
 
-Hover over the clock to expand. Drag or scroll the speaker and display controls. The brightness slider targets the laptop backlight and has a 5% floor. Now Playing wraps long titles and moves the calendar down when space is tight.
+The first command installs the plugin and enables it. The second opens Home. If you already have `simayon.notch`, use the update instructions below. Run only one plugin that owns the `island` IPC target at a time.
 
-Run `omarchy-shell island page settings` to open preferences. To add the launcher, run `install -Dm644 ~/.config/omarchy/plugins/simayon.notch/island-settings.desktop ~/.local/share/applications/island-settings.desktop`.
+## Set up Notch
 
-- While synced lyrics are visible, the status strip floats beside the notch. Choose **Look → Lyrics indicator side** to switch between right and left. On narrow screens the strip moves to the side with room or below the lyrics.
-- Under Look, choose Liquid, Soft or Minimal and enable the optional status strip.
-- Under System, enable the OSD for brightness and volume glances. Enabling notifications replaces Omarchy’s notification server. Download and install progress follows the integer `value` hint (0–100). Apps should reuse the same notification ID for each update. Terminal commands without notifications won't appear.
-- Synced lyrics are optional. Enabling them sends track metadata to LRCLIB. Notification history is stored locally by default.
+Open **Notch Settings** from the terminal.
 
-## Remove
+```bash
+omarchy-shell island page settings
+```
 
-Turn off the OSD and notifications in Settings to return them to Omarchy. Run `omarchy plugin remove simayon.notch` and remove the optional launcher if installed.
+To add the settings window to your application launcher, run this once.
 
-## Credits
+```bash
+install -Dm644 ~/.config/omarchy/plugins/simayon.notch/island-settings.desktop ~/.local/share/applications/island-settings.desktop
+```
 
-Based on Island by thealejandro, under the [MIT license](LICENSE). This is an independent Omarchy plugin.
+1. In **Look**, enable **Status indicators** for the compact strip on a horizontal bar. Pick a motion style, a surface and the side for indicators during lyrics. Use hover-only speed to keep the strip quiet.
+2. In **System**, enable the OSD to show volume and brightness feedback in Notch. Drag a control on Home or scroll over it. A slow wheel click moves one point. The brightness slider stops at 5%.
+3. In **System**, enable notifications to let Notch take over from the desktop notification service. Open the bell to see recent notifications. History is stored locally by default. Under **Open**, choose Notifications for the clock click if you want the date to open this list.
+4. In **General**, optionally enable synced lyrics and the lyrics glance. This sends track metadata to LRCLIB. When lyrics are available the status strip moves beside them.
+
+## Download notifications
+
+Apps can update one desktop notification with the same ID and an integer `value` hint from 0 to 100. For recognized downloads, Notch fills the meter and then replaces it with a completion notice. An explicit cancellation replaces the meter with a cancellation notice. Closing a notification alone does not imply cancellation. Separate result IDs require a unique matching sender and filename. Status detection currently recognizes English wording.
+
+Try it with notifications enabled and Do Not Disturb off.
+
+```bash
+id=$(notify-send -p -a "Notch demo" -h int:value:0 "Downloading" "sample.zip")
+for value in 25 50 75 100; do
+  sleep 0.5
+  notify-send -r "$id" -a "Notch demo" -h "int:value:$value" "Downloading" "sample.zip"
+done
+```
+
+Notch only sees events an application sends. A download confined to a terminal or browser toolbar will not appear.
+
+## Update
+
+Your plugin ID stays `simayon.notch`. The shell command target remains `island` for compatibility. Settings live in `~/.config/omarchy/shell.json`.
+
+```bash
+omarchy plugin update simayon.notch
+```
+
+Omarchy fetches the latest default branch, shows the changes, asks for confirmation, fast-forwards the checkout, validates the plugin and reloads plugins. If the old interface stays cached, run `omarchy restart shell`. If you installed before the repository rename, you can point the checkout directly at the new address once.
+
+```bash
+git -C ~/.config/omarchy/plugins/simayon.notch remote set-url origin https://github.com/Simayon/notch.git
+```
+
+## Requirements and troubleshooting
+
+Use Omarchy with Hyprland and Quickshell. Audio uses PipeWire, media uses MPRIS, and device indicators use UPower and Bluetooth. Laptop brightness requires brightnessctl and a writable backlight. The plugin uses Omarchy commands, Bash, coreutils, findutils, jq, timedatectl and Nerd Fonts. Notifications and clipboard actions use libnotify and wl-clipboard. Lyrics and remote calendars use curl.
+
+If the panel is missing, run `omarchy plugin list` and check for `simayon.notch`. Run `omarchy-shell island page home` to open it directly. If notifications are missing, check System settings and Do Not Disturb.
+
+## Uninstall
+
+Turn off notifications and the OSD in Notch Settings to return them to Omarchy. Then run the following commands. The second removes the optional launcher.
+
+```bash
+omarchy plugin remove simayon.notch
+rm -f ~/.local/share/applications/island-settings.desktop
+```

@@ -346,6 +346,35 @@ function snapshot(n, key, now) {
   }
 }
 
+// A close signal alone cannot distinguish cancellation from dismissal.
+function downloadResult(row, previous) {
+  var title = oneLine(row.summary)
+  var body = oneLine(row.body)
+  var download = /\bdownload(?:s|ing)?\b/i
+  var prior = previous && previous.hasProgress && download.test(previous.summary + " " + previous.app + " " + previous.appIcon)
+  if (!prior && !download.test(title + " " + row.app + " " + row.appIcon)) return ""
+  // A filename like "cancelled.zip" is not an outcome.
+  var status = title + (/^(?:cancelled|canceled|aborted|failed|paused|interrupted|error|complete|completed|finished)[!. ]*$/i.test(body) ? " " + body : "")
+  if (/\b(?:cancelled|canceled|aborted)(?![\w.-])/i.test(status)) return "cancelled"
+  if (/\b(?:failed|error|interrupted|paused)(?![\w.-])/i.test(status)) return "stopped"
+  if (/\bdownload\s+(?:completed?|finished|successful)\b/i.test(title)
+      || prior && /^(?:completed?|finished|done)[!. ]*$/i.test(title)) return "complete"
+  return row.hasProgress && row.progress === 100 ? "complete" : ""
+}
+
+// A few senders allocate a new ID for the result. Only retire a unique
+// same-sender transfer with the same filename, never the latest by app.
+function matchingDownload(rows, result) {
+  var name = oneLine(result.body)
+  if (!name || !result.app || !/\.[a-z0-9]{1,12}$/i.test(name)) return ""
+  var matches = rows.filter(function(r) {
+    return r.key !== result.key && r.app === result.app && r.desktopEntry === result.desktopEntry
+      && (r.hasProgress || (r.outcome && result.time - r.time < 5000)) && /download/i.test(r.summary)
+      && oneLine(r.body) === name
+  })
+  return matches.length === 1 ? matches[0].key : ""
+}
+
 // The same row after the notification changed in place (replaces_id).
 function refreshed(old, fresh) {
   var row = fresh
@@ -359,6 +388,7 @@ function refreshed(old, fresh) {
 function peekFor(row, base) {
   if (!row) return base
   if (row.urgency === CRITICAL) return 0
+  if (row.outcome) return 3200
   if (row.hasProgress && row.progress === 100) return 1800
   if (row.expire > 0) return Math.max(1600, Math.min(30000, row.expire))
   return base

@@ -82,8 +82,70 @@ Item {
     n.actionsChanged.connect(function() { svc.changedSoon(key) })
     n.imageChanged.connect(function() { svc.changedSoon(key) })
     n.bodyChanged.connect(function() { svc.changedSoon(key) })
-    arrive(row)
+    publish(row, null)
     trimLive()
+  }
+
+  // Let the meter reach 100 before replacing it with one ordinary result.
+  // Keep the sender's ID and actions so later replacements still resolve.
+  property var finishing: ({})
+  Timer {
+    id: finishTimer
+    interval: 50
+    repeat: true
+    onTriggered: {
+      for (const key of Object.keys(svc.finishing)) {
+        const job = svc.finishing[key]
+        if (job.due > Date.now()) continue
+        delete svc.finishing[key]
+        if (svc.refs[key]) svc.finish(job.row, "complete")
+      }
+      if (!Object.keys(svc.finishing).length) stop()
+    }
+  }
+  function finish(row, outcome) {
+    delete finishing[row.key]
+    dropUpdate(row.key)
+    const summary = island.tr(outcome === "complete" ? "downloadComplete" : "downloadCancelled")
+    const result = Object.assign({}, row, {
+      outcome: outcome, hasProgress: false, summary: summary,
+      body: row.body || (/^download(ing)?[.… ]*$/i.test(row.summary) ? "" : row.summary),
+      actions: row.actions.filter(a => !/^(cancel|pause|resume)$/i.test(a.id)),
+      time: Date.now(), read: false
+    })
+    arrive(result)
+  }
+  function publish(row, old) {
+    const outcome = NM.downloadResult(row, old)
+    if (outcome === "complete" || outcome === "cancelled") {
+      if (!old && !row.hasProgress) {
+        const prior = NM.matchingDownload(rows, row)
+        if (prior) dismiss(prior)
+      }
+      if (outcome === "complete" && row.hasProgress && row.progress === 100 && !old?.outcome) {
+        finishing[row.key] = { row: row, due: finishing[row.key]?.due ?? Date.now() + 260 }
+        if (!finishTimer.running) finishTimer.start()
+      } else {
+        finish(row, outcome)
+        return
+      }
+    } else {
+      delete finishing[row.key]
+      if (outcome === "stopped") row.hasProgress = false
+    }
+    if (old?.hasProgress && row.hasProgress && row.progress < 100) {
+      row.time = old.time
+      row.read = old.read
+      updates = Object.assign({}, updates, { [row.key]: row })
+      if (current?.key === row.key) {
+        current = row
+        island.peek("notification", NM.peekFor(row, cfg.notifyPeekDuration))
+      } else if (!current && !island.isOpen && !row.read
+                 && (!doNotDisturb || NM.bypassesQuiet(row))) enqueue(row)
+      return
+    }
+    dropUpdate(row.key)
+    arrive(row)
   }
 
   function arrive(row) {
@@ -116,26 +178,7 @@ Item {
         var old = svc.rowFor(keys[i])
         if (!n || !old) continue
         var fresh = NM.refreshed(old, NM.snapshot(n, keys[i], Date.now()))
-        if (old.hasProgress && fresh.hasProgress) {
-          // Keep the list delegates, read state and scroll position during a
-          // transfer. Publish the final row once, even for hint-only updates.
-          fresh.time = old.time
-          fresh.read = old.read
-          if (fresh.progress < 100) {
-            svc.updates = Object.assign({}, svc.updates, { [old.key]: fresh })
-          } else {
-            svc.dropUpdate(old.key)
-            svc.patch(old.key, fresh)
-          }
-          if (svc.current?.key === old.key) {
-            svc.current = fresh
-            svc.island.peek("notification", NM.peekFor(fresh, svc.cfg.notifyPeekDuration))
-          } else if (!svc.current && !svc.island.isOpen && !fresh.read
-                     && (!svc.doNotDisturb || NM.bypassesQuiet(fresh))) svc.enqueue(fresh)
-        } else {
-          svc.dropUpdate(old.key)
-          svc.arrive(fresh)
-        }
+        svc.publish(fresh, old)
       }
     }
   }
@@ -169,6 +212,7 @@ Item {
   // Keep expired or sender-closed rows unless the user removed them.
   function closedByServer(key) {
     if (!refs[key]) return
+    delete finishing[key]
     var lastUpdate = updates[key]
     dropUpdate(key)
     delete refs[key]

@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Island Settings
+Name=Notch Settings
 Icon=preferences-system
 Exec=omarchy-shell island page settings
 Categories=Settings;

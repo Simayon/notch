@@ -15,7 +15,7 @@ Rectangle {
   readonly property string source: {
     var r = row
     if (!r) return ""
-    if (r.motif === "battery") return ""
+    if (r.outcome || r.motif === "battery") return ""
     if (r.image) return r.image
     if (r.iconFile) return r.iconFile
     var names = [r.appIcon, r.desktopEntry, String(r.app || "").toLowerCase().replace(/[^a-z0-9._-]+/g, "-")]
@@ -53,7 +53,8 @@ Rectangle {
   Glyph {
     anchors.centerIn: parent
     visible: image.status !== Image.Ready
-    text: root.row?.motif === "bluetooth" ? "󰂯" : root.row?.motif === "battery" ? "󰁺"
+    text: root.row?.outcome === "complete" ? "󰄬" : root.row?.outcome === "cancelled" ? "󰅖"
+      : root.row?.motif === "bluetooth" ? "󰂯" : root.row?.motif === "battery" ? "󰁺"
       : root.critical ? "󰀦" : "󰂚"
     color: root.critical ? Commons.Color.urgent : Commons.Color.accent
     font.family: Style.font.family

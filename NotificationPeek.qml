@@ -19,6 +19,7 @@ Item {
   readonly property bool lowBattery: entry?.motif === "battery"
   readonly property bool motion: island.animate && island.cfg.motionStyle !== "minimal"
   readonly property string identity: entry?.key || ""
+  readonly property string presentation: identity + (entry?.outcome || "")
   readonly property int gutter: Style.spacing.lg
   readonly property bool interactive: details && !!entry && (entry.actions.length > 0 || entry.reply)
   readonly property bool held: hover.hovered && interactive && visible
@@ -40,7 +41,7 @@ Item {
     phase = motion ? 0 : 1
     if (motion) entrance.start()
   }
-  onIdentityChanged: if (identity) reveal()
+  onPresentationChanged: if (identity) reveal()
   Component.onCompleted: reveal()
   NumberAnimation {
     id: entrance
