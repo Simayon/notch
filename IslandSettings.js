@@ -32,6 +32,7 @@ var SCHEMA = [
   { key: "lyricsSide", type: "enum", options: ["right", "left"], def: "right", section: "look" },
   { key: "monitor", type: "string", def: "*", section: "look" },
   { key: "cornerMode", type: "bool", def: false, section: "look" },
+  { key: "cornerPosition", type: "enum", options: ["auto", "top-left", "top-right", "bottom-left", "bottom-right"], def: "auto", section: "corner" },
   { key: "cornerDroplet", type: "bool", def: false, section: "corner" },
   { key: "cornerStyle", type: "enum", options: ["smart", "dashboard", "rings"], def: "smart", section: "corner" },
   { key: "cornerExpand", type: "enum", options: ["side", "down", "list"], def: "side", section: "corner" },
@@ -141,7 +142,7 @@ var GROUPS = {
     { id: "corner", keys: ["cornerMode"] }
   ],
   corner: [
-    { id: "cplace", keys: ["cornerLyrics", "cornerMarginX", "cornerMarginY"] },
+    { id: "cplace", keys: ["cornerPosition", "cornerLyrics", "cornerMarginX", "cornerMarginY"] },
     { id: "cdroplet", keys: ["cornerDroplet", "cornerExpand", "cornerClick", "cornerHold", "cornerSize"] },
     { id: "cface", keys: ["cornerStyle", "cornerLabel", "@cornerPreview"] },
     { id: "crings", keys: ["ringBattery", "ringWifi", "ringBluetooth", "ringCount", "ringActivity", "ringVolume"] }
@@ -181,7 +182,7 @@ var NEEDS = {
   statusSurface: { key: "statusStrip" }, statusOrder: { key: "statusStrip" },
   statusSpeed: { key: "statusStrip" }, statusFullscreen: { key: "statusStrip" },
   lyricsSide: { key: "statusStrip" }, cornerMode: { key: "statusStrip" },
-  cornerLyrics: { key: "cornerMode" }, cornerDroplet: { key: "cornerMode" },
+  cornerPosition: { key: "cornerMode" }, cornerLyrics: { key: "cornerMode" }, cornerDroplet: { key: "cornerMode" },
   cornerStyle: { key: "cornerDroplet" }, cornerExpand: { key: "cornerDroplet" },
   cornerSize: { key: "cornerDroplet" }, cornerClick: { key: "cornerDroplet" }, cornerLabel: { key: "cornerStyle", value: "smart" }, cornerHold: { key: "cornerDroplet" },
   ringBattery: { key: "cornerStyle", value: "rings" }, ringActivity: { key: "cornerStyle", value: "rings" },

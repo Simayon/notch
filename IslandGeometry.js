@@ -31,6 +31,19 @@ function rect(e, winW, winH, alongStart, alongLen, acrossFrom, acrossLen) {
   }
 }
 
+// A chosen corner is in screen coordinates, independent of the bar edge.
+// Leave room for the bar only when it shares that side.
+function cornerBox(position, barEdge, winW, winH, w, h, marginX, marginY, barSize) {
+  var left = position.endsWith("-left")
+  var bottom = position.startsWith("bottom-")
+  var mx = marginX + ((left && barEdge === "left") || (!left && barEdge === "right") ? barSize : 0)
+  var my = marginY + ((!bottom && barEdge === "top") || (bottom && barEdge === "bottom") ? barSize : 0)
+  var x = left ? mx : winW - mx - w
+  var y = bottom ? winH - my - h : my
+  return { x: Math.round(Math.max(0, Math.min(winW - w, x))),
+    y: Math.round(Math.max(0, Math.min(winH - h, y))), width: w, height: h }
+}
+
 // Keeps a span of `len` centered on `center` inside [margin, total - margin],
 // so an island anchored to a clock near a screen corner stays on screen.
 function clampCenter(center, len, total, margin) {

@@ -22,6 +22,12 @@ PanelWindow {
 
   function focusLayout() {
     return { screen: screenName, mode: mode, configuredCorner: configuredCorner,
+      cornerPosition: island.cfg.cornerPosition, cornerBottom: cornerBottom,
+      viewport: {width: width, height: height},
+      cornerBounds: {x: lyricPill.x, y: lyricPill.y, width: lyricPill.width, height: lyricPill.height},
+      panelBounds: {x: body.x, y: body.y, width: body.width, height: body.height},
+      hitBounds: {x: islandZone.x, y: islandZone.y, width: islandZone.width, height: islandZone.height},
+      lensBounds: {x: dockLens.x, y: dockLens.y, width: dockLens.width, height: dockLens.height, inverted: dockLens.inverted},
       clockFace: clockFace.visible, clockMorph: clockFace.lensVisible,
       cornerFace: glance.visible, ringsCenterFace: glance.rings ? glance.ringsCenterFace : "",
       cornerLens: dockLens.visible && dockLens.lensVisible,
@@ -80,6 +86,23 @@ PanelWindow {
   readonly property int stripDepth: Math.max(Style.space(8), notchDepth + Style.space(2))
   readonly property int stripLength: Style.space(320)
   readonly property bool configuredCorner: island.cfg.cornerMode && island.cfg.statusStrip
+  // A fixed screen corner may be opposite the bar. Give it the full screen
+  // as a coordinate space; the input mask still covers only real controls.
+  readonly property bool fixedCorner: configuredCorner && island.cfg.cornerPosition !== "auto"
+  readonly property bool cornerBottom: fixedCorner ? island.cfg.cornerPosition.startsWith("bottom-") : edge === "bottom"
+  readonly property bool cornerLeft: fixedCorner && island.cfg.cornerPosition.endsWith("-left")
+  readonly property bool cornerBody: fixedCorner && corner
+  readonly property bool bodyVertical: vertical && !cornerBody
+  readonly property bool bodyBottom: cornerBody ? cornerBottom : edge === "bottom"
+  readonly property real cornerMarginX: Style.space(9) + Style.space(island.cfg.cornerMarginX ?? 0)
+  readonly property real cornerMarginY: Style.space(4) + Style.space(island.cfg.cornerMarginY ?? 0) + gap
+  readonly property real bodyHeightLimit: cornerBody
+    ? Math.max(0, Math.min(Style.space(640), height - cornerMarginY * 2 - (vertical ? 0 : barSize)))
+    : vertical ? height - Style.space(40) : maxDepth
+  function atCorner(w, h, extraY) {
+    return IslandGeometry.cornerBox(island.cfg.cornerPosition, edge, width, height, w, h,
+      cornerMarginX, cornerMarginY + (extraY || 0), barSize)
+  }
   readonly property bool cornerGlanceShown: island.cfg.floating && !configuredCorner && !compact && !vertical && !island.barHidden
     && !inFullscreen && !expanded && !peeking
   readonly property int cornerGlanceWidth: Style.space(82)
@@ -105,7 +128,13 @@ PanelWindow {
 
   // Moving the bar moves the window away from under the pointer without a
   // leave event, so a hover that was open would stay stuck open.
-  onEdgeChanged: { enterTimer.stop(); leaveTimer.stop(); hovered = false }
+  function clearCornerHover() {
+    enterTimer.stop(); leaveTimer.stop(); hovered = false
+    holdTimer.stop(); lyricPill.hoverHold = false
+  }
+  onEdgeChanged: clearCornerHover()
+  readonly property string selectedCorner: island.cfg.cornerPosition
+  onSelectedCornerChanged: clearCornerHover()
   readonly property bool expanded: hovered || island.pinned
   readonly property int gap: island.cfg.floating ? Style.space(7) : 0
   readonly property var focused: island.cfg.statusFullscreen === "all" ? null : ToplevelManager.activeToplevel
@@ -115,7 +144,7 @@ PanelWindow {
   readonly property bool peeking: !expanded && island.peeking && (!inFullscreen
     || (island.cfg.statusFullscreen === "critical" && urgentPeek))
   readonly property bool hasStrip: island.cfg.statusStrip
-    && !vertical && !island.barHidden && !inFullscreen
+    && (!vertical || fixedCorner) && !island.barHidden && !inFullscreen
   readonly property bool lyricStrip: hasStrip && mode === "peek" && island.peekReason === "lyrics"
   // Corner mode: the status and lyric pills rest in the top-right corner
   // instead of widening the notch, and glide back for events.
@@ -132,7 +161,7 @@ PanelWindow {
   // Closed island: a sliver of the bar under the clock (the notch), and with
   // idleNotch "hour", "day" or "battery" a thin thread that fills with it, and
   // "icon" a small icon (a plain notch when it can't be drawn).
-  readonly property string idleLook: cornerGlanceShown || compact || inFullscreen ? "none" : IslandIdle.look(island.idleNotch, mode, island.barHidden, island.idleBusy,
+  readonly property string idleLook: cornerBody || cornerGlanceShown || compact || inFullscreen ? "none" : IslandIdle.look(island.idleNotch, mode, island.barHidden, island.idleBusy,
     island.hasBattery, island.iconAvailable && !notchIcon.failed)
   readonly property bool notchShown: idleLook !== "none"
   onIconLookChanged: if (!iconLook) notchIcon.reset()
@@ -182,10 +211,9 @@ PanelWindow {
     : (mode === "open" ? openWidth : Math.min(openWidth, activeView.implicitWidth + 2 * Style.spacing.xxl))
   readonly property real targetHeight: cornerGlanceShown ? cornerRingHeight
     : compact ? statusLoader.implicitHeight + Style.space(14) : !activeView ? 0
-    : Math.min(vertical ? height - Style.space(40) : maxDepth,
-      activeView.implicitHeight + 2 * (mode === "open" ? pad : Style.spacing.lg))
-  readonly property real targetAlong: vertical ? targetHeight : targetWidth
-  readonly property real targetAcross: vertical ? targetWidth : targetHeight
+    : Math.min(bodyHeightLimit, activeView.implicitHeight + 2 * (mode === "open" ? pad : Style.spacing.lg))
+  readonly property real targetAlong: bodyVertical ? targetHeight : targetWidth
+  readonly property real targetAcross: bodyVertical ? targetWidth : targetHeight
 
   // The body centers on the clock but never runs off the screen; it glides
   // when a page change resizes it next to a screen corner.
@@ -207,10 +235,10 @@ PanelWindow {
   }
 
   anchors {
-    top: win.edge === "top" || win.vertical
-    bottom: win.edge === "bottom" || win.vertical
-    left: win.edge === "left" || !win.vertical
-    right: win.edge === "right" || !win.vertical
+    top: win.fixedCorner || win.edge === "top" || win.vertical
+    bottom: win.fixedCorner || win.edge === "bottom" || win.vertical
+    left: win.fixedCorner || win.edge === "left" || !win.vertical
+    right: win.fixedCorner || win.edge === "right" || !win.vertical
   }
   implicitHeight: vertical ? 0 : barSize + gap + maxDepth
   implicitWidth: vertical ? barSize + gap + maxDepth : 0
@@ -245,14 +273,14 @@ PanelWindow {
 
   Item {
     id: edgeZone
-    readonly property real len: win.hotZones && win.island.overClock ? win.clockLength + Style.space(100) : 0
+    readonly property real len: win.hotZones && !win.fixedCorner && win.island.overClock ? win.clockLength + Style.space(100) : 0
     readonly property var r: win.place(win.clockCenter - len / 2, len, 0, len > 0 ? win.edgeThickness : 0)
     x: r.x; y: r.y; width: r.width; height: r.height
   }
 
   Item {
     id: stripZone
-    readonly property real len: win.hotZones ? win.stripLength : 0
+    readonly property real len: win.hotZones && !win.fixedCorner ? win.stripLength : 0
     readonly property var r: win.place(win.clockCenter - len / 2, len, win.barSize, len > 0 ? win.stripDepth + win.gap : 0)
     x: r.x; y: r.y; width: r.width; height: r.height
   }
@@ -344,7 +372,9 @@ PanelWindow {
     id: islandZone
     readonly property bool active: win.mode !== "closed" || win.compact
     readonly property real len: active ? Math.ceil(win.targetAlong) + (win.island.cfg.floating ? 0 : 2 * win.ear) : 0
-    readonly property var r: win.place(win.bodyCenter - len / 2, len, win.barSize, active ? win.gap + Math.ceil(win.targetAcross) : 0)
+    readonly property var r: win.cornerBody
+      ? win.atCorner(active ? Math.ceil(win.targetWidth) : 0, active ? Math.ceil(win.targetHeight) : 0)
+      : win.place(win.bodyCenter - len / 2, len, win.barSize, active ? win.gap + Math.ceil(win.targetAcross) : 0)
     x: r.x; y: r.y; width: r.width; height: r.height
   }
 
@@ -436,7 +466,7 @@ PanelWindow {
 
     Rectangle {
       anchors.fill: parent
-      visible: win.island.cfg.floating && !win.cornerGlanceShown
+      visible: win.island.cfg.floating && !win.cornerGlanceShown && !win.cornerBody
       radius: Math.min(width / 2, height / 2, win.radius)
       color: win.surface
       border.color: win.shellStroke
@@ -565,9 +595,13 @@ PanelWindow {
     height: ringSize + crown + Style.space(74)
     // Use the same fixed corner as the collapsed badge, not the clock-side
     // position the hover/lyrics transition may still be animating from.
-    x: Math.round(lyricPill.cornerX + (lyricPill.width - width) / 2)
-    y: Math.round(win.edge === "bottom" ? lyricPill.cornerY + ringSize + crown - height : lyricPill.cornerY - crown)
-    inverted: win.edge === "bottom"
+    readonly property var restBox: win.fixedCorner
+      ? win.atCorner(glance.implicitWidth, glance.implicitHeight, lyricPill.lyricBelow) : null
+    x: Math.round(restBox ? restBox.x + (restBox.width - width) / 2
+      : lyricPill.cornerX + (lyricPill.width - width) / 2)
+    y: Math.round(restBox ? (win.cornerBottom ? restBox.y + restBox.height + crown - height : restBox.y - crown)
+      : (win.cornerBottom ? lyricPill.cornerY + lyricPill.height + crown - height : lyricPill.cornerY - crown))
+    inverted: win.cornerBottom
     readonly property bool engaged: win.cornerStrip && win.droplet && lyricPill.visible && lyricPill.shown && glance.rings
     visible: engaged && opacity > 0
     opacity: engaged ? (1 - panelMix) * lyricPill.opacity : 0
@@ -634,7 +668,7 @@ PanelWindow {
     // Drop-down: the droplet keeps its face and grows downward (upward from a
     // bottom bar) into a card with the status row beneath it.
     readonly property bool down: win.droplet && (win.island.cfg.cornerExpand === "down" || win.island.cfg.cornerExpand === "list")
-    readonly property real flip: win.edge === "bottom" ? -1 : 1
+    readonly property real flip: win.cornerBottom ? -1 : 1
     readonly property real rowGap: Style.space(4)
     readonly property real fullW: down ? Math.max(glance.implicitWidth, statusLoader.implicitWidth + Style.space(30))
       : statusLoader.implicitWidth + Style.space(30)
@@ -668,7 +702,8 @@ PanelWindow {
     readonly property real besideX: stacked ? (win.width - width) / 2
       : leftSide ? win.bodyCenter - offset * separation - width : win.bodyCenter + offset * separation
     // The corner pill's right edge lines up with the bar's (it sits Style.space(9) in from the screen edge, plus the bar border).
-    readonly property real cornerX: win.width - Style.space(9) - Style.space(win.island.cfg.cornerMarginX ?? 0) - width
+    readonly property var fixedRect: win.fixedCorner ? win.atCorner(width, height, lyricBelow) : null
+    readonly property real cornerX: fixedRect ? fixedRect.x : win.width - win.cornerMarginX - width
     x: Math.round(besideX + (cornerX - besideX) * dock)
     readonly property real lyricHeight: win.peekView ? win.peekView.implicitHeight + 2 * Style.spacing.lg : height
     readonly property real depth: win.barSize + win.gap + (stacked ? lyricHeight + margin
@@ -677,8 +712,9 @@ PanelWindow {
     // With lyrics docked above the pill, the pill sits below them.
     readonly property real lyricBelow: win.lyricDock ? body.height + Style.space(8) : 0
     readonly property real cornerGap: Style.space(4) + Style.space(win.island.cfg.cornerMarginY ?? 0)
-    readonly property real cornerY: win.edge === "bottom" ? win.height - win.barSize - win.gap - cornerGap - lyricBelow - height
-      : win.barSize + win.gap + cornerGap + lyricBelow
+    readonly property real cornerY: fixedRect ? fixedRect.y
+      : win.edge === "bottom" ? win.height - win.barSize - win.gap - cornerGap - lyricBelow - height
+        : win.barSize + win.gap + cornerGap + lyricBelow
     y: Math.round(homeY + (cornerY - homeY) * dock)
     Behavior on y { enabled: lyricPill.shown && win.morph && !win.corner; NumberAnimation { duration: Style.duration(145); easing.type: Easing.OutCubic } }
     radius: down ? Math.min(height / 2, glance.implicitHeight / 2) : height / 2
@@ -768,15 +804,16 @@ PanelWindow {
     // Keep pointer regions pixel-aligned, but do not round the moving edges.
     width: Math.max(0, animated ? horizontal.position : win.targetWidth)
     height: Math.max(0, animated ? heightAxis.position : win.targetHeight)
-    readonly property real along: win.vertical ? height : width
-    readonly property real across: win.vertical ? width : height
+    readonly property real along: win.bodyVertical ? height : width
+    readonly property real across: win.bodyVertical ? width : height
     readonly property real inset: win.barSize + win.gap
-    x: !win.vertical ? win.bodyCenter - width / 2 : win.edge === "right" ? win.width - inset - width : inset
-    y: win.vertical ? win.bodyCenter - height / 2 : win.edge === "bottom" ? win.height - inset - height : inset
+    readonly property var fixedRect: win.cornerBody ? win.atCorner(width, height) : null
+    x: fixedRect ? fixedRect.x : !win.vertical ? win.bodyCenter - width / 2 : win.edge === "right" ? win.width - inset - width : inset
+    y: fixedRect ? fixedRect.y : win.vertical ? win.bodyCenter - height / 2 : win.edge === "bottom" ? win.height - inset - height : inset
 
     Rectangle {
       anchors.fill: parent
-      visible: win.island.cfg.floating && !win.cornerGlanceShown
+      visible: (win.cornerBody || win.island.cfg.floating) && !win.cornerGlanceShown
       radius: Math.min(width / 2, height / 2, win.radius)
       color: win.surface
       border.color: win.shellStroke
@@ -784,7 +821,7 @@ PanelWindow {
     }
 
     IslandShape {
-      visible: !win.island.cfg.floating && bodyWidth > 0.5 && bodyHeight > 0.5
+      visible: !win.cornerBody && !win.island.cfg.floating && bodyWidth > 0.5 && bodyHeight > 0.5
       edge: win.edge
       // A spring can dip just below zero while closing.
       bodyWidth: body.along
@@ -851,8 +888,8 @@ PanelWindow {
         id: inner
         width: Math.max(body.width, win.targetWidth)
         height: Math.max(body.height, win.targetHeight)
-        x: win.edge === "right" ? body.width - width : 0
-        y: win.edge === "bottom" ? body.height - height : 0
+        x: (win.cornerBody ? !win.cornerLeft : win.edge === "right") ? body.width - width : 0
+        y: win.bodyBottom ? body.height - height : 0
 
         Loader {
           id: peekLoader
@@ -863,7 +900,7 @@ PanelWindow {
               availableWidth: win.openWidth - 2 * Style.spacing.xxl
               island: win.island
               x: (body.width - width) / 2 - inner.x
-              y: win.edge === "bottom" ? inner.height - height - Style.spacing.lg : Style.spacing.lg
+              y: win.bodyBottom ? inner.height - height - Style.spacing.lg : Style.spacing.lg
               width: implicitWidth
               enabled: shown
               // One reversible transition for the entire glance.
@@ -879,8 +916,11 @@ PanelWindow {
               }
               opacity: presence
               visible: presence > 0 && !(win.island.peekReason === "notification" && !note)
-              transformOrigin: win.edge === "bottom" ? Item.Bottom : (win.edge === "left" ? Item.Left
-                : (win.edge === "right" ? Item.Right : Item.Top))
+              transformOrigin: win.cornerBody
+                ? (win.cornerLeft ? (win.cornerBottom ? Item.BottomLeft : Item.TopLeft)
+                  : (win.cornerBottom ? Item.BottomRight : Item.TopRight))
+                : win.bodyBottom ? Item.Bottom : (win.edge === "left" ? Item.Left
+                  : (win.edge === "right" ? Item.Right : Item.Top))
               scale: !win.morph || body.osdMotion ? 1 : 0.97 + 0.03 * presence
             }
           }
@@ -896,9 +936,9 @@ PanelWindow {
               island: win.island
               x: (body.width - width) / 2 - inner.x
               enabled: shown
-              y: win.edge === "bottom" ? inner.height - win.targetHeight + win.pad : win.pad
+              y: win.bodyBottom ? inner.height - win.targetHeight + win.pad : win.pad
               width: Math.max(0, win.openWidth - 2 * win.pad)
-              maxHeight: (win.vertical ? win.height - Style.space(40) : win.maxDepth) - 2 * win.pad
+              maxHeight: Math.max(0, win.bodyHeightLimit - 2 * win.pad)
               shown: win.mode === "open"
               opacity: shown ? 1 : 0
               visible: opacity > 0

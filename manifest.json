@@ -90,6 +90,7 @@
       "statusPrivate": "",
       "monitor": "*",
       "cornerMode": false,
+      "cornerPosition": "auto",
       "cornerDroplet": false,
       "cornerStyle": "smart",
       "cornerExpand": "side",
@@ -706,6 +707,13 @@
         "type": "boolean",
         "label": "Corner mode",
         "defaultValue": false
+      },
+      {
+        "key": "cornerPosition",
+        "type": "enum",
+        "label": "Screen corner",
+        "options": ["auto", "top-left", "top-right", "bottom-left", "bottom-right"],
+        "defaultValue": "auto"
       },
       {
         "key": "cornerDroplet",

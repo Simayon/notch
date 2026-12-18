@@ -3,6 +3,7 @@ import qs.Commons
 import qs.Commons as Commons
 import "IslandSettings.js" as IslandSettings
 import "IslandModel.js" as IslandModel
+import "IslandGeometry.js" as IslandGeometry
 
 // The settings window, drawn from IslandSettings' schema: a sidebar of
 // sections with a search box, and for the section you pick, titled cards of
@@ -49,6 +50,7 @@ Item {
       return [{ value: null, label: tr("opt_auto") }, { value: 1, label: tr("opt_mon") },
         { value: 6, label: tr("opt_sat") }, { value: 7, label: tr("opt_sun") }]
     return s.options.map(function(o) {
+      if (s.key === "cornerPosition" && o === "auto") return { value: o, label: tr("corner_followBar") }
       if (s.key === "language") return { value: o, label: o === "" ? tr("opt_auto") : (o === "pt" ? "Português" : (o === "es" ? "Español" : "English")) }
       return { value: o, label: tr("opt_" + o) }
     })
@@ -572,6 +574,9 @@ Item {
       id: preview
       height: Style.space(150)
       readonly property bool on: root.island.cfg.cornerDroplet && root.island.cfg.cornerMode
+      readonly property string edge: root.island.barPosition || "top"
+      readonly property string choice: root.island.cfg.cornerPosition === "auto"
+        ? (edge === "bottom" ? "bottom-right" : "top-right") : root.island.cfg.cornerPosition
 
       Rectangle {
         id: stage
@@ -584,16 +589,19 @@ Item {
         clip: true
 
         Rectangle {
-          x: Style.space(10); y: Style.space(8)
-          width: parent.width - 2 * x; height: Style.space(16)
+          readonly property bool side: IslandGeometry.isVertical(preview.edge)
+          x: preview.edge === "right" ? parent.width - width - Style.space(8) : Style.space(8)
+          y: preview.edge === "bottom" ? parent.height - height - Style.space(8) : Style.space(8)
+          width: side ? Style.space(16) : parent.width - Style.space(16)
+          height: side ? parent.height - Style.space(16) : Style.space(16)
           radius: Style.space(6)
           color: Util.alpha(root.textColor, 0.1)
         }
         Rectangle {
           visible: preview.on
-          anchors.right: parent.right
-          anchors.rightMargin: Style.space(10)
-          y: Style.space(34)
+          readonly property var rect: IslandGeometry.cornerBox(preview.choice, preview.edge,
+            stage.width, stage.height, width, height, Style.space(12), Style.space(12), Style.space(22))
+          x: rect.x; y: rect.y
           width: glance.implicitWidth
           height: glance.implicitHeight
           radius: height / 2
@@ -620,7 +628,8 @@ Item {
         }
         Text {
           visible: preview.on
-          anchors.left: parent.left
+          anchors.left: preview.choice.endsWith("-left") ? undefined : parent.left
+          anchors.right: preview.choice.endsWith("-left") ? parent.right : undefined
           anchors.bottom: parent.bottom
           anchors.margins: Style.space(10)
           text: root.tr("settings_preview")
