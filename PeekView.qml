@@ -14,21 +14,22 @@ Row {
   required property var island
   property real availableWidth: Style.space(380)
 
-  // "notification" | "osd" | "agent" | "battery" | "agenda" | "privacy" | "lyrics" | "timer" | "media"
+  // "notification" | "osd" | "agent" | "battery" | "download" | ...
   readonly property var note: island.peekReason === "notification" && island.notify ? island.notify.current : null
   readonly property string kind: note ? "notification"
     : island.peekReason === "osd" && island.osd ? "osd"
-    : island.peekReason === "agent" && island.agentNote ? "agent"
+    : (island.peekReason === "agent" || island.peekReason === "agentWaiting") && island.agentNote ? "agent"
     : island.peekReason === "agenda" && island.agendaNote ? "agenda"
     : island.peekReason === "privacy" && island.privacyNote ? "privacy"
-    : island.peekReason === "battery" && island.hasBattery ? "battery"
+    : (island.peekReason === "battery" || island.peekReason === "batteryCritical") && island.hasBattery ? "battery"
+    : island.peekReason === "downloadComplete" ? "download"
     : island.peekReason === "lyrics" && island.lyricsState === "synced" ? "lyrics"
     : island.peekReason === "timer" || (!island.hasMedia && island.timerActive) ? "timer"
     : "media"
   // Media and the lyrics glance both carry the cover and the equalizer.
   readonly property bool hasCover: kind === "media" || kind === "lyrics"
   readonly property bool showTimer: kind === "timer"
-  readonly property bool indicator: kind === "osd" || kind === "battery" || kind === "agenda" || kind === "privacy" || kind === "agent"
+  readonly property bool indicator: kind === "osd" || kind === "battery" || kind === "download" || kind === "agenda" || kind === "privacy" || kind === "agent"
   readonly property bool osdLevel: kind === "osd" && island.osd.hasProgress
   readonly property bool showBar: osdLevel || kind === "battery"
   readonly property real level: kind === "osd" ? island.osd.progress
@@ -94,16 +95,19 @@ Row {
     Glyph {
       anchors.centerIn: parent
       visible: !root.hasCover || root.island.artUrl === ""
-      text: root.kind === "osd" ? root.island.osd.icon
+      text: root.kind === "download" ? "󰄬"
+        : root.kind === "osd" ? root.island.osd.icon
         : root.kind === "battery" ? IslandModel.batteryIcon(root.island.batteryLevel, root.island.charging)
         : root.kind === "agenda" ? "󰃰"
         : root.kind === "privacy" ? (root.island.cameraInUse ? "󰄀" : "󰍬")
         : root.kind === "agent" ? AgentModel.glyph(root.island.agentNote.state)
         : root.showTimer ? "󰔛" : "󰝚"
-      color: root.batteryLow || (root.kind === "agent" && root.island.agentNote.state !== "done") ? Commons.Color.urgent
+      color: root.kind === "download" ? Commons.Color.pick("island.success", Commons.Color.accent)
+        : root.kind === "agent" && root.island.agentNote.state === "waiting" ? Commons.Color.warning
+        : root.batteryLow || (root.kind === "agent" && root.island.agentNote.state !== "done") ? Commons.Color.urgent
         : root.kind === "privacy" ? (root.island.cameraInUse
-          ? Commons.Color.composed("island.camera", "island.camera-alpha", "#30d158", 1)
-          : Commons.Color.composed("island.mic", "island.mic-alpha", "#ff9f0a", 1))
+          ? Commons.Color.composed("island.camera", "island.camera-alpha", Commons.Color.accent, 1)
+          : Commons.Color.composed("island.mic", "island.mic-alpha", Commons.Color.warning, 1))
         : Commons.Color.accent
       font.family: Style.font.family
       font.pixelSize: Style.font.icon
@@ -165,7 +169,8 @@ Row {
     wrapMode: root.hasCover ? Text.Wrap : Text.NoWrap
     elide: root.hasCover ? Text.ElideNone : Text.ElideRight
     textFormat: Text.PlainText
-    text: root.kind === "osd" ? (root.island.osd.hasProgress ? root.island.osd.label : root.island.osd.message)
+    text: root.kind === "download" ? root.island.tr("downloadComplete")
+      : root.kind === "osd" ? (root.island.osd.hasProgress ? root.island.osd.label : root.island.osd.message)
       : root.kind === "battery" ? root.island.tr(root.island.batteryNote) + "  " + root.island.batteryLevel + "%"
       : root.kind === "privacy" ? root.island.privacyLabel
       : root.kind === "agent" ? root.island.agentLabel

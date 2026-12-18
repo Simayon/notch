@@ -34,6 +34,20 @@ function active(s) {
   return s.running || s.phase !== "focus" || s.leftMs !== s.totalMs
 }
 
+// Starting a focus selection is one model transition, so an asynchronous
+// settings refresh cannot make the first deadline use the previous length.
+function startFocus(s, minutes, now) {
+  var n = Number(minutes)
+  if (active(s) || !isFinite(n) || Math.floor(n) !== n || n < 5 || n > 120) return s
+  var out = copy(s)
+  out.phase = "focus"
+  out.totalMs = n * 60000
+  out.leftMs = out.totalMs
+  out.running = true
+  out.deadline = now + out.totalMs
+  return out
+}
+
 function advance(s, now, l) {
   var out = copy(s)
   if (s.phase === "focus") {

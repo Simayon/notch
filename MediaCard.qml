@@ -13,7 +13,9 @@ Column {
 
   readonly property color textColor: Commons.Color.bar.text
   readonly property color dimColor: Util.alpha(Commons.Color.bar.text, 0.72)
-  readonly property int artSize: Math.min(width * 0.3, Style.space(island.cfg.motionStyle === "minimal" ? 48 : 76))
+  readonly property bool compactPreset: island.cfg.mediaPreset === "compact"
+  readonly property int artSize: Math.min(width * (compactPreset ? 0.16 : 0.3),
+    Style.space(compactPreset || island.cfg.motionStyle === "minimal" ? 42 : 76))
 
   spacing: Style.spacing.xl
   function motion(ms) { return island.animate && island.cfg.motionStyle !== "minimal" ? Style.duration(ms) : 0 }
@@ -32,7 +34,7 @@ Column {
 
   Row {
     width: parent.width
-    spacing: Style.spacing.xl
+    spacing: root.compactPreset ? Style.spacing.lg : Style.spacing.xl
 
     ClippingRectangle {
       id: art
@@ -91,6 +93,7 @@ Column {
           wrapMode: Text.Wrap
           text: root.island.lyricsState === "synced" ? root.island.source + " · " + root.island.tr("lyricsBy") : root.island.source
           textFormat: Text.PlainText
+          visible: !root.compactPreset
           color: Commons.Color.accent
           font.family: Style.font.family
           font.pixelSize: Style.font.caption
@@ -98,7 +101,9 @@ Column {
       }
       Text {
         width: parent.width
-        wrapMode: Text.Wrap
+        wrapMode: root.compactPreset ? Text.NoWrap : Text.Wrap
+        maximumLineCount: root.compactPreset ? 1 : 2
+        elide: Text.ElideRight
         textFormat: Text.PlainText
         text: root.island.hasMedia ? root.island.title : root.island.tr("nothingPlaying")
         color: root.textColor
@@ -108,7 +113,9 @@ Column {
       }
       Text {
         width: parent.width
-        wrapMode: Text.Wrap
+        wrapMode: Text.NoWrap
+        maximumLineCount: 1
+        elide: Text.ElideRight
         textFormat: Text.PlainText
         text: root.island.hasMedia ? root.island.artist : root.island.tr("nothingPlayingHint")
         visible: text !== ""
@@ -239,8 +246,8 @@ Column {
         property bool settling: false
         Timer { id: settleTimeout; interval: 1500; onTriggered: seek.settling = false }
         anchors.fill: parent
-        anchors.topMargin: -Style.space(6)
-        anchors.bottomMargin: -Style.space(6)
+        anchors.topMargin: -Style.space(root.compactPreset ? 6 : 10)
+        anchors.bottomMargin: -Style.space(root.compactPreset ? 6 : 10)
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         function fractionAt(x) { return Math.max(0, Math.min(1, x / track.width)) }
@@ -267,7 +274,7 @@ Column {
 
   Row {
     anchors.horizontalCenter: parent.horizontalCenter
-    spacing: Style.spacing.xl
+    spacing: root.compactPreset ? Style.spacing.md : Style.spacing.xl
     visible: root.island.hasMedia
     IslandButton { anchors.verticalCenter: parent.verticalCenter; glyph: "󰒮"; label: root.island.tr("a11y_prev"); onClicked: root.island.previous() }
     IslandButton {
@@ -275,7 +282,7 @@ Column {
       glyph: root.island.playing ? "󰏤" : "󰐊"
       label: root.island.tr(root.island.playing ? "a11y_pause" : "a11y_play")
       filled: true
-      size: Style.space(34)
+      size: Style.space(root.compactPreset ? 30 : 34)
       onClicked: root.island.togglePlaying()
     }
     IslandButton { anchors.verticalCenter: parent.verticalCenter; glyph: "󰒭"; label: root.island.tr("a11y_next"); onClicked: root.island.next() }

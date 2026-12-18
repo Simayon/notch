@@ -235,12 +235,12 @@ BarWidget {
     Rectangle {
       visible: !!root.service && root.service.micInUse
       width: Style.space(6); height: width; radius: width / 2
-      color: Commons.Color.composed("island.mic", "island.mic-alpha", "#ff9f0a", 1)
+      color: Commons.Color.composed("island.mic", "island.mic-alpha", Commons.Color.warning, 1)
     }
     Rectangle {
       visible: !!root.service && root.service.cameraInUse
       width: Style.space(6); height: width; radius: width / 2
-      color: Commons.Color.composed("island.camera", "island.camera-alpha", "#30d158", 1)
+      color: Commons.Color.composed("island.camera", "island.camera-alpha", Commons.Color.accent, 1)
     }
   }
 

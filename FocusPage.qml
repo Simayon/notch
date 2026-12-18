@@ -28,7 +28,15 @@ Column {
     font.family: Style.font.family
     font.pixelSize: Style.font.caption
   }
+  FocusWheel {
+    visible: !root.island.timerActive
+    width: parent.width
+    island: root.island
+    initialMinutes: root.island.focusMinutes
+    onStartRequested: (minutes) => root.island.startFocus(minutes)
+  }
   TimerRow {
+    visible: root.island.timerActive
     width: parent.width
     island: root.island
   }

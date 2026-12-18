@@ -30,6 +30,7 @@ Item {
   readonly property var liveRows: rows.filter(function(r) { return r.live })
   readonly property var historyRows: rows.filter(function(r) { return !r.live })
   readonly property int liveCount: liveRows.length
+  readonly property int activeDownloads: NM.activeDownloadCount(rows)
   readonly property int unread: rows.reduce(function(n, r) { return n + (r.read ? 0 : 1) }, 0)
   readonly property var latest: rows.length > 0 ? rows[0] : null
 
@@ -113,7 +114,11 @@ Item {
       actions: row.actions.filter(a => !/^(cancel|pause|resume)$/i.test(a.id) && !/^(cancel|pause|resume)$/i.test(a.text)),
       time: Date.now(), read: false
     })
-    arrive(result)
+    arrive(result, outcome === "complete")
+    if (outcome === "complete" && !island.isOpen) {
+      if (island.cfg.floating) island.showCenterCue("downloadComplete", 1500, "download:" + row.key)
+      else island.peek("downloadComplete", 1500, "download:" + row.key)
+    }
   }
   function publish(row, old) {
     const outcome = NM.downloadResult(row, old)
@@ -141,20 +146,19 @@ Item {
         current = row
         island.peek("notification", NM.peekFor(row, cfg.notifyPeekDuration))
       } else if (!current && !island.isOpen && !row.read
-                 && (!doNotDisturb || NM.bypassesQuiet(row))) enqueue(row)
+                 && !island.cueQuiet) enqueue(row)
       return
     }
     dropUpdate(row.key)
     arrive(row)
   }
 
-  function arrive(row) {
+  function arrive(row, suppressGlance) {
     delete seen[row.key]
     var next = [row]
     for (var i = 0; i < rows.length; i++) if (rows[i].key !== row.key) next.push(rows[i])
     setRows(next)
-    var quiet = doNotDisturb && !NM.bypassesQuiet(row)
-    if (!quiet && !island.isOpen) enqueue(row)
+    if (!suppressGlance && !island.cueQuiet && !island.isOpen) enqueue(row)
   }
 
   // Too many still open: the oldest are expired, as the spec allows.
@@ -400,12 +404,15 @@ Item {
   // Keep silenced notifications in the list, including those already queued.
   onDoNotDisturbChanged: {
     if (!doNotDisturb) return
-    queue = queue.filter(key => NM.bypassesQuiet(rowFor(key)))
-    if (current && !NM.bypassesQuiet(current) && island.peekReason === "notification")
+    queue = []
+    if (current && island.peekReason === "notification")
       island.peeking = false
   }
 
   function enqueue(row) {
+    // Quiet focus and Do Not Disturb keep the notification in history without
+    // replaying its glance when quiet mode ends.
+    if (island.cueQuiet || island.centerActive && island.centerCueKind) return
     // Several from one app (or site) in a row read as one glance with a count.
     if (current && current.key === row.key && island.peekReason === "notification") {
       current = row
@@ -431,6 +438,7 @@ Item {
     if (!current) showNext()
   }
   function showNext() {
+    if (island.cueQuiet) { queue = []; current = null; return }
     while (queue.length > 0) {
       var key = queue[0]
       queue = queue.slice(1)
@@ -454,9 +462,31 @@ Item {
     }
     // Another glance (a track, the OSD) took over: this one goes back in line.
     function onPeekReasonChanged() {
+      if (svc.island.peekReason === "batteryCritical" || svc.island.peekReason === "agentWaiting"
+          || svc.island.peekReason === "downloadComplete" || svc.island.peekReason === "focusComplete") {
+        // The underlying notification stays unread in history, but a cue that
+        // preempts it does not put its animation back in the glance queue.
+        svc.queue = []
+        nextTimer.stop()
+        svc.current = null
+        return
+      }
       if (svc.island.peekReason === "notification" || !svc.current) return
       svc.queue = [svc.current.key].concat(svc.queue)
       svc.current = null
+    }
+    function onCenterCueSerialChanged() {
+      if (!svc.island.centerCueKind) {
+        svc.queue = []
+        nextTimer.stop()
+        svc.current = null
+        return
+      }
+      if (svc.island.centerCueKind === "routine" || svc.island.centerCueKind === "batteryLow") return
+      svc.queue = []
+      nextTimer.stop()
+      svc.current = null
+      if (svc.island.peeking && svc.island.peekReason === "notification") svc.island.peeking = false
     }
     // Opening the island shows everything there; nothing waits to glance.
     function onIsOpenChanged() {
@@ -464,6 +494,14 @@ Item {
       svc.queue = []
       svc.current = null
       if (svc.island.peekReason === "notification") svc.island.peeking = false
+    }
+    function onCueQuietChanged() {
+      if (!svc.island.cueQuiet) return
+      svc.queue = []
+      if (svc.current && svc.island.peekReason === "notification") {
+        svc.current = null
+        svc.island.peeking = false
+      }
     }
   }
 

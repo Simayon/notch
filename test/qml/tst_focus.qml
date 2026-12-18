@@ -34,6 +34,7 @@ TestCase {
     compare(timer.total, 300)
     compare(ended.count, 1)
     compare(ended.signalArguments[0][0], "focus")
+    compare(ended.signalArguments[0][1], true)
     timer.reset()
   }
 
@@ -68,6 +69,26 @@ TestCase {
     timer.skip()
     compare(timer.rounds, 0)
     compare(timer.running, false)
+  }
+
+  function test_selected_duration_starts_atomically() {
+    var timer = makeTimer()
+    verify(timer.startWithDuration(35))
+    compare(timer.running, true)
+    compare(timer.total, 2100)
+    compare(timer.remaining, 2100)
+    verify(!timer.startWithDuration(40))
+    timer.reset()
+  }
+
+  function test_skip_does_not_emit_a_completion() {
+    var timer = makeTimer()
+    timer.toggle()
+    timer.skip()
+    compare(ended.count, 1)
+    compare(ended.signalArguments[0][0], "focus")
+    compare(ended.signalArguments[0][1], false)
+    timer.reset()
   }
 
   function test_open_display_catches_up_from_deadline() {

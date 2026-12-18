@@ -89,6 +89,9 @@ var SCHEMA = [
   { key: "breakMinutes", type: "int", min: 1, max: 30, step: 1, def: 5, section: "focus" },
   { key: "longBreakMinutes", type: "int", min: 5, max: 60, step: 5, def: 15, section: "focus" },
   { key: "longBreakEvery", type: "int", min: 2, max: 8, step: 1, def: 4, section: "focus" },
+  { key: "focusFinish", type: "enum", options: ["splash", "bubble-pop"], def: "splash", section: "focus" },
+  { key: "defaultGlance", type: "enum", options: ["auto", "unread", "now-playing", "focus-timer"], def: "auto", section: "look" },
+  { key: "mediaPreset", type: "enum", options: ["sleeve", "compact"], def: "sleeve", section: "look" },
 
   { key: "notifyBody", type: "bool", def: true, section: "notify" },
   { key: "notifyPeekDuration", type: "int", min: 2000, max: 15000, step: 500, def: 6000, section: "notify" },
@@ -129,7 +132,7 @@ var GROUPS = {
     { id: "panel", keys: ["calendarFirst", "showTimer", "showDock"] }
   ],
   look: [
-    { id: "island", keys: ["openWidth", "floating", "blur", "animations", "motionStyle"] },
+    { id: "island", keys: ["openWidth", "floating", "defaultGlance", "mediaPreset", "blur", "animations", "motionStyle"] },
     { id: "idle", keys: ["idleNotch", "idleIcon", "idleIconTint", "idleMotion"] },
     { id: "strip", keys: ["statusStrip", "statusSurface", "statusOrder", "statusSpeed", "statusBattery", "statusAlerts", "statusFullscreen", "lyricsSide"] },
     { id: "corner", keys: ["cornerMode"] }
@@ -153,7 +156,7 @@ var GROUPS = {
     { id: "calendar", keys: ["weekStart", "icsSources", "icsRefresh"] },
     { id: "reminders", keys: ["reminderLead", "agendaCommand"] }
   ],
-  focus: [{ id: "timer", keys: ["focusMinutes", "breakMinutes", "longBreakMinutes", "longBreakEvery"] }],
+  focus: [{ id: "timer", keys: ["focusMinutes", "breakMinutes", "longBreakMinutes", "longBreakEvery", "focusFinish"] }],
   notify: [
     { id: "show", keys: ["notifyBody", "notifyBadge", "notifyPeekDuration", "notifyKeyboardIdle"] },
     { id: "history", keys: ["notifyHistory", "notifyHistoryLimit"] },

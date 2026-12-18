@@ -17,6 +17,7 @@ import "AgentModel.js" as AgentModel
 import "IslandIdle.js" as IslandIdle
 import "IslandIcons.js" as IslandIcons
 import "NotificationSecurity.js" as NotificationSecurity
+import "CuePolicy.js" as CuePolicy
 
 // Headless owner of the island state. One IslandWindow is mounted per screen;
 // they all read media and timer state from here, so two monitors never show
@@ -33,6 +34,11 @@ Item {
   property bool peeking: false
   property bool pinned: false
   property string peekReason: ""
+  property var cueState: CuePolicy.empty()
+  property int centerCueSerial: 0
+  readonly property string centerCueKind: cueState.active ? cueState.active.kind : ""
+  property bool centerActive: false
+  onPeekingChanged: if (!peeking && !centerActive) cueState = CuePolicy.clear(cueState)
 
 
   // ------------------------------------------------------------- settings
@@ -508,7 +514,7 @@ Item {
   }
   function islandClosed() {
     isOpen = false
-    if (peekReason === "notification" || peekReason === "agent") peeking = false
+    if (peekReason === "notification" || peekReason === "agent" || peekReason === "agentWaiting") peeking = false
     calendarDay = ""
     tabHint = ""
     openAnchor = "clock"
@@ -599,19 +605,49 @@ Item {
   readonly property int timerRemaining: focusTimer.remaining
   readonly property int timerTotal: focusTimer.total
   readonly property bool timerActive: focusTimer.active
+  property var focusFinish: null
+  function timerRemainingAt(time) { return focusTimer.remainingAt(time) }
   FocusTimer {
     id: focusTimer
     configuration: root.cfg
     displayActive: root.isOpen || (root.peeking && root.peekReason === "timer")
-    onPhaseEnded: (finished) => root.announceFocus(finished)
+      || (root.cfg.floating && root.timerActive)
+    onPhaseEnded: (finished, completed, rounds, deadline, totalMs) =>
+      root.announceFocus(finished, completed, rounds, deadline, totalMs)
   }
   function toggleTimer() { focusTimer.toggle() }
-  function resetTimer() { focusTimer.reset() }
-  function skipTimer() { focusTimer.skip() }
-  function announceFocus(finished) {
-    Quickshell.execDetached(["notify-send", "-a", "Island", "--",
-      finished === "focus" ? tr("focusDone") : tr("breakOver"),
-      finished === "focus" ? tr("takeBreak", Math.round(timerTotal / 60)) : tr("readyAgain")])
+  function startFocus(minutes) {
+    if (timerActive || !focusTimer.startWithDuration(minutes)) return false
+    saveSetting("focusMinutes", minutes)
+    return true
+  }
+  function clearFocusFinish() {
+    if (!focusFinish && centerCueKind !== "focusComplete") return
+    focusFinish = null
+    if (centerCueKind === "focusComplete") {
+      cueState = CuePolicy.clear(cueState)
+      centerCueTimer.stop()
+      centerCueSerial++
+    }
+  }
+  function resetTimer() { clearFocusFinish(); focusTimer.reset() }
+  function skipTimer() { clearFocusFinish(); focusTimer.skip() }
+  function announceFocus(finished, completed, rounds, deadline, totalMs) {
+    if (!completed) return
+    if (finished === "focus") {
+      var id = "focus-complete:" + rounds + ":" + deadline
+      var shouldShowLensFinish = cfg.floating && !isOpen && !cueQuiet
+      if (shouldShowLensFinish) {
+        if (animate) focusFinish = { id: id, phase: finished, rounds: rounds,
+          totalMs: totalMs, at: Date.now(), style: cfg.focusFinish }
+        if (!showCenterCue("focusComplete", 1700, id)) focusFinish = null
+      }
+      if (notificationsLive || (!cueQuiet && !shouldShowLensFinish))
+        Quickshell.execDetached(["notify-send", "-a", "Island", "--", tr("focusDone"),
+          tr("takeBreak", Math.round(timerTotal / 60))])
+      return
+    }
+    if (!cueQuiet || notificationsLive) Quickshell.execDetached(["notify-send", "-a", "Island", "--", tr("breakOver"), tr("readyAgain")])
     peek("timer")
   }
   function setFocusMinutes(minutes) {
@@ -629,6 +665,15 @@ Item {
   // The live server owns DND. A delayed toggleState reply must not undo a press.
   property bool externalDnd: false
   readonly property bool doNotDisturb: notify ? notify.doNotDisturb : externalDnd
+  // Focus work, including a paused focus phase, is quiet time. Breaks remain
+  // interruptible unless Do Not Disturb is also enabled.
+  readonly property bool cueQuiet: doNotDisturb || (timerActive && timerPhase === "focus")
+  onCueQuietChanged: {
+    if (!cueQuiet || !cueState.active || cueState.active.kind === "batteryCritical") return
+    cueState = CuePolicy.clear(cueState)
+    focusFinish = null
+    if (peeking) peeking = false
+  }
   property bool stayAwake: false
   property bool recording: false
   property int reminderCount: 0
@@ -805,7 +850,7 @@ Item {
     zoneProbeRun.running = true
   }
   onWorldCitiesChanged: probeZones()
-  onIsOpenChanged: { if (isOpen) { worldNow = Date.now(); probeZones() }; refreshIconsForSettings() }
+  onIsOpenChanged: { if (isOpen) { clearFocusFinish(); worldNow = Date.now(); probeZones() }; refreshIconsForSettings() }
 
   Process {
     id: zoneProbeRun
@@ -1078,6 +1123,7 @@ Item {
   readonly property bool notificationsStandby: notificationsEnabled && !omarchyNotificationsDisabled
   readonly property var notify: notifyLoader.item
   readonly property int unread: notify ? notify.unread : 0
+  readonly property int activeDownloads: notify ? notify.activeDownloads : 0
 
   // ------------------------------------------------------------- privacy
 
@@ -1182,7 +1228,12 @@ Item {
         && !(peeking && peekReason === "osd")) {
       agentNote = AgentModel.peekNote(r.session)
       agentSessions = AgentModel.markPeeked(agentSessions, r.session.key, r.session.state)
-      peek("agent", r.session.state === "waiting" ? cfg.agentPeekDuration * 2 : cfg.agentPeekDuration)
+      if (r.session.state === "waiting")
+        cfg.floating
+          ? showCenterCue("agentWaiting", cfg.agentPeekDuration, r.session.key + ":waiting:" + r.session.updated)
+          : peek("agentWaiting", cfg.agentPeekDuration, r.session.key + ":waiting:" + r.session.updated)
+      else
+        peek("agent", cfg.agentPeekDuration)
     }
     agentSchedule()
     return "ok"
@@ -1373,25 +1424,51 @@ Item {
   readonly property bool batteryFull: hasBattery && battery.state === UPowerDeviceState.FullyCharged
   property string batteryNote: ""
   property int _lowWarned: 100
+  readonly property int criticalBatteryPercent: 15
+  property bool _criticalWarned: false
+  property int _batteryCycle: 0
   // UPower fills in its state just after startup; that isn't news.
   property bool _batteryReady: false
-  Timer { interval: 3000; running: true; onTriggered: root._batteryReady = true }
+  Timer {
+    interval: 3000
+    running: true
+    onTriggered: { root._batteryReady = true; root.checkBatteryWarnings() }
+  }
 
   onChargingChanged: {
-    if (!hasBattery || !_batteryReady) return
-    _lowWarned = 100
+    if (!hasBattery) return
+    if (charging) {
+      if (centerCueKind === "batteryCritical" || centerCueKind === "batteryLow") {
+        centerCueTimer.stop()
+        centerActive = false
+        cueState = CuePolicy.clear(cueState)
+        peeking = false
+      }
+      _lowWarned = 100
+      _criticalWarned = false
+      _batteryCycle++
+    }
+    if (!_batteryReady) return
     batteryNote = charging ? "charging" : "onBattery"
-    peek("battery")
+    if (charging || batteryLevel > 20) peek("battery")
+    else checkBatteryWarnings()
   }
   onBatteryFullChanged: if (batteryFull && _batteryReady) { batteryNote = "fullyCharged"; peek("battery") }
-  // Warn once at 20% and again at 10% while discharging.
-  onBatteryLevelChanged: {
+  // Give one quiet warning at 20%, then one interrupting warning at 15%.
+  onBatteryLevelChanged: checkBatteryWarnings()
+  function checkBatteryWarnings() {
     if (!hasBattery || charging) return
-    var mark = batteryLevel <= 10 ? 10 : (batteryLevel <= 20 ? 20 : 100)
-    if (mark < _lowWarned && _batteryReady) {
-      _lowWarned = mark
+    if (batteryLevel <= criticalBatteryPercent && !_criticalWarned && _batteryReady) {
+      _criticalWarned = true
+      _lowWarned = 20
       batteryNote = "batteryLow"
-      peek("battery")
+      if (cfg.floating) showCenterCue("batteryCritical", 2600, "battery:" + _batteryCycle)
+      else peek("batteryCritical", 2600, "battery:" + _batteryCycle)
+    } else if (batteryLevel <= 20 && _lowWarned > 20 && _batteryReady) {
+      _lowWarned = 20
+      batteryNote = "batteryLow"
+      if (cfg.floating) showCenterCue("batteryLow", 1200, "battery-low:" + _batteryCycle)
+      else peek("battery")
     }
   }
 
@@ -1535,7 +1612,7 @@ Item {
   // the glance waits a little, and if the icon is hidden by then, until it is back.
   property bool _nudgePending: false
   function nudge() {
-    if (idleNotch !== "icon" || !cfg.idleMotion || !animate) return
+    if (idleNotch !== "icon" || !cfg.idleMotion || !animate || peeking || cueQuiet || cueState.active) return
     _nudgePending = true
     pendingGlance.interval = 1500
     pendingGlance.restart()
@@ -1545,6 +1622,7 @@ Item {
     onTriggered: {
       if (!root.motionActive || !root._nudgePending) return
       root._nudgePending = false
+      if (root.peeking || root.cueQuiet || root.cueState.active) return
       if (!IslandIdle.canNudge(root._lastGlance, Date.now())) return
       root.fireGlance()
       glanceTick.arm()
@@ -1567,13 +1645,42 @@ Item {
 
   // ms overrides how long the peek stays; 0 keeps it until closed.
   property int actionHovers: 0
-  function peek(reason, ms) {
+  function offerCue(reason, ms, eventId) {
+    var kind = reason === "batteryCritical" || reason === "batteryLow" || reason === "agentWaiting"
+      || reason === "downloadComplete" || reason === "focusComplete"
+      ? reason : "routine"
+    var offer = CuePolicy.offer(cueState, { kind: kind, id: eventId || "",
+      duration: ms === undefined ? peekDuration : ms, quiet: cueQuiet }, Date.now())
+    cueState = offer.state
+    if (offer.result !== "accepted" && offer.result !== "refreshed") return false
+    if (focusFinish && (reason === "batteryCritical" || reason === "agentWaiting" || reason === "downloadComplete"))
+      focusFinish = null
+    pendingGlance.stop()
+    _nudgePending = false
+    return true
+  }
+  function peek(reason, ms, eventId) {
+    if (!offerCue(reason, ms, eventId)) return false
+    centerActive = false
+    centerCueTimer.stop()
     if (!peeking) refreshAnchors()
     peekReason = reason || ""
     peeking = true
     peekTimer.interval = ms === undefined ? peekDuration : ms
     if (peekTimer.interval > 0) peekTimer.restart()
     else peekTimer.stop()
+    return true
+  }
+  function showCenterCue(reason, ms, eventId) {
+    if (!offerCue(reason, ms, eventId)) return false
+    centerActive = true
+    centerCueSerial++
+    if (ms > 0) {
+      centerCueTimer.interval = ms
+      centerCueTimer.restart()
+    } else centerCueTimer.stop()
+    if (peeking) peeking = false
+    return true
   }
 
   Timer {
@@ -1582,6 +1689,22 @@ Item {
     onTriggered: {
       if (root.peekReason === "notification" && root.actionHovers > 0) restart()
       else root.peeking = false
+    }
+  }
+  Timer {
+    id: centerCueTimer
+    onTriggered: {
+      var active = CuePolicy.current(root.cueState, Date.now())
+      if (!active) {
+        root.centerActive = false
+        root.cueState = CuePolicy.clear(root.cueState)
+        if (root.focusFinish) root.focusFinish = null
+        root.centerCueSerial++
+        return
+      }
+      if (active.until === Infinity) return
+      interval = Math.max(1, active.until - Date.now())
+      restart()
     }
   }
 

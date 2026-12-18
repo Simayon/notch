@@ -74,6 +74,9 @@
       "breakMinutes": 5,
       "longBreakMinutes": 15,
       "longBreakEvery": 4,
+      "focusFinish": "splash",
+      "defaultGlance": "auto",
+      "mediaPreset": "sleeve",
       "floating": false,
       "statusStrip": false,
       "motionStyle": "liquid",
@@ -556,10 +559,42 @@
         "defaultValue": 4
       },
       {
+        "key": "focusFinish",
+        "type": "enum",
+        "label": "Focus finish animation",
+        "options": [
+          "splash",
+          "bubble-pop"
+        ],
+        "defaultValue": "splash"
+      },
+      {
         "key": "floating",
         "type": "boolean",
         "label": "Floating island",
         "defaultValue": false
+      },
+      {
+        "key": "defaultGlance",
+        "type": "enum",
+        "label": "Default corner glance",
+        "options": [
+          "auto",
+          "unread",
+          "now-playing",
+          "focus-timer"
+        ],
+        "defaultValue": "auto"
+      },
+      {
+        "key": "mediaPreset",
+        "type": "enum",
+        "label": "Now playing layout",
+        "options": [
+          "sleeve",
+          "compact"
+        ],
+        "defaultValue": "sleeve"
       },
       {
         "key": "statusStrip",

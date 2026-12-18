@@ -63,6 +63,11 @@ PanelWindow {
   readonly property int edgeThickness: 2
   readonly property int stripDepth: Math.max(Style.space(8), notchDepth + Style.space(2))
   readonly property int stripLength: Style.space(320)
+  readonly property bool cornerGlanceShown: island.cfg.floating && !compact && !vertical && !island.barHidden
+    && !inFullscreen && !expanded && !peeking
+  readonly property int cornerGlanceWidth: Style.space(82)
+  readonly property int cornerRingHeight: Style.space(52)
+  readonly property int cornerLensHeight: Style.space(106)
 
   // Where the clock is along the bar, as the island's bar widget found it;
   // the middle of the bar when nothing was reported.
@@ -81,27 +86,28 @@ PanelWindow {
   readonly property var focused: island.cfg.statusFullscreen === "all" ? null : ToplevelManager.activeToplevel
   readonly property bool inFullscreen: !!focused && focused.fullscreen && focused.screens.includes(screen)
   readonly property bool urgentPeek: (island.peekReason === "notification" && island.notify?.current?.urgency === 2)
-    || (island.peekReason === "battery" && island.batteryNote === "batteryLow")
+    || ((island.peekReason === "battery" || island.peekReason === "batteryCritical") && island.batteryNote === "batteryLow")
   readonly property bool peeking: !expanded && island.peeking && (!inFullscreen
     || (island.cfg.statusFullscreen === "critical" && urgentPeek))
-  readonly property bool hasStrip: island.cfg.statusStrip && !vertical && !island.barHidden && !inFullscreen
+  readonly property bool hasStrip: island.cfg.statusStrip
+    && !vertical && !island.barHidden && !inFullscreen
   readonly property bool lyricStrip: hasStrip && mode === "peek" && island.peekReason === "lyrics"
   // Corner mode: the status and lyric pills rest in the top-right corner
   // instead of widening the notch, and glide back for events.
   readonly property bool corner: island.cfg.cornerMode && hasStrip
   // Docked: resting in the corner. Events splash it out; it splashes back in after.
-  readonly property bool cornerStrip: corner && (mode === "closed" || lyricStrip) && statusLoader.implicitWidth > 0
+  readonly property bool cornerStrip: corner && (mode === "closed" || lyricStrip)
   readonly property bool cornerShow: cornerStrip
   readonly property bool lyricDock: corner && lyricStrip && island.cfg.cornerLyrics === "above"
   readonly property bool sideOpen: corner && mode === "open" && island.openAnchor === "corner"
   readonly property bool droplet: corner && island.cfg.cornerDroplet
-  readonly property bool compact: hasStrip && !island.cfg.cornerMode && mode === "closed" && statusLoader.implicitWidth > 0
+  readonly property bool compact: hasStrip && !island.cfg.cornerMode && !island.cfg.floating && mode === "closed" && statusLoader.implicitWidth > 0
   readonly property string mode: expanded ? "open" : (peeking ? "peek" : "closed")
 
   // Closed island: a sliver of the bar under the clock (the notch), and with
   // idleNotch "hour", "day" or "battery" a thin thread that fills with it, and
   // "icon" a small icon (a plain notch when it can't be drawn).
-  readonly property string idleLook: compact || inFullscreen ? "none" : IslandIdle.look(island.idleNotch, mode, island.barHidden, island.idleBusy,
+  readonly property string idleLook: cornerGlanceShown || compact || inFullscreen ? "none" : IslandIdle.look(island.idleNotch, mode, island.barHidden, island.idleBusy,
     island.hasBattery, island.iconAvailable && !notchIcon.failed)
   readonly property bool notchShown: idleLook !== "none"
   onIconLookChanged: if (!iconLook) notchIcon.reset()
@@ -111,7 +117,8 @@ PanelWindow {
   readonly property int notchLength: Math.max(iconLook ? Style.space(32) : Style.space(28),
     Math.min(Style.space(64), Math.round(clockLength) - 2 * notchEar))
   // The dots hang from the notch when it is there.
-  readonly property int dotsFrom: barSize + gap + Style.space(3) + (compact ? targetHeight : 0) + (notchShown ? notchDepth : 0)
+  readonly property int dotsFrom: barSize + gap + Style.space(3)
+    + (compact && !cornerGlanceShown ? targetHeight : 0) + (notchShown ? notchDepth : 0)
   property string previousMode: "closed"
   onModeChanged: {
     var was = previousMode
@@ -146,9 +153,10 @@ PanelWindow {
   readonly property Item peekView: peekLoader.item
 
   readonly property Item activeView: mode === "open" ? openView : (mode === "peek" ? peekView : null)
-  readonly property real targetWidth: compact ? Math.min(openWidth, statusLoader.implicitWidth + Style.space(32)) : !activeView ? 0
+  readonly property real targetWidth: cornerGlanceShown ? cornerGlanceWidth : compact ? Math.min(openWidth, statusLoader.implicitWidth + Style.space(32)) : !activeView ? 0
     : (mode === "open" ? openWidth : Math.min(openWidth, activeView.implicitWidth + 2 * Style.spacing.xxl))
-  readonly property real targetHeight: compact ? statusLoader.implicitHeight + Style.space(14) : !activeView ? 0
+  readonly property real targetHeight: cornerGlanceShown ? (island.timerActive ? cornerLensHeight : cornerRingHeight)
+    : compact ? statusLoader.implicitHeight + Style.space(14) : !activeView ? 0
     : Math.min(vertical ? height - Style.space(40) : maxDepth,
       activeView.implicitHeight + 2 * (mode === "open" ? pad : Style.spacing.lg))
   readonly property real targetAlong: vertical ? targetHeight : targetWidth
@@ -377,7 +385,7 @@ PanelWindow {
           if (win.island.peekReason === "notification" && win.island.pages.indexOf("notifications") >= 0)
             win.island.page = "notifications"
           // Reaching for an agent's glance opens Home, where its row is.
-          else if (win.island.peekReason === "agent") win.island.page = "home"
+          else if (win.island.peekReason === "agent" || win.island.peekReason === "agentWaiting") win.island.page = "home"
           win.hovered = true
         } else if (!win.compact || win.island.hoverOpen) enterTimer.restart()
       } else {
@@ -403,7 +411,7 @@ PanelWindow {
 
     Rectangle {
       anchors.fill: parent
-      visible: win.island.cfg.floating
+      visible: win.island.cfg.floating && !win.cornerGlanceShown
       radius: Math.min(width / 2, height / 2, win.radius)
       color: win.surface
       border.color: win.shellStroke
@@ -468,7 +476,7 @@ PanelWindow {
   // past the bar, under the clock. Not part of the input region.
   Rectangle {
     readonly property bool lit: win.mode === "closed" && !win.inFullscreen && (!win.compact || !statusLoader.item?.order.includes("alerts")) && win.island.cfg.notifyBadge
-      && win.island.notificationsLive && win.island.unread > 0 && !win.island.barHidden
+      && win.island.notificationsLive && win.island.unread > 0 && !win.island.barHidden && !win.cornerGlanceShown
     readonly property int d: Style.space(6)
     readonly property var r: win.place(win.clockCenter - d / 2, d, win.dotsFrom, d)
     x: r.x; y: r.y; width: d; height: d
@@ -484,8 +492,8 @@ PanelWindow {
   // [island] mic = "<color>", camera = "<color>".
   Repeater {
     model: [
-      { on: win.island.micInUse, color: Commons.Color.composed("island.mic", "island.mic-alpha", "#ff9f0a", 1) },
-      { on: win.island.cameraInUse, color: Commons.Color.composed("island.camera", "island.camera-alpha", "#30d158", 1) }
+      { on: win.island.micInUse, color: Commons.Color.composed("island.mic", "island.mic-alpha", Commons.Color.warning, 1) },
+      { on: win.island.cameraInUse, color: Commons.Color.composed("island.camera", "island.camera-alpha", Commons.Color.accent, 1) }
     ]
     Rectangle {
       required property var modelData
@@ -503,7 +511,7 @@ PanelWindow {
     }
   }
 
-  // An AI agent needs you: a red dot just past the bar, to the left of the
+  // An AI agent needs you: an amber dot just past the bar, to the left of the
   // clock (the microphone and camera dots are on its right).
   Rectangle {
     readonly property bool lit: win.mode === "closed" && !win.inFullscreen && win.island.cfg.agentDot
@@ -512,7 +520,7 @@ PanelWindow {
     readonly property var r: win.place(win.clockCenter - Style.space(8) - d, d, win.dotsFrom, d)
     x: r.x; y: r.y; width: d; height: d
     radius: d / 2
-    color: Commons.Color.urgent
+    color: Commons.Color.warning
     opacity: lit ? 1 : 0
     visible: opacity > 0
     Behavior on opacity { enabled: win.island.animate; NumberAnimation { duration: Style.duration(180) } }
@@ -714,7 +722,7 @@ PanelWindow {
 
     Rectangle {
       anchors.fill: parent
-      visible: win.island.cfg.floating
+      visible: win.island.cfg.floating && !win.cornerGlanceShown
       radius: Math.min(width / 2, height / 2, win.radius)
       color: win.surface
       border.color: win.shellStroke
@@ -734,6 +742,17 @@ PanelWindow {
       fadeLength: Math.max(win.barSize, Style.space(26))
       strokeColor: win.shellStroke
       strokeWidth: win.shellStrokeWidth
+    }
+
+    LiquidLens {
+      anchors.fill: parent
+      visible: win.cornerGlanceShown
+      island: win.island
+      surface: win.surface
+      outline: win.shellStroke
+      outlineWidth: win.shellStrokeWidth
+      liquid: Commons.Color.accent
+      countColor: Commons.Color.bar.text
     }
 
     Item {

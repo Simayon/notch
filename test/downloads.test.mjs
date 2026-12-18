@@ -32,3 +32,21 @@ test('a distinct result ID only matches one sender and filename', () => {
   assert.equal(model.matchingDownload([row(25)], {...result, body:'other.zip'}), '')
   assert.equal(model.matchingDownload([row(25)], {...result, body:''}), '')
 })
+
+test('collapsed download count includes only live reported progress', () => {
+  const active = row(45, 'Downloading')
+  const noProgress = row(undefined, 'Download complete')
+  const install = row(35, 'Installing package', 'system update', 'Updater')
+  const terminal = {...row(100, 'Download complete'), outcome: 'complete'}
+  const closed = {...row(65, 'Downloading'), live: false}
+  assert.equal(model.activeDownloadCount([active, noProgress, install, terminal, closed]), 1)
+})
+
+test('reported downloads drop from three to two to zero', () => {
+  const rows = [12, 35, 72].map((value, key) => ({...row(value), key: String(key), live: true}))
+  assert.equal(model.activeDownloadCount(rows), 3)
+  rows[0].hasProgress = false
+  assert.equal(model.activeDownloadCount(rows), 2)
+  rows[1].hasProgress = rows[2].hasProgress = false
+  assert.equal(model.activeDownloadCount(rows), 0)
+})
