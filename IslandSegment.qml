@@ -65,7 +65,7 @@ Rectangle {
         radius: Style.space(6)
         color: active ? Util.alpha(Commons.Color.accent, 0.22)
           : Util.alpha(Commons.Color.bar.text, mouse.containsMouse ? 0.08 : 0)
-        Behavior on color { ColorAnimation { duration: 140 } }
+        Behavior on color { ColorAnimation { duration: Style.duration(140) } }
         Accessible.role: Accessible.PageTab
         Accessible.name: modelData.label
         Accessible.checkable: true

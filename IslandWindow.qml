@@ -67,6 +67,8 @@ PanelWindow {
   readonly property real clockCenter: anchorInfo ? anchorInfo.center : screenLength / 2
   readonly property real clockLength: anchorInfo ? anchorInfo.length : Style.space(island.clockWidth)
 
+  readonly property bool morph: island.animate && island.cfg.motionStyle !== "minimal"
+  readonly property bool soft: island.cfg.motionStyle === "soft"
   property bool hovered: false
   // Moving the bar moves the window away from under the pointer without a
   // leave event, so a hover that was open would stay stuck open.
@@ -102,7 +104,7 @@ PanelWindow {
   onModeChanged: {
     var was = previousMode
     previousMode = mode
-    if (mode === "open") { keepOpen = true; keepPeek = false }
+    if (mode === "open") keepOpen = true
     else if (mode === "peek") keepPeek = true
     if (mode !== "open") openRelease.restart()
     if (mode !== "peek") peekRelease.restart()
@@ -146,7 +148,7 @@ PanelWindow {
     Math.max(targetAlong, vertical ? 0 : openWidth) + 2 * ear, screenLength, Style.space(8))
   property real bodyCenter: wantedCenter
   Behavior on bodyCenter {
-    enabled: win.island.animate
+    enabled: win.morph
     NumberAnimation { duration: Style.duration(150); easing.type: Easing.OutCubic }
   }
 
@@ -308,7 +310,7 @@ PanelWindow {
   }
   Timer {
     id: leaveTimer
-    interval: 155
+    interval: 110
     onTriggered: win.hovered = false
   }
 
@@ -380,7 +382,7 @@ PanelWindow {
     x: r.x; y: r.y; width: r.width; height: r.height
     opacity: win.notchShown ? 1 : 0
     visible: opacity > 0
-    Behavior on opacity { enabled: win.island.animate; NumberAnimation { duration: 180 } }
+    Behavior on opacity { enabled: win.island.animate; NumberAnimation { duration: Style.duration(180) } }
 
     Rectangle {
       anchors.fill: parent
@@ -457,7 +459,7 @@ PanelWindow {
     color: Commons.Color.accent
     opacity: lit ? 0.9 : 0
     visible: opacity > 0
-    Behavior on opacity { NumberAnimation { duration: 180 } }
+    Behavior on opacity { NumberAnimation { duration: Style.duration(180) } }
   }
 
   // Microphone (orange) and camera (green) in use, just past the bar beside
@@ -480,7 +482,7 @@ PanelWindow {
       color: modelData.color
       opacity: lit ? 1 : 0
       visible: opacity > 0
-      Behavior on opacity { enabled: win.island.animate; NumberAnimation { duration: 180 } }
+      Behavior on opacity { enabled: win.island.animate; NumberAnimation { duration: Style.duration(180) } }
     }
   }
 
@@ -496,7 +498,7 @@ PanelWindow {
     color: Commons.Color.urgent
     opacity: lit ? 1 : 0
     visible: opacity > 0
-    Behavior on opacity { enabled: win.island.animate; NumberAnimation { duration: 180 } }
+    Behavior on opacity { enabled: win.island.animate; NumberAnimation { duration: Style.duration(180) } }
   }
 
   Rectangle {
@@ -522,13 +524,13 @@ PanelWindow {
     border.color: win.shellStroke
     border.width: win.shellStrokeWidth
     transformOrigin: leftSide ? Item.Right : Item.Left
-    onShownChanged: if (shown && win.island.animate) revealPill.restart()
+    onShownChanged: if (shown && win.morph) revealPill.restart()
     ParallelAnimation {
       id: revealPill
       NumberAnimation { target: lyricPill; property: "opacity"; from: 0; to: 1; duration: Style.duration(145); easing.type: Easing.OutCubic }
       NumberAnimation { target: lyricPill; property: "scale"; from: 0.95; to: 1; duration: Style.duration(200); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
     }
-    Behavior on y { enabled: lyricPill.shown && win.island.animate; NumberAnimation { duration: Style.duration(155); easing.type: Easing.OutCubic } }
+    Behavior on y { enabled: lyricPill.shown && win.morph; NumberAnimation { duration: Style.duration(155); easing.type: Easing.OutCubic } }
   }
 
   Item {
@@ -553,37 +555,54 @@ PanelWindow {
       win.hovered = false
     }
 
-    property real bodyWidth: win.targetWidth
-    property real bodyHeight: win.targetHeight
-    readonly property real along: Math.max(0, win.vertical ? bodyHeight : bodyWidth)
-    readonly property real across: Math.max(0, win.vertical ? bodyWidth : bodyHeight)
-    readonly property var r: win.place(win.bodyCenter - Math.ceil(along) / 2, Math.ceil(along), win.barSize + win.gap, Math.ceil(across))
-    x: r.x; y: r.y; width: r.width; height: r.height
-
-    // Springs rather than timed curves: they keep their velocity when the
-    // target changes mid-flight, so a quick in-and-out of the pointer bends
-    // the motion instead of restarting it. Width leads slightly on expansion.
-    // Heavier damping on exit keeps the strip from dipping past its target.
+    // Exact critically damped spring, sampled once per rendered frame.
+    // Retargeting changes only the destination. Position and velocity survive
+    // reversals, including when delayed page content changes the height.
+    component Axis: QtObject {
+      required property real goal
+      property real position: 0
+      property real velocity: 0
+      readonly property bool moving: position !== goal || velocity !== 0
+      function settle() { velocity = 0; position = goal }
+      function step(dt, rate) {
+        if (!moving) return
+        const error = position - goal
+        const decay = Math.exp(-rate * dt)
+        const impulse = (velocity + rate * error) * dt
+        const offset = (error + impulse) * decay
+        const nextSpeed = (velocity - rate * impulse) * decay
+        if (Math.abs(offset) < 0.35 && Math.abs(nextSpeed) < 12) {
+          settle()
+          return
+        }
+        velocity = nextSpeed
+        position = goal + offset
+      }
+    }
+    Axis { id: horizontal; goal: win.targetWidth }
+    Axis { id: heightAxis; goal: win.targetHeight }
     readonly property bool closing: win.mode === "closed"
-    readonly property bool osdMotion: win.mode !== "open" && win.island.peekReason === "osd"
-    Behavior on bodyWidth {
-      enabled: win.island.animate && win.island.cfg.motionStyle !== "minimal" && Style.duration(1) > 0
-      SpringAnimation {
-        spring: body.closing ? 8.0 : 6.2
-        damping: win.island.cfg.motionStyle === "soft" ? 0.86 : body.closing ? 0.72 : 0.50
-        mass: 1
-        epsilon: 0.25
+    readonly property bool osdMotion: win.mode === "peek" && win.island.peekReason === "osd"
+    readonly property real rate: (osdMotion ? 43 : closing ? 39 : win.mode === "peek" ? 36 : 33) * (win.soft ? 0.9 : 1)
+    readonly property bool animated: win.morph
+    onAnimatedChanged: if (horizontal && heightAxis) { horizontal.settle(); heightAxis.settle() }
+    Component.onCompleted: { horizontal.settle(); heightAxis.settle() }
+    FrameAnimation {
+      running: body.animated && (horizontal.moving || heightAxis.moving)
+      onTriggered: {
+        const dt = Math.min(0.08, frameTime > 0 ? frameTime : 1 / 120)
+        horizontal.step(dt, body.rate * 1.08)
+        heightAxis.step(dt, body.rate)
       }
     }
-    Behavior on bodyHeight {
-      enabled: win.island.animate && win.island.cfg.motionStyle !== "minimal" && Style.duration(1) > 0
-      SpringAnimation {
-        spring: body.closing ? 8.0 : 5.8
-        damping: win.island.cfg.motionStyle === "soft" ? 0.86 : body.closing ? 0.72 : 0.52
-        mass: 1
-        epsilon: 0.25
-      }
-    }
+    // Keep pointer regions pixel-aligned, but do not round the moving edges.
+    width: Math.max(0, animated ? horizontal.position : win.targetWidth)
+    height: Math.max(0, animated ? heightAxis.position : win.targetHeight)
+    readonly property real along: win.vertical ? height : width
+    readonly property real across: win.vertical ? width : height
+    readonly property real inset: win.barSize + win.gap
+    x: !win.vertical ? win.bodyCenter - width / 2 : win.edge === "right" ? win.width - inset - width : inset
+    y: win.vertical ? win.bodyCenter - height / 2 : win.edge === "bottom" ? win.height - inset - height : inset
 
     Rectangle {
       anchors.fill: parent
@@ -617,7 +636,14 @@ PanelWindow {
         parent: win.lyricStrip ? lyricPill : content
         active: win.hasStrip
         anchors.centerIn: parent
-        visible: win.compact || win.lyricStrip
+        readonly property bool resting: win.compact || win.lyricStrip
+        enabled: resting
+        opacity: resting ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity {
+          enabled: win.island.animate
+          NumberAnimation { duration: Style.duration(statusLoader.resting ? 135 : 65); easing.type: Easing.OutCubic }
+        }
         HoverHandler { id: stripHover }
         sourceComponent: StatusStrip {
           nearby: stripHover.hovered
@@ -647,26 +673,26 @@ PanelWindow {
               id: peekItem
               availableWidth: win.openWidth - 2 * Style.spacing.xxl
               island: win.island
-              x: Style.spacing.xxl
+              x: (body.width - width) / 2 - inner.x
               y: win.edge === "bottom" ? inner.height - height - Style.spacing.lg : Style.spacing.lg
-              width: Math.max(0, body.width - 2 * Style.spacing.xxl)
-              // Drops in from the bar as the body grows; when the island opens
-              // further it shrinks back into the content instead of just vanishing.
+              width: implicitWidth
+              enabled: shown
+              // One reversible transition for the entire glance.
               readonly property bool shown: win.mode === "peek"
-              readonly property real drop: shown ? 0 : Style.space(6)
-              opacity: shown ? 1 : 0
-              visible: opacity > 0
+              property real presence: shown ? 1 : 0
+              Behavior on presence {
+                enabled: win.island.animate
+                NumberAnimation {
+                  duration: Style.duration(peekItem.shown ? 145 : 85)
+                  easing.type: Easing.Bezier
+                  easing.bezierCurve: Style.easeOut
+                }
+              }
+              opacity: presence
+              visible: presence > 0
               transformOrigin: win.edge === "bottom" ? Item.Bottom : (win.edge === "left" ? Item.Left
                 : (win.edge === "right" ? Item.Right : Item.Top))
-              scale: shown || body.osdMotion ? 1 : (win.mode === "open" ? 0.9 : 0.96)
-              transform: Translate {
-                x: win.edge === "left" ? -peekItem.drop : (win.edge === "right" ? peekItem.drop : 0)
-                y: win.edge === "top" ? -peekItem.drop : (win.edge === "bottom" ? peekItem.drop : 0)
-                Behavior on x { enabled: win.island.animate; NumberAnimation { duration: Style.duration(155); easing.type: Easing.OutCubic } }
-                Behavior on y { enabled: win.island.animate; NumberAnimation { duration: Style.duration(155); easing.type: Easing.OutCubic } }
-              }
-              Behavior on opacity { enabled: win.island.animate; NumberAnimation { duration: Style.duration(peekItem.shown ? 125 : 90); easing.type: Easing.OutCubic } }
-              Behavior on scale { enabled: win.island.animate; NumberAnimation { duration: Style.duration(165); easing.type: Easing.OutCubic } }
+              scale: !win.morph || body.osdMotion ? 1 : 0.97 + 0.03 * presence
             }
           }
         }
@@ -679,14 +705,18 @@ PanelWindow {
             OpenView {
               id: openItem
               island: win.island
-              x: win.pad
+              x: (body.width - width) / 2 - inner.x
+              enabled: shown
               y: win.edge === "bottom" ? inner.height - win.targetHeight + win.pad : win.pad
               width: Math.max(0, win.openWidth - 2 * win.pad)
               maxHeight: (win.vertical ? win.height - Style.space(40) : win.maxDepth) - 2 * win.pad
               shown: win.mode === "open"
               opacity: shown ? 1 : 0
               visible: opacity > 0
-              Behavior on opacity { enabled: win.island.animate; NumberAnimation { duration: Style.duration(openItem.shown ? 80 : 90) } }
+              Behavior on opacity {
+                enabled: win.island.animate
+                NumberAnimation { duration: Style.duration(openItem.shown ? 145 : 80); easing.type: Easing.OutCubic }
+              }
             }
           }
         }

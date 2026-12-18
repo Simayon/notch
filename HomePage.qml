@@ -18,7 +18,7 @@ Column {
   readonly property var cfg: island.cfg
   readonly property int calendarWidth: Style.space(196)
   readonly property color lineColor: Util.alpha(Commons.Color.bar.text, 0.2)
-  readonly property int rise: Style.space(10)
+  readonly property int rise: cfg.motionStyle === "minimal" ? 0 : Style.space(6)
   readonly property real lyricsWidth: MediaModel.lyricsWidth(width, Style.spacing.xxl,
     Style.space(180), Style.space(160))
   readonly property bool stackCalendar: cfg.showMedia && width < calendarWidth + Style.space(280) + 2 * Style.spacing.xxl
@@ -26,11 +26,11 @@ Column {
 
   // One clock for the whole entrance. Each section starts a little after the
   // one above it, so the content cascades down as the body settles.
-  property real progress: shown ? 1 : 0
+  property real progress: shown || cfg.motionStyle === "minimal" ? 1 : 0
   Behavior on progress { enabled: root.island.animate; NumberAnimation { duration: Style.duration(root.shown ? 155 : 90) } }
 
   function reveal(index) {
-    var t = Math.max(0, Math.min(1, (progress - index * 0.12) / 0.64))
+    var t = Math.max(0, Math.min(1, (progress - index * 0.06) / 0.82))
     return 1 - Math.pow(1 - t, 3)
   }
 
@@ -60,7 +60,7 @@ Column {
             const gap = meter.target - meter.fill
             const speed = Math.min(1, Math.abs(gap) / 16 + drag.velocity / 900)
             const tau = drag.pressed ? 0.032 - 0.021 * speed : 0.061 - 0.036 * speed
-            const dt = Math.min(0.05, Math.max(0.001, frameTime))
+            const dt = Math.min(0.05, frameTime > 0 ? frameTime : 1 / 120)
             meter.fill = !meter.motion || Math.abs(gap) < 0.04 ? meter.target
               : meter.fill + gap * (1 - Math.exp(-dt / tau))
           }
@@ -174,14 +174,7 @@ Column {
     spacing: Style.spacing.xxl
     layoutDirection: !root.lyricsBeside && root.cfg.calendarFirst ? Qt.RightToLeft : Qt.LeftToRight
     opacity: root.reveal(0)
-    transform: [
-      Scale {
-        origin.x: top.width / 2
-        xScale: 0.96 + 0.04 * root.reveal(0)
-        yScale: xScale
-      },
-      Translate { y: (1 - root.reveal(0)) * root.rise }
-    ]
+    transform: Translate { y: (1 - root.reveal(0)) * root.rise }
 
     MediaCard {
       id: media
@@ -260,7 +253,7 @@ Column {
         height: Style.space(30)
         radius: Style.space(8)
         color: Util.alpha(Commons.Color.bar.text, noteMouse.containsMouse ? 0.1 : 0.05)
-        Behavior on color { ColorAnimation { duration: 120 } }
+        Behavior on color { ColorAnimation { duration: Style.duration(120) } }
         Row {
           anchors.left: parent.left
           anchors.right: parent.right
@@ -333,7 +326,7 @@ Column {
         height: Style.space(30)
         radius: Style.space(8)
         color: Util.alpha(Commons.Color.bar.text, agentMouse.containsMouse ? 0.1 : 0.05)
-        Behavior on color { ColorAnimation { duration: 120 } }
+        Behavior on color { ColorAnimation { duration: Style.duration(120) } }
         Accessible.role: Accessible.Button
         Accessible.name: root.island.tr("a11y_agentRow", agent.title + ", " + agent.status)
         Accessible.onPressAction: if (agent.known) root.island.agentFocus(agent.modelData)
@@ -406,7 +399,6 @@ Column {
     height: 1
     color: root.lineColor
     opacity: root.reveal(1)
-    transform: Scale { origin.x: root.width / 2; xScale: root.reveal(1) }
   }
 
   TimerRow {

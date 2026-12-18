@@ -32,8 +32,7 @@ Column {
     id: header
     width: parent.width
     height: tabs.height
-    opacity: root.shown ? 1 : 0
-    Behavior on opacity { enabled: root.island.animate; NumberAnimation { duration: Style.duration(110) } }
+
 
     Text {
       anchors.left: parent.left
@@ -81,8 +80,8 @@ Column {
       transform: Translate { x: content.slide }
       ParallelAnimation {
         id: pageIn
-        NumberAnimation { target: content; property: "slide"; to: 0; duration: 200; easing.type: Easing.OutCubic }
-        NumberAnimation { target: content; property: "opacity"; to: 1; duration: 160; easing.type: Easing.OutCubic }
+        NumberAnimation { target: content; property: "slide"; to: 0; duration: Style.duration(185); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+        NumberAnimation { target: content; property: "opacity"; to: 1; duration: Style.duration(160); easing.type: Easing.OutCubic }
       }
       height: root.onHome ? home.height : (loader.item ? loader.item.height : fallback.height)
 
@@ -138,8 +137,9 @@ Column {
     var dir = pages.indexOf(page) >= pages.indexOf(lastPage) ? 1 : -1
     lastPage = page
     if (!island.animate || !shown) return
-    content.slide = dir * Style.space(18)
-    content.opacity = 0
+    pageIn.stop()
+    content.slide = island.cfg.motionStyle === "minimal" ? 0 : dir * Style.space(9)
+    content.opacity = 0.25
     pageIn.restart()
   }
 }

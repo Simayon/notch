@@ -29,7 +29,7 @@ Row {
   readonly property var battery: UPower.displayDevice
   readonly property int level: battery?.isPresent ? Math.round(100 * battery.percentage) : -1
   readonly property bool charging: battery?.state === UPowerDeviceState.Charging
-  readonly property bool motion: island.animate && resting && Style.duration(250) > 0
+  readonly property bool motion: island.animate && cfg.motionStyle !== "minimal" && resting && Style.duration(250) > 0
   // Each slot owns half its gap so a radio can enter without a spacing jump.
   spacing: 0
 
@@ -139,9 +139,9 @@ Row {
       Behavior on reveal {
         enabled: slot.radio && strip.motion
         NumberAnimation {
-          duration: Style.duration(slot.present ? 240 : 145)
+          duration: Style.duration(slot.present ? 195 : 125)
           easing.type: Easing.Bezier
-          easing.bezierCurve: slot.present ? [0.22, 0.72, 0.24, 1, 1, 1] : [0.32, 0, 0.62, 1, 1, 1]
+          easing.bezierCurve: slot.present ? [0.22, 0.72, 0.24, 1, 1, 1] : [0.25, 0.65, 0.32, 1, 1, 1]
         }
       }
       spacing: Style.space(4)
@@ -175,17 +175,8 @@ Row {
           origin.x: labelText.width / 2
           origin.y: labelText.height / 2
           // Squeeze horizontally, then settle as the neighbours separate.
-          xScale: slot.radio ? 0.28 + 0.72 * labelText.unfold : 1
-          yScale: slot.radio ? 1 + 0.16 * Math.sin(Math.PI * slot.reveal) : 1
-        }
-        property real unfold: slot.present && !slot.deferred ? 1 : 0
-        Behavior on unfold {
-          enabled: slot.radio && strip.motion
-          NumberAnimation {
-            duration: Style.duration(slot.present ? 270 : 130)
-            easing.type: Easing.Bezier
-            easing.bezierCurve: slot.present ? [0.34, 0.04, 0.22, 1.24, 1, 1] : [0.25, 0, 0.68, 1, 1, 1]
-          }
+          xScale: slot.radio ? 0.50 + 0.50 * slot.reveal : 1
+          yScale: slot.radio ? 1 + 0.08 * Math.sin(Math.PI * slot.reveal) : 1
         }
         color: slot.modelData === "alerts" && strip.island.doNotDisturb
           ? (strip.cfg.statusSurface === "black" ? "#ffc57a" : Commons.Color.accent) : strip.ink

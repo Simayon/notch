@@ -41,8 +41,8 @@ Column {
     radius: Style.space(8)
     color: Util.alpha(root.textColor, pillMouse.containsMouse ? 0.13 : 0.07)
     scale: pillMouse.pressed ? 0.95 : 1
-    Behavior on color { ColorAnimation { duration: 120 } }
-    Behavior on scale { NumberAnimation { duration: 140 } }
+    Behavior on color { ColorAnimation { duration: Style.duration(120) } }
+    Behavior on scale { NumberAnimation { duration: Style.duration(140) } }
     Text {
       id: pillText
       anchors.centerIn: parent

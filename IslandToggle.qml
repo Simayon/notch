@@ -29,7 +29,7 @@ Item {
     radius: height / 2
     color: root.checked ? Util.alpha(Commons.Color.accent, mouse.containsMouse ? 0.95 : 0.85)
       : Util.alpha(Commons.Color.bar.text, mouse.containsMouse ? 0.22 : 0.16)
-    Behavior on color { ColorAnimation { duration: 160 } }
+    Behavior on color { ColorAnimation { duration: Style.duration(160) } }
 
     Rectangle {
       width: parent.height - Style.space(6)
@@ -39,7 +39,7 @@ Item {
       x: root.checked ? parent.width - width - Style.space(3) : Style.space(3)
       color: root.checked ? Commons.Color.bar.background : Commons.Color.bar.text
       opacity: root.checked ? 1 : 0.7
-      Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.OutBack; easing.overshoot: 1.6 } }
+      Behavior on x { NumberAnimation { duration: Style.duration(200); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut } }
     }
   }
 

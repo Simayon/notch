@@ -16,11 +16,12 @@ Column {
   readonly property int artSize: Math.min(width * 0.3, Style.space(island.cfg.motionStyle === "minimal" ? 48 : 76))
 
   spacing: Style.spacing.xl
-  function motion(ms) { return island.animate ? Style.duration(ms) : 0 }
+  function motion(ms) { return island.animate && island.cfg.motionStyle !== "minimal" ? Style.duration(ms) : 0 }
 
   // A new track nudges the cover and slides the titles in.
-  readonly property string trackKey: island.title + "\u0000" + island.artist + "\u0000" + island.artUrl
-  onTrackKeyChanged: if (visible) trackIn.restart()
+  readonly property string trackKey: island.title + "\u0000" + island.artist
+  onTrackKeyChanged: if (visible && island.animate) Qt.callLater(startTrack)
+  function startTrack() { if (visible) trackIn.restart() }
 
   ParallelAnimation {
     id: trackIn
@@ -169,6 +170,7 @@ Column {
 
   // Seek bar: click or drag anywhere on it.
   Item {
+    id: timeline
     width: parent.width
     height: Style.space(16)
     visible: root.island.hasMedia && root.island.length > 0
@@ -179,8 +181,13 @@ Column {
     // to the pointer.
     property real smooth: progress
     Behavior on smooth {
-      enabled: root.island.animate && !seek.pressed && !seek.settling
-      NumberAnimation { duration: Style.duration(1000) }
+      enabled: root.visible && root.island.animate && !seek.pressed && !seek.settling && Math.abs(timeline.progress - timeline.smooth) < 0.08
+      SmoothedAnimation {
+        duration: Style.duration(1000)
+        velocity: 1 / Math.max(1, root.island.length)
+        maximumEasingTime: Style.duration(65)
+        reversingMode: SmoothedAnimation.Immediate
+      }
     }
     // After a seek, hold the dropped spot until the player reports it.
     onProgressChanged: if (seek.settling) Qt.callLater(() => seek.settling = false)

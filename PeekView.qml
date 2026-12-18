@@ -149,14 +149,14 @@ Row {
   Text {
     anchors.verticalCenter: parent.verticalCenter
     id: caption
-    onTextChanged: if (root.hasCover && root.island.animate) crossfade.restart()
+    onTextChanged: if (root.visible && root.hasCover && root.island.animate) crossfade.restart()
     NumberAnimation {
       id: crossfade
       target: caption
       property: "opacity"
-      from: 0.4
+      from: 0.62
       to: 1
-      duration: Style.duration(165)
+      duration: Style.duration(140)
       easing.type: Easing.OutCubic
     }
     visible: !root.note

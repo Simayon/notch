@@ -25,11 +25,11 @@ Row {
       height: root.barHeight * 0.25
 
       SequentialAnimation on height {
-        running: root.playing && root.animate && Style.duration(1) > 0
+        running: root.visible && root.playing && root.animate && Style.duration(1) > 0
         loops: Animation.Infinite
-        alwaysRunToEnd: root.animate && Style.duration(1) > 0
-        NumberAnimation { to: root.barHeight * modelData; duration: 260 + index * 70; easing.type: Easing.InOutSine }
-        NumberAnimation { to: root.barHeight * 0.25; duration: 300 + index * 50; easing.type: Easing.InOutSine }
+        alwaysRunToEnd: root.visible && root.animate && Style.duration(1) > 0
+        NumberAnimation { to: root.barHeight * modelData; duration: Style.duration(260 + index * 70); easing.type: Easing.InOutSine }
+        NumberAnimation { to: root.barHeight * 0.25; duration: Style.duration(300 + index * 50); easing.type: Easing.InOutSine }
       }
     }
   }

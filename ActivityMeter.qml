@@ -13,22 +13,25 @@ Item {
   Accessible.role: Accessible.ProgressBar
   Accessible.name: label.text
 
-  function advance() {
-    glide.stop()
-    if (!animate || !Style.duration(1)) level = targetLevel
-    else glide.start()
+  // Preserve the current speed when the next progress tick arrives early.
+  // A new job starts empty, while a recreated list row starts at its value.
+  property bool ready: false
+  Component.onCompleted: { level = targetLevel; ready = true }
+  onActivityKeyChanged: if (ready) {
+    ready = false
+    level = 0
+    Qt.callLater(function() { ready = true; level = targetLevel })
   }
-  onActivityKeyChanged: { glide.stop(); level = 0; Qt.callLater(advance) }
-  onTargetLevelChanged: Qt.callLater(advance)
-  Component.onCompleted: advance()
-  NumberAnimation {
-    id: glide
-    target: meter
-    property: "level"
-    to: meter.targetLevel
-    duration: Style.duration(190)
-    easing.type: Easing.Bezier
-    easing.bezierCurve: [0.19, 0.74, 0.27, 1, 1, 1]
+  onTargetLevelChanged: if (ready) level = targetLevel
+  Behavior on level {
+    enabled: meter.ready && meter.animate && meter.visible
+    SmoothedAnimation {
+      id: glide
+      velocity: 95
+      duration: Style.duration(185)
+      maximumEasingTime: Style.duration(60)
+      reversingMode: SmoothedAnimation.Immediate
+    }
   }
   Rectangle {
     anchors.left: parent.left
@@ -63,6 +66,7 @@ Item {
     width: Style.space(50)
     horizontalAlignment: Text.AlignRight
     textFormat: Text.PlainText
+    font.features: { "tnum": 1 }
     text: Math.round(meter.level) + "%"
     font.family: Style.font.family
     font.pixelSize: Style.font.caption

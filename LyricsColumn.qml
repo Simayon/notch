@@ -41,8 +41,9 @@ Item {
     target: root
     property: "shift"
     to: 0
-    duration: Style.duration(240)
-    easing.type: Easing.OutCubic
+    duration: Style.duration(205)
+    easing.type: Easing.Bezier
+    easing.bezierCurve: Style.easeOut
   }
   Column {
     id: stack

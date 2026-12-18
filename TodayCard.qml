@@ -64,7 +64,7 @@ Column {
       height: line.implicitHeight + 2 * Style.spacing.sm
       radius: Style.space(8)
       color: Util.alpha(root.textColor, mouse.containsMouse ? 0.1 : 0.05)
-      Behavior on color { ColorAnimation { duration: 120 } }
+      Behavior on color { ColorAnimation { duration: Style.duration(120) } }
       Rectangle {
         x: Style.spacing.sm
         anchors.verticalCenter: parent.verticalCenter

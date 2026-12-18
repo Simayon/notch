@@ -33,9 +33,9 @@ Item {
     radius: width / 2
     color: root.filled ? Commons.Color.accent
       : Util.alpha(Commons.Color.bar.text, mouse.containsMouse ? 0.1 : 0)
-    scale: mouse.pressed ? 0.9 : (mouse.containsMouse && root.filled ? 1.06 : 1)
-    Behavior on color { ColorAnimation { duration: 120 } }
-    Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack; easing.overshoot: 2 } }
+    scale: mouse.pressed ? 0.96 : (mouse.containsMouse && root.filled ? 1.06 : 1)
+    Behavior on color { ColorAnimation { duration: Style.duration(120) } }
+    Behavior on scale { NumberAnimation { duration: Style.duration(180); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut } }
   }
 
   Glyph {
@@ -57,11 +57,11 @@ Item {
     id: pop
     target: icon
     property: "scale"
-    from: 0.55
+    from: 0.94
     to: 1
-    duration: 280
-    easing.type: Easing.OutBack
-    easing.overshoot: 2.2
+    duration: Style.duration(165)
+    easing.type: Easing.Bezier
+    easing.bezierCurve: Style.easeOut
   }
 
   IslandFocusRing { radius: width / 2 }

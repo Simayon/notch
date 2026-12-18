@@ -1,4 +1,5 @@
 import QtQuick
+import qs.Commons
 import QtQuick.Effects
 import QtQuick.Shapes
 import "IslandIcons.js" as IslandIcons
@@ -67,24 +68,24 @@ Item {
 
   SequentialAnimation {
     id: swing
-    NumberAnimation { target: root; property: "phase"; to: 1; duration: 220; easing.type: Easing.OutCubic }
-    PauseAnimation { duration: 350 }
-    NumberAnimation { target: root; property: "phase"; to: 2; duration: 300; easing.type: Easing.InOutCubic }
-    PauseAnimation { duration: 250 }
-    NumberAnimation { target: root; property: "phase"; to: 3; duration: 220; easing.type: Easing.OutCubic }
+    NumberAnimation { target: root; property: "phase"; to: 1; duration: Style.duration(220); easing.type: Easing.OutCubic }
+    PauseAnimation { duration: Style.duration(350) }
+    NumberAnimation { target: root; property: "phase"; to: 2; duration: Style.duration(300); easing.type: Easing.InOutCubic }
+    PauseAnimation { duration: Style.duration(250) }
+    NumberAnimation { target: root; property: "phase"; to: 3; duration: Style.duration(220); easing.type: Easing.OutCubic }
     // Back to rest without a visible jump.
     ScriptAction { script: root.phase = 0 }
   }
   // Like a terminal cursor: off, on, off, on (about 1.2 s), ending visible.
   SequentialAnimation {
     id: blinking
-    NumberAnimation { target: root; property: "blink"; to: 0; duration: 120 }
-    PauseAnimation { duration: 300 }
-    NumberAnimation { target: root; property: "blink"; to: 1; duration: 120 }
-    PauseAnimation { duration: 150 }
-    NumberAnimation { target: root; property: "blink"; to: 0; duration: 120 }
-    PauseAnimation { duration: 300 }
-    NumberAnimation { target: root; property: "blink"; to: 1; duration: 120 }
+    NumberAnimation { target: root; property: "blink"; to: 0; duration: Style.duration(120) }
+    PauseAnimation { duration: Style.duration(300) }
+    NumberAnimation { target: root; property: "blink"; to: 1; duration: Style.duration(120) }
+    PauseAnimation { duration: Style.duration(150) }
+    NumberAnimation { target: root; property: "blink"; to: 0; duration: Style.duration(120) }
+    PauseAnimation { duration: Style.duration(300) }
+    NumberAnimation { target: root; property: "blink"; to: 1; duration: Style.duration(120) }
   }
   // Look to one side and back: the glyph's moving part, or the whole glyph.
   function glance() {

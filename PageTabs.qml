@@ -40,7 +40,7 @@ Row {
       radius: Style.space(7)
       color: active ? Util.alpha(Commons.Color.accent, 0.2)
         : Util.alpha(Commons.Color.bar.text, mouse.containsMouse ? 0.1 : 0)
-      Behavior on color { ColorAnimation { duration: 140 } }
+      Behavior on color { ColorAnimation { duration: Style.duration(140) } }
       activeFocusOnTab: active
       Keys.onLeftPressed: root.go(-1)
       Keys.onRightPressed: root.go(1)

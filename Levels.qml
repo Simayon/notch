@@ -32,13 +32,15 @@ Item {
   }
   FileView {
     path: levels.device ? "/sys/class/backlight/" + levels.device + "/max_brightness" : ""
-    blockLoading: true
+    preload: true
+    blockLoading: false
     onLoaded: levels.maximum = Number(text().trim())
   }
   FileView {
     id: backlight
     path: levels.maximum > 0 ? "/sys/class/backlight/" + levels.device + "/brightness" : ""
-    blockLoading: true
+    preload: true
+    blockLoading: false
     onLoaded: {
       const value = Math.round(Number(text().trim()) * 100 / levels.maximum)
       if (levels.brightness >= 0 && levels.brightness !== value) levels.feedback("brightness", value)
@@ -50,7 +52,7 @@ Item {
     running: levels.maximum > 0 && (levels.island.osdEnabled || levels.island.isOpen)
     interval: 220
     repeat: true
-    onTriggered: { backlight.reload(); backlight.text() }
+    onTriggered: if (!writer.running && levels.pending < 0) backlight.reload()
   }
   function setBrightness(value) {
     pending = Math.max(5, Math.min(100, Math.round(value)))
@@ -70,7 +72,7 @@ Item {
     id: writer
     onExited: {
       if (levels.pending >= 0) flush.restart()
-      else { backlight.reload(); backlight.text() }
+      else backlight.reload()
     }
   }
 }

@@ -38,22 +38,21 @@ Item {
   property real phase: 1
   function reveal() {
     entrance.stop()
-    phase = motion ? 0 : 1
+    phase = motion ? (entry?.outcome ? 0.32 : 0) : 1
     if (motion) entrance.start()
   }
   onPresentationChanged: if (identity) reveal()
-  Component.onCompleted: reveal()
   NumberAnimation {
     id: entrance
     target: panel
     property: "phase"
     to: 1
-    duration: Style.duration(panel.quiet ? 205 : panel.critical ? 150 : panel.picture || panel.interactive ? 270 : 215)
+    duration: Style.duration(panel.quiet ? 165 : panel.critical ? 135 : panel.picture || panel.interactive ? 215 : 180)
     easing.type: Easing.Bezier
     easing.bezierCurve: panel.critical ? [0.12,0.88,0.22,1,1,1] : Style.easeOut
   }
   opacity: phase
-  transform: Translate { y: -(1 - panel.phase) * Style.space(panel.quiet ? 1 : panel.critical ? 9 : 5) }
+  transform: Translate { y: -(1 - panel.phase) * Style.space(panel.quiet ? 1 : panel.critical ? 6 : 4) }
 
   NotificationIcon {
     id: icon
@@ -63,7 +62,7 @@ Item {
     transform: Scale {
       origin.x: icon.width / 2
       origin.y: icon.height / 2
-      xScale: panel.bluetooth ? 0.55 + 0.45 * panel.phase : 1
+      xScale: panel.bluetooth ? 0.78 + 0.22 * panel.phase : 1
       yScale: panel.picture ? 0.95 + 0.05 * panel.phase : 1
     }
     Rectangle {

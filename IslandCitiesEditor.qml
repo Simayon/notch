@@ -185,7 +185,7 @@ Column {
         height: Style.space(24)
         radius: Style.space(7)
         color: Util.alpha(root.textColor, zoneMouse.containsMouse ? 0.14 : (picked ? 0.1 : 0.05))
-        Behavior on color { ColorAnimation { duration: 100 } }
+        Behavior on color { ColorAnimation { duration: Style.duration(100) } }
 
         Text {
           anchors.fill: parent

@@ -54,7 +54,7 @@ Rectangle {
   color: Util.alpha(textColor, hover.hovered || selected ? 0.1 : (row.live ? 0.07 : 0.04))
   border.width: selected ? 2 : (critical && row.live ? 1 : 0)
   border.color: selected ? Commons.Color.accent : Util.alpha(Commons.Color.urgent, 0.6)
-  Behavior on color { ColorAnimation { duration: 120 } }
+  Behavior on color { ColorAnimation { duration: Style.duration(120) } }
 
   HoverHandler { id: hover }
 

@@ -55,9 +55,9 @@ Column {
 
   ParallelAnimation {
     id: monthSlide
-    NumberAnimation { id: monthIn; target: daysShift; property: "x"; to: 0; duration: 320; easing.type: Easing.OutCubic }
-    NumberAnimation { target: days; property: "opacity"; from: 0.2; to: 1; duration: 260; easing.type: Easing.OutCubic }
-    NumberAnimation { target: header; property: "opacity"; from: 0.4; to: 1; duration: 260; easing.type: Easing.OutCubic }
+    NumberAnimation { id: monthIn; target: daysShift; property: "x"; to: 0; duration: Style.duration(235); easing.type: Easing.OutCubic }
+    NumberAnimation { target: days; property: "opacity"; from: 0.2; to: 1; duration: Style.duration(260); easing.type: Easing.OutCubic }
+    NumberAnimation { target: header; property: "opacity"; from: 0.4; to: 1; duration: Style.duration(260); easing.type: Easing.OutCubic }
   }
 
   // Keep "today" right across midnight and snap back to it each time the

@@ -65,8 +65,8 @@ Column {
     radius: Style.space(8)
     color: Util.alpha(root.textColor, pillMouse.containsMouse ? 0.13 : 0.07)
     scale: pillMouse.pressed ? 0.95 : 1
-    Behavior on color { ColorAnimation { duration: 120 } }
-    Behavior on scale { NumberAnimation { duration: 140 } }
+    Behavior on color { ColorAnimation { duration: Style.duration(120) } }
+    Behavior on scale { NumberAnimation { duration: Style.duration(140) } }
     Text {
       id: pillText
       anchors.centerIn: parent
@@ -111,7 +111,7 @@ Column {
         radius: Style.space(7)
         color: active ? Util.alpha(Commons.Color.accent, 0.2)
           : Util.alpha(root.textColor, chipMouse.containsMouse ? 0.1 : 0.05)
-        Behavior on color { ColorAnimation { duration: 140 } }
+        Behavior on color { ColorAnimation { duration: Style.duration(140) } }
         activeFocusOnTab: active
         Keys.onLeftPressed: chip.parent.go(-1)
         Keys.onRightPressed: chip.parent.go(1)
