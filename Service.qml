@@ -995,14 +995,14 @@ Item {
   Loader {
     id: preferences
     active: false
-    sourceComponent: Window {
+    sourceComponent: FloatingWindow {
       visible: true
       title: "Notch Settings"
-      width: 740
-      height: 640
-      minimumWidth: 540
+      implicitWidth: 740
+      implicitHeight: 640
+      minimumSize: Qt.size(540, 400)
       color: IslandCommons.Color.bar.background
-      onClosing: Qt.callLater(() => preferences.active = false)
+      onVisibleChanged: if (!visible) Qt.callLater(() => preferences.active = false)
       Flickable {
         anchors.fill: parent
         anchors.margins: 22
@@ -1564,7 +1564,6 @@ Item {
       if (name === "settings") {
         root.refreshIcons()
         preferences.active = true
-        if (preferences.item) preferences.item.requestActivate()
         return "ok"
       }
       if (!root.showPage(name)) return "invalid"
