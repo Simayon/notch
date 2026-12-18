@@ -103,6 +103,15 @@ PanelWindow {
     return IslandGeometry.cornerBox(island.cfg.cornerPosition, edge, width, height, w, h,
       cornerMarginX, cornerMarginY + (extraY || 0), barSize)
   }
+  // Move the standalone badges with the pill unless its Rings face already
+  // carries that badge. Keep their footprints outside the pointer region.
+  function cornerBadge(index, size) {
+    var spacing = Style.space(3)
+    var offset = Style.space(5) + index * (size + spacing)
+    var x = cornerLeft ? lyricPill.x + lyricPill.width + offset : lyricPill.x - offset - size
+    return { x: Math.max(0, Math.min(width - size, x)),
+      y: Math.round(lyricPill.y + (lyricPill.height - size) / 2), width: size, height: size }
+  }
   readonly property bool cornerGlanceShown: island.cfg.floating && !configuredCorner && !compact && !vertical && !island.barHidden
     && !inFullscreen && !expanded && !peeking
   readonly property int cornerGlanceWidth: Style.space(82)
@@ -534,7 +543,8 @@ PanelWindow {
       && win.island.notificationsLive && win.island.unread > 0 && !win.island.barHidden && !win.cornerGlanceShown
       && !(win.cornerShow && win.droplet && glance.rings && glance.centreCount)
     readonly property int d: Style.space(6)
-    readonly property var r: win.place(win.clockCenter - d / 2, d, win.dotsFrom, d)
+    readonly property var r: win.fixedCorner && win.cornerShow ? win.cornerBadge(0, d)
+      : win.place(win.clockCenter - d / 2, d, win.dotsFrom, d)
     x: r.x; y: r.y; width: d; height: d
     radius: d / 2
     color: Commons.Color.accent
@@ -556,8 +566,8 @@ PanelWindow {
       required property int index
       readonly property bool lit: win.mode === "closed" && !win.inFullscreen && modelData.on && !win.island.barHidden
       readonly property int d: Style.space(6)
-      readonly property var r: win.place(win.clockCenter + Style.space(8) + index * (d + Style.space(3)), d,
-        win.dotsFrom, d)
+      readonly property var r: win.fixedCorner && win.cornerShow ? win.cornerBadge(1 + index, d)
+        : win.place(win.clockCenter + Style.space(8) + index * (d + Style.space(3)), d, win.dotsFrom, d)
       x: r.x; y: r.y; width: d; height: d
       radius: d / 2
       color: modelData.color
@@ -574,7 +584,8 @@ PanelWindow {
       && win.island.agentsWaiting && !win.island.barHidden
       && !win.cornerGlanceShown && !(win.cornerShow && win.droplet && glance.rings)
     readonly property int d: Style.space(6)
-    readonly property var r: win.place(win.clockCenter - Style.space(8) - d, d, win.dotsFrom, d)
+    readonly property var r: win.fixedCorner && win.cornerShow ? win.cornerBadge(3, d)
+      : win.place(win.clockCenter - Style.space(8) - d, d, win.dotsFrom, d)
     x: r.x; y: r.y; width: d; height: d
     radius: d / 2
     color: Commons.Color.warning
