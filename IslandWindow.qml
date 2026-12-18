@@ -25,9 +25,11 @@ PanelWindow {
       cornerPosition: island.cfg.cornerPosition, cornerBottom: cornerBottom,
       effectiveCorner: selectedCorner, dropletStyle: glance.look,
       triangularMask: lyricPill.triangularMask, list: !!statusLoader.item?.vertical,
+      menuLayout: island.cfg.cornerExpand, expansion: lyricPill.expand,
+      faceOpacity: glance.visible ? glance.opacity : 0, menuOpacity: statusLoader.visible ? statusLoader.opacity : 0,
       stripMetrics: { cell: statusLoader.item?.cell ?? 0, gap: statusLoader.item?.iconGap ?? 0,
         icon: statusLoader.item?.iconSize ?? 0, gridWidth: statusLoader.implicitWidth, gridHeight: statusLoader.implicitHeight,
-        rowGap: lyricPill.rowGap, fullWidth: lyricPill.fullW, fullHeight: lyricPill.fullH },
+        inwardGrowth: lyricPill.inwardGrowth, fullWidth: lyricPill.fullW, fullHeight: lyricPill.fullH },
       viewport: {width: width, height: height},
       cornerBounds: {x: lyricPill.x, y: lyricPill.y, width: lyricPill.width, height: lyricPill.height},
       panelBounds: {x: body.x, y: body.y, width: body.width, height: body.height},
@@ -703,19 +705,18 @@ PanelWindow {
       enabled: win.island.animate && win.morph && win.droplet
       NumberAnimation { duration: Style.duration(420); easing.type: Easing.Bezier; easing.bezierCurve: [0.22, 1, 0.36, 1, 1, 1] }
     }
-    // Drop-down: the droplet keeps its face and grows downward (upward from a
-    // bottom bar) into a card with the status row beneath it.
+    // Every layout replaces the face with controls. Dropdowns also grow
+    // inward on the vertical axis; the face is never a permanent header.
     readonly property bool down: win.droplet && (win.island.cfg.cornerExpand === "down" || win.island.cfg.cornerExpand === "list")
     readonly property real flip: win.cornerBottom ? -1 : 1
-    readonly property real rowGap: statusLoader.item?.iconGap ?? Style.space(6)
+    readonly property real inwardGrowth: down ? 2 * (statusLoader.item?.iconGap ?? Style.space(6)) : 0
     readonly property real stripInlinePad: statusLoader.item?.inlinePad ?? Style.space(15)
     readonly property real stripCrossPad: statusLoader.item?.crossPad ?? Style.space(7)
     readonly property bool list: down && win.island.cfg.cornerExpand === "list"
     readonly property real fullW: Math.max(win.droplet ? glance.implicitWidth : 0,
       statusLoader.implicitWidth + 2 * (list ? stripCrossPad : stripInlinePad))
-    // Sideways and the horizontal dropdown use identical control-row metrics.
-    readonly property real fullH: down ? glance.implicitHeight + rowGap + statusLoader.implicitHeight + stripCrossPad
-      : Math.max(statusLoader.implicitHeight + 2 * stripCrossPad, win.droplet ? glance.implicitHeight : 0)
+    readonly property real fullH: Math.max(statusLoader.implicitHeight + 2 * stripCrossPad,
+      win.droplet ? glance.implicitHeight + inwardGrowth : 0)
     width: visible ? glance.implicitWidth + (fullW - glance.implicitWidth) * expand : 0
     height: visible ? glance.implicitHeight + (fullH - glance.implicitHeight) * expand : 0
     // The droplet's face leaves early and the pill's content arrives late, so
@@ -738,7 +739,7 @@ PanelWindow {
       focusFinishCheck: !win.island.cfg.ringActivity || (dockLens.visible && dockLens.finishCheck)
       anchors.verticalCenterOffset: lyricPill.down ? lyricPill.flip * (glance.implicitHeight / 2 - lyricPill.height / 2) : 0
       visible: win.droplet && opacity > 0
-      opacity: win.droplet ? (lyricPill.down ? 1 : 1 - lyricPill.faceOut) : 0
+      opacity: win.droplet ? 1 - lyricPill.faceOut : 0
     }
     visible: statusLoader.detached && (shown || opacity > 0)
     enabled: shown
@@ -765,7 +766,8 @@ PanelWindow {
         : win.barSize + win.gap + cornerGap + lyricBelow
     y: Math.round(homeY + (cornerY - homeY) * dock)
     Behavior on y { enabled: lyricPill.shown && win.morph && !win.corner; NumberAnimation { duration: Style.duration(145); easing.type: Easing.OutCubic } }
-    radius: down ? Math.min(height / 2, glance.implicitHeight / 2) : height / 2
+    radius: list ? Math.min(width, height) / 2 * (1 - expand)
+      + Math.min(width / 2, Style.space(14)) * expand : Math.min(width, height) / 2
     clip: down
     readonly property color restSurface: win.island.cfg.statusSurface === "black" ? "black"
       : win.island.cfg.statusSurface === "glass" ? Qt.rgba(win.shellBg.r, win.shellBg.g, win.shellBg.b, 0.58) : win.shellFillEnd
@@ -906,9 +908,7 @@ PanelWindow {
         parent: detached ? lyricPill : content
         active: win.hasStrip
         anchors.centerIn: parent
-        // Drop-down: the row sits under (or over, from a bottom bar) the droplet's face.
-        anchors.verticalCenterOffset: detached && lyricPill.down
-          ? lyricPill.flip * (glance.implicitHeight + lyricPill.rowGap + implicitHeight / 2 - lyricPill.height / 2) : 0
+        // The controls take over the same surface, not a second row under its face.
         readonly property bool resting: win.compact || win.lyricStrip || win.cornerShow
         enabled: resting && lyricPill.expand > 0.85
         opacity: resting ? (win.droplet ? lyricPill.contentIn : 1) : 0
