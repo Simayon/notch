@@ -187,7 +187,7 @@ Row {
           yScale: slot.radio ? 1 + 0.08 * Math.sin(Math.PI * slot.reveal) : 1
         }
         color: slot.modelData === "alerts" && strip.island.doNotDisturb
-          ? (strip.cfg.statusSurface === "black" ? "#ffc57a" : Commons.Color.accent) : strip.ink
+          ? (strip.cfg.statusSurface === "black" ? Commons.Color.warning : Commons.Color.accent) : strip.ink
         font.family: Style.font.family
         font.pixelSize: Style.font.body
       }
@@ -211,7 +211,7 @@ Row {
           height: parent.height - 4
           width: Math.max(0, (parent.width - 4) * strip.level / 100)
           radius: 1
-          color: strip.charging ? "#68dca3" : strip.level <= 20 ? Commons.Color.urgent : strip.ink
+          color: strip.charging ? Commons.Color.accent : strip.level <= 20 ? Commons.Color.urgent : strip.ink
         }
         Text {
           anchors.centerIn: parent
@@ -219,9 +219,9 @@ Row {
           text: "ϟ"
           font.bold: true
           font.pixelSize: Style.space(14)
-          color: "#10151a"
+          color: Commons.Color.bar.background
           style: Text.Outline
-          styleColor: "#68dca3"
+          styleColor: Commons.Color.accent
         }
       }
       SequentialAnimation on opacity {

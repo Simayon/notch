@@ -36,6 +36,9 @@ PanelWindow {
   // at 35% at most and lets Hyprland blur the rest.
   readonly property color surface: !compact || island.cfg.statusSurface === "bar" ? shellFillEnd
     : island.cfg.statusSurface === "black" ? "black" : Qt.rgba(shellBg.r, shellBg.g, shellBg.b, 0.58)
+  // The Surface setting as a colour for the closed notch; "bar" keeps the bar's own fill.
+  readonly property var statusFill: island.cfg.statusSurface === "black" ? "black"
+    : island.cfg.statusSurface === "glass" ? Qt.rgba(shellBg.r, shellBg.g, shellBg.b, 0.58) : "bar"
   readonly property color shellBg: Commons.Color.bar.background
   readonly property color shellFill: island.glassy ? Qt.rgba(shellBg.r, shellBg.g, shellBg.b, Math.min(shellBg.a, 0.35)) : shellBg
   readonly property color shellFillEnd: island.glassy ? Qt.rgba(shellBg.r, shellBg.g, shellBg.b, Math.min(shellBg.a, 0.88)) : shellBg
@@ -400,8 +403,8 @@ PanelWindow {
       bodyHeight: win.notchDepth
       radius: win.iconLook ? Style.space(6) : win.notchEar
       ear: win.notchEar
-      fillColor: win.shellFill
-      fillColorEnd: win.shellFillEnd
+      fillColor: win.statusFill !== "bar" ? win.statusFill : win.shellFill
+      fillColorEnd: win.statusFill !== "bar" ? win.statusFill : win.shellFillEnd
       fadeLength: win.notchDepth
       strokeColor: win.shellStroke
       strokeWidth: win.shellStrokeWidth

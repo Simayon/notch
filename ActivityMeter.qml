@@ -53,7 +53,7 @@ Item {
         width: height
         height: parent.height
         radius: height / 2
-        color: Util.alpha("white", 0.38)
+        color: Util.alpha(Commons.Color.bar.text, 0.38)
         opacity: glide.running ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Style.duration(110) } }
       }
