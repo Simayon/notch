@@ -1122,11 +1122,16 @@ Item {
     Process {
       id: reader
       property string path: ""
-      // Regular files only (a FIFO or a link is never opened), at most 8 KiB, and
-      // 3 seconds; the file is removed whatever it was.
+      property string runtimeDir: ""
+      // The path must resolve, link by link, to exactly <runtime>/island-agent/<name>:
+      // no linked parent, no linked file. Only then is it read (a regular file,
+      // at most 8 KiB, 3 seconds) and removed; anything else is left alone, and
+      // the hook's own sweep clears stale files.
       command: ["sh", "-c",
-        'f=$1; if [ -f "$f" ] && [ ! -L "$f" ]; then timeout 3 head -c 8192 -- "$f"; fi; rm -f -- "$f"',
-        "sh", path]
+        'rt=$(realpath -- "$1" 2>/dev/null) || exit 0; f=$2; real=$(realpath -- "$f" 2>/dev/null) || exit 0; '
+        + '[ "$real" = "$rt/island-agent/${f##*/}" ] && [ -f "$real" ] && [ ! -L "$f" ] || exit 0; '
+        + 'timeout 3 head -c 8192 -- "$real"; rm -f -- "$real"',
+        "sh", runtimeDir, path]
       running: true
       stdout: StdioCollector {
         onStreamFinished: {
@@ -1139,17 +1144,18 @@ Item {
   }
   // Readers in flight; more than a few at once are refused.
   property int agentReaders: 0
-  // Only files in the island's own private directory, and no ".." in them.
+  // Only a file named msg.<letters and digits> directly inside the island's
+  // private directory; the reader then resolves it to confirm no link is
+  // involved. Over the limit nothing is started (a rejected file is left for
+  // the hook's sweep), so requests cannot fan out into processes.
   function readAgentFile(path) {
     var dir = Quickshell.env("XDG_RUNTIME_DIR")
-    if (!dir || typeof path !== "string" || path.indexOf(dir + "/island-agent/") !== 0
-        || path.indexOf("..") !== -1) return "invalid"
-    if (agentReaders >= 4) {
-      Quickshell.execDetached(["rm", "-f", "--", path])
-      return "busy"
-    }
+    var prefix = dir + "/island-agent/"
+    if (!dir || typeof path !== "string" || path.indexOf(prefix) !== 0
+        || !/^msg\.[A-Za-z0-9]{1,32}$/.test(path.slice(prefix.length))) return "invalid"
+    if (agentReaders >= 4) return "busy"
     agentReaders += 1
-    agentFileReader.createObject(root, { path: path })
+    agentFileReader.createObject(root, { path: path, runtimeDir: dir })
     return "ok"
   }
 
