@@ -77,6 +77,7 @@
       "floating": false,
       "statusStrip": false,
       "motionStyle": "liquid",
+      "lyricsSide": "right",
       "statusSurface": "bar",
       "statusOrder": "wifi speed bluetooth clock alerts volume caps battery",
       "statusSpeed": "transfer",
@@ -556,6 +557,16 @@
         ],
         "label": "Motion style",
         "defaultValue": "liquid"
+      },
+      {
+        "key": "lyricsSide",
+        "type": "enum",
+        "options": [
+          "right",
+          "left"
+        ],
+        "label": "Lyrics indicator side",
+        "defaultValue": "right"
       },
       {
         "key": "statusSurface",

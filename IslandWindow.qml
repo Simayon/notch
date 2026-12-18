@@ -80,6 +80,7 @@ PanelWindow {
   readonly property bool peeking: !expanded && island.peeking && (!inFullscreen
     || (island.cfg.statusFullscreen === "critical" && urgentPeek))
   readonly property bool hasStrip: island.cfg.statusStrip && !vertical && !island.barHidden && !inFullscreen
+  readonly property bool lyricStrip: hasStrip && mode === "peek" && island.peekReason === "lyrics"
   readonly property bool compact: hasStrip && mode === "closed" && statusLoader.implicitWidth > 0
   readonly property string mode: expanded ? "open" : (peeking ? "peek" : "closed")
 
@@ -187,6 +188,7 @@ PanelWindow {
     Region { item: worldZone }
     Region { item: weatherZone }
     Region { item: islandZone }
+    Region { item: lyricPill }
   }
 
   Item {
@@ -341,6 +343,9 @@ PanelWindow {
   HoverHandler {
     id: hover
     onHoveredChanged: {
+      // The detached controls own their hover. Opening Home would remove
+      // the target before the user could click or reveal transfer speed.
+      if (hovered && lyricPill.visible && lyricPill.contains(lyricPill.mapFromItem(win.contentItem, point.position))) return
       if (hovered) win.prewarm()
       if (hovered && win.sideHovered) {
         // Resting on the world clock or weather: no opening.
@@ -493,6 +498,38 @@ PanelWindow {
     Behavior on opacity { enabled: win.island.animate; NumberAnimation { duration: 180 } }
   }
 
+  Rectangle {
+    id: lyricPill
+    readonly property int margin: Style.space(10)
+    readonly property bool shown: win.lyricStrip && statusLoader.implicitWidth > 0
+    width: shown ? statusLoader.implicitWidth + Style.space(30) : 0
+    height: shown ? statusLoader.implicitHeight + Style.space(14) : 0
+    visible: shown
+    readonly property real offset: win.targetWidth / 2 + win.ear + margin
+    readonly property bool fitsLeft: win.bodyCenter - offset - width >= margin
+    readonly property bool fitsRight: win.bodyCenter + offset + width <= win.width - margin
+    readonly property bool leftSide: fitsLeft && (!fitsRight || win.island.cfg.lyricsSide === "left")
+    readonly property bool stacked: !fitsLeft && !fitsRight
+    x: Math.round(stacked ? (win.width - width) / 2
+      : leftSide ? win.bodyCenter - offset - width : win.bodyCenter + offset)
+    readonly property real depth: win.barSize + win.gap + (stacked ? win.targetHeight + margin
+      : Math.max(0, (win.targetHeight - height) / 2))
+    y: Math.round(win.edge === "bottom" ? win.height - depth - height : depth)
+    radius: height / 2
+    color: win.island.cfg.statusSurface === "black" ? "black"
+      : win.island.cfg.statusSurface === "glass" ? Qt.rgba(win.shellBg.r, win.shellBg.g, win.shellBg.b, 0.58) : win.shellFillEnd
+    border.color: win.shellStroke
+    border.width: win.shellStrokeWidth
+    transformOrigin: leftSide ? Item.Right : Item.Left
+    onShownChanged: if (shown && win.island.animate) revealPill.restart()
+    ParallelAnimation {
+      id: revealPill
+      NumberAnimation { target: lyricPill; property: "opacity"; from: 0; to: 1; duration: Style.duration(145); easing.type: Easing.OutCubic }
+      NumberAnimation { target: lyricPill; property: "scale"; from: 0.95; to: 1; duration: Style.duration(200); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+    }
+    Behavior on y { enabled: lyricPill.shown && win.island.animate; NumberAnimation { duration: Style.duration(155); easing.type: Easing.OutCubic } }
+  }
+
   Item {
     id: body
 
@@ -576,15 +613,16 @@ PanelWindow {
 
       Loader {
         id: statusLoader
+        parent: win.lyricStrip ? lyricPill : content
         active: win.hasStrip
         anchors.centerIn: parent
-        visible: win.compact
+        visible: win.compact || win.lyricStrip
         HoverHandler { id: stripHover }
         sourceComponent: StatusStrip {
           nearby: stripHover.hovered
           onChosen: enterTimer.stop()
           island: win.island
-          resting: win.mode === "closed"
+          resting: win.mode === "closed" || win.lyricStrip
         }
       }
 

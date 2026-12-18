@@ -29,6 +29,7 @@ var SCHEMA = [
   { key: "floating", type: "bool", def: false, section: "look" },
   { key: "statusStrip", type: "bool", def: false, section: "look" },
   { key: "motionStyle", type: "enum", options: ["liquid", "soft", "minimal"], def: "liquid", section: "look" },
+  { key: "lyricsSide", type: "enum", options: ["right", "left"], def: "right", section: "look" },
   { key: "statusSurface", type: "enum", options: ["bar", "black", "glass"], def: "bar", section: "look" },
   { key: "statusOrder", type: "string", def: "wifi speed bluetooth clock alerts volume caps battery", section: "look" },
   { key: "statusSpeed", type: "enum", options: ["always", "transfer", "hover"], def: "transfer", section: "look" },
