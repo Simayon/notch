@@ -11,7 +11,7 @@ function lengths(cfg) {
 }
 
 function create(l) {
-  return { phase: "focus", rounds: 0, running: false, deadline: 0,
+  return { phase: "focus", rounds: 0, running: false, started: false, deadline: 0,
     leftMs: l.focus * 60000, totalMs: l.focus * 60000 }
 }
 
@@ -20,7 +20,7 @@ function remaining(s, now) {
 }
 
 function copy(s) {
-  var out = { phase: s.phase, rounds: s.rounds, running: s.running,
+  var out = { phase: s.phase, rounds: s.rounds, running: s.running, started: s.started === true,
     deadline: s.deadline, leftMs: s.leftMs, totalMs: s.totalMs }
   if (s.testRun) out.testRun = true
   return out
@@ -30,12 +30,14 @@ function toggle(s, now) {
   var out = copy(s)
   out.leftMs = remaining(s, now)
   out.running = !s.running
+  out.started = true
   out.deadline = out.running ? now + out.leftMs : 0
   return out
 }
 
 function active(s) {
-  return s.testRun === true || s.running || s.phase !== "focus" || s.leftMs !== s.totalMs
+  // A just-paused session can still have its entire duration remaining.
+  return s.testRun === true || s.running || s.started || s.phase !== "focus" || s.leftMs !== s.totalMs
 }
 
 // Starting a focus selection is one model transition, so an asynchronous
@@ -48,6 +50,7 @@ function startFocus(s, minutes, now) {
   out.totalMs = n * 60000
   out.leftMs = out.totalMs
   out.running = true
+  out.started = true
   out.deadline = now + out.totalMs
   return out
 }
@@ -58,6 +61,7 @@ function startTest(s, now) {
   out.testRun = true
   out.totalMs = out.leftMs = testDurationMs
   out.running = true
+  out.started = true
   out.deadline = now + out.totalMs
   return out
 }
@@ -77,6 +81,7 @@ function advance(s, now, l) {
     out.phase = "focus"
     out.running = false
   }
+  out.started = out.running
   out.totalMs = l[out.phase] * 60000
   out.leftMs = out.totalMs
   out.deadline = out.running ? now + out.totalMs : 0
@@ -90,7 +95,7 @@ function finish(s, now, l) {
 }
 
 function resize(s, l) {
-  if (s.testRun || s.running || s.leftMs !== s.totalMs) return s
+  if (s.testRun || s.running || s.started || s.leftMs !== s.totalMs) return s
   var out = copy(s)
   out.totalMs = l[out.phase] * 60000
   out.leftMs = out.totalMs

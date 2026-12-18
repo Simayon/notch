@@ -30,6 +30,7 @@ var SCHEMA = [
   { key: "statusStrip", type: "bool", def: false, section: "look" },
   { key: "motionStyle", type: "enum", options: ["liquid", "soft", "minimal"], def: "liquid", section: "look" },
   { key: "lyricsSide", type: "enum", options: ["right", "left"], def: "right", section: "look" },
+  { key: "monitor", type: "string", def: "*", section: "look" },
   { key: "cornerMode", type: "bool", def: false, section: "look" },
   { key: "cornerDroplet", type: "bool", def: false, section: "corner" },
   { key: "cornerStyle", type: "enum", options: ["smart", "dashboard", "rings"], def: "smart", section: "corner" },
@@ -133,7 +134,8 @@ var GROUPS = {
     { id: "panel", keys: ["calendarFirst", "showTimer", "showDock"] }
   ],
   look: [
-    { id: "island", keys: ["openWidth", "floating", "defaultGlance", "mediaPreset", "blur", "animations", "motionStyle"] },
+    { id: "layout", keys: ["@layoutSetup", "@monitorSetup"] },
+    { id: "island", keys: ["openWidth", "floating", "defaultGlance", "mediaPreset", "@mediaPreview", "blur", "animations", "motionStyle"] },
     { id: "idle", keys: ["idleNotch", "idleIcon", "idleIconTint", "idleMotion"] },
     { id: "strip", keys: ["statusStrip", "statusSurface", "statusOrder", "statusSpeed", "statusBattery", "statusAlerts", "statusFullscreen", "lyricsSide"] },
     { id: "corner", keys: ["cornerMode"] }
@@ -303,6 +305,44 @@ function withValue(raw, key, value, id) {
   if (s && isDefault(key, v)) delete entry[key]
   else entry[key] = v
   return entry
+}
+
+// Layout presets only change the settings they need, including on upgrades.
+var LAYOUTS = {
+  clock: { cornerMode: false, floating: false, statusStrip: false, clock: true, anchor: "clock" },
+  corner: { cornerMode: true, floating: true, statusStrip: true, cornerDroplet: true, cornerStyle: "rings" }
+}
+
+function applyLayout(raw, mode, id) {
+  var preset = mode === "clock" || mode === "corner" ? LAYOUTS[mode] : null
+  if (!preset) return null
+  var entry = raw, undo = {}
+  var keys = Object.keys(preset)
+  for (var i = 0; i < keys.length; i++) {
+    var key = keys[i]
+    undo[key] = { present: Object.prototype.hasOwnProperty.call(raw, key), value: raw[key] }
+    entry = withValue(entry, key, preset[key], id)
+  }
+  return { entry: entry, undo: undo }
+}
+
+function undoLayout(raw, undo, id) {
+  var entry = { id: id }
+  for (var k in raw) if (k !== "id") entry[k] = raw[k]
+  for (var key in undo) {
+    if (undo[key].present) entry[key] = undo[key].value
+    else delete entry[key]
+  }
+  return entry
+}
+
+// Preserve multi-screen behavior on upgrades. A missing pinned connector
+// falls back to the stable first connector, not the last focused window.
+function monitorTargets(names, selected) {
+  var sorted = names.slice().sort()
+  if (selected === "*") return sorted
+  if (sorted.indexOf(selected) !== -1) return [selected]
+  return sorted.length ? [sorted[0]] : []
 }
 
 // Only the island's own keys are dropped; anything else in the entry stays.

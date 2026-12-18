@@ -205,6 +205,34 @@ Item {
     var stored = entry[key] === undefined ? IslandSettings.spec(key).def : entry[key]
     Quickshell.execDetached(["omarchy", "bar", "set", pluginId, key, JSON.stringify(stored), "--json"])
   }
+  property var layoutUndo: null
+  readonly property bool canApplyLayout: caps.persist && hasEntry
+  function chooseLayout(mode) {
+    if (!canApplyLayout) return false
+    var previous = settings
+    var update = IslandSettings.applyLayout(previous, mode, pluginId)
+    if (!update) return false
+    if (JSON.stringify(previous) === JSON.stringify(update.entry)) return true
+    if (!writeEntry(update.entry)) { settings = previous; return false }
+    layoutUndo = update.undo
+    return true
+  }
+  function undoLastLayout() {
+    if (!canApplyLayout || !layoutUndo) return false
+    var previous = settings
+    var restored = IslandSettings.undoLayout(previous, layoutUndo, pluginId)
+    if (JSON.stringify(previous) !== JSON.stringify(restored) && !writeEntry(restored)) {
+      settings = previous
+      return false
+    }
+    layoutUndo = null
+    return true
+  }
+  readonly property var monitorNames: Array.from(Quickshell.screens, function(s) { return String(s.name) }).sort()
+  readonly property var monitorTargets: IslandSettings.monitorTargets(monitorNames, cfg.monitor)
+  readonly property var notchScreens: Array.from(Quickshell.screens).filter(function(s) {
+    return root.monitorTargets.indexOf(String(s.name)) !== -1
+  })
   // Back to defaults; the OSD and the notifications are Omarchy's by
   // default, so give back whichever the island had.
   function resetSettings() {
@@ -1769,7 +1797,10 @@ Item {
     function ping(): string { return "ok" }
     function focusLayout(): string {
       return JSON.stringify({ source: String(Qt.resolvedUrl("Service.qml")),
-        revision: "focus-styles-1", timerActive: root.timerActive,
+        revision: "roadmap-focus-1", timerActive: root.timerActive,
+        monitor: root.cfg.monitor, monitorNames: root.monitorNames,
+        monitorTargets: root.monitorTargets,
+        canApplyLayout: root.canApplyLayout, centerCue: root.centerCueKind, activeDownloads: root.activeDownloads,
         windows: islandWindows.instances.map(window => window.focusLayout()) })
     }
     // Opens the island on one of its pages: home, focus, calendar,
@@ -1843,7 +1874,7 @@ Item {
 
   Variants {
     id: islandWindows
-    model: Quickshell.screens
+    model: root.notchScreens
     IslandWindow {
       required property var modelData
       screen: modelData

@@ -88,6 +88,7 @@
       "statusFullscreen": "all",
       "statusPreview": "normal",
       "statusPrivate": "",
+      "monitor": "*",
       "cornerMode": false,
       "cornerDroplet": false,
       "cornerStyle": "smart",
@@ -693,6 +694,12 @@
         "type": "string",
         "label": "Icon-only apps",
         "defaultValue": ""
+      },
+      {
+        "key": "monitor",
+        "type": "string",
+        "label": "Notch monitor",
+        "defaultValue": "*"
       },
       {
         "key": "cornerMode",

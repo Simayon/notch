@@ -128,6 +128,7 @@ Item {
       id: pillText
       anchors.centerIn: parent
       text: pill.label
+      textFormat: Text.PlainText
       color: pill.danger ? Commons.Color.urgent : root.textColor
       font.family: root.uiFont
       font.pixelSize: root.hintSize
@@ -423,7 +424,10 @@ Item {
                   required property int index
                   width: cardRows.width
                   height: item ? item.height : 0
-                  sourceComponent: modelData === "@cornerPreview" ? previewComp
+                  sourceComponent: modelData === "@layoutSetup" ? layoutSetupComp
+                    : (modelData === "@monitorSetup" || modelData === "monitor") ? monitorSetupComp
+                    : modelData === "@mediaPreview" ? mediaPreviewComp
+                    : modelData === "@cornerPreview" ? previewComp
                     : modelData === "@systemActions" ? actionsComp : rowComp
                   // Read by the loaded item through its parent (the loader).
                   property string rowKey: modelData
@@ -446,6 +450,118 @@ Item {
       spec: IslandSettings.spec(parent.rowKey)
       last: parent.last
     }
+  }
+
+  Component {
+    id: layoutSetupComp
+    Column {
+      id: setup
+      x: Style.space(14)
+      width: parent.width
+      height: implicitHeight + Style.space(12)
+      spacing: Style.space(8)
+      property bool saveFailed: false
+      Item { width: 1; height: Style.space(5) }
+      Row {
+        width: parent.width - Style.space(28)
+        spacing: Style.space(10)
+        Repeater {
+          model: ["clock", "corner"]
+          Column {
+            id: choice
+            required property string modelData
+            readonly property bool corner: modelData === "corner"
+            width: (parent.width - parent.spacing) / 2
+            spacing: Style.space(5)
+            Rectangle {
+              id: sample
+              width: parent.width; height: Style.space(68)
+              radius: Style.space(9)
+              color: Commons.Color.bar.background
+              border.color: Util.alpha(root.textColor, 0.12); border.width: 1
+              Rectangle {
+                x: Style.space(7); y: Style.space(7)
+                width: parent.width - 2*x; height: Style.space(15); radius: height/2
+                color: Util.alpha(root.textColor, 0.14)
+              }
+              Rectangle {
+                x: choice.corner ? sample.width - width - Style.space(10) : (sample.width-width)/2
+                y: Style.space(23); width: Style.space(choice.corner ? 32 : 64); height: Style.space(32)
+                radius: Style.space(choice.corner ? 16 : 11)
+                color: Util.alpha(Commons.Color.accent, 0.18)
+                border.color: Commons.Color.accent; border.width: 1
+                Text {
+                  anchors.centerIn: parent
+                  text: choice.corner ? "2" : "9:41"
+                  color: root.textColor; font.family: root.uiFont; font.pixelSize: root.hintSize
+                }
+              }
+            }
+            Pill {
+              label: root.tr("layout_" + choice.modelData)
+              enabled: root.island.canApplyLayout
+              onClicked: setup.saveFailed = !root.island.chooseLayout(choice.modelData)
+            }
+          }
+        }
+      }
+      Pill {
+        label: root.tr("layout_undo")
+        visible: !!root.island.layoutUndo && root.island.canApplyLayout
+        onClicked: setup.saveFailed = !root.island.undoLastLayout()
+      }
+      Text {
+        visible: setup.saveFailed || !root.island.canApplyLayout
+        width: parent.width - Style.space(28)
+        text: root.tr(setup.saveFailed ? "layout_saveFailed" : "layout_needsWriter")
+        wrapMode: Text.WordWrap; color: root.dimColor
+        font.family: root.uiFont; font.pixelSize: root.hintSize
+      }
+    }
+  }
+
+  Component {
+    id: monitorSetupComp
+    Column {
+      id: displaySetup
+      x: Style.space(14)
+      width: parent.width
+      height: implicitHeight + Style.space(14)
+      spacing: Style.space(6)
+      Item { width: 1; height: Style.space(2) }
+      Text {
+        text: root.tr("set_monitor"); color: root.textColor
+        font.family: root.uiFont; font.pixelSize: root.labelSize
+      }
+      Flow {
+        width: parent.width - Style.space(28)
+        spacing: Style.space(7)
+        Repeater {
+          model: ["*"].concat(root.island.monitorNames)
+          Pill {
+            required property string modelData
+            label: (root.island.cfg.monitor === modelData ? "✓  " : "")
+              + (modelData === "*" ? root.tr("monitor_all") : modelData)
+            onClicked: root.save("monitor", modelData)
+          }
+        }
+      }
+      Text {
+        visible: !root.island.monitorNames.length || (root.island.cfg.monitor !== "*"
+          && root.island.monitorNames.indexOf(root.island.cfg.monitor) < 0)
+        width: parent.width - Style.space(28)
+        text: !root.island.monitorNames.length ? root.tr("monitor_empty")
+          : root.tr("monitor_fallback", root.island.monitorTargets[0] || "")
+        textFormat: Text.PlainText
+        wrapMode: Text.WordWrap; color: root.dimColor
+        font.family: root.uiFont; font.pixelSize: root.hintSize
+      }
+    }
+  }
+
+  Component {
+    id: mediaPreviewComp
+    MediaPresetPreview { width: parent.width; island: root.island }
   }
 
   // A live look at the corner droplet in the chosen style, with the real

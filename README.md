@@ -37,6 +37,12 @@ install -Dm644 ~/.config/omarchy/plugins/simayon.notch/island-settings.desktop ~
 4. In **General**, optionally enable synced lyrics and the lyrics glance. This sends track metadata to LRCLIB. When lyrics are available the status strip moves beside them.
 5. In **World**, optionally enable weather. This asks wttr.in for conditions every 20 minutes and sends your location from Omarchy's weather setting, or your IP address. It is off by default.
 
+## Layout and Focus
+
+In **Settings → Look**, preview **Clock Notch** and **Corner Pill**, then select one to apply its settings together. **Undo layout change** restores the previous layout settings without touching other preferences. Pin Notch to a display by connector name, or keep **All displays**. If the selected display disconnects, Notch uses the first available connector by name and returns to the selected one when it reconnects.
+
+**Default glance** chooses what the Rings face shows between alerts. **Now Playing style** previews Album Sleeve and Compact without controlling playback. In **Focus**, drag or scroll the ruler to choose the duration. The **10-second test** lets you try the selected timer animation without changing your saved Focus duration.
+
 ## Download notifications
 
 Apps can update one desktop notification with the same ID and an integer `value` hint from 0 to 100. For recognized downloads, Notch fills the meter and then replaces it with a completion notice. An explicit cancellation replaces the meter with a cancellation notice. Closing a notification alone does not imply cancellation. Separate result IDs require a unique matching sender and filename. Status detection currently recognizes English wording.

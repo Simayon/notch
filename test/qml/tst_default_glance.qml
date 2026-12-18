@@ -1,0 +1,73 @@
+import QtQuick
+import QtTest
+import "../.." as Notch
+
+Item {
+  width: 100
+  height: 70
+
+  QtObject {
+    id: model
+    property var cfg: ({defaultGlance: "auto", ringWifi: false, ringBluetooth: false})
+    property bool animate: false
+    property bool doNotDisturb: false
+    property real batteryLevel: -1
+    property bool charging: false
+    property bool playing: false
+    property real length: 0
+    property string artUrl: ""
+    property bool hasMedia: false
+    property bool timerActive: false
+    property bool timerRunning: false
+    property int timerRemaining: 0
+    property int timerTotal: 90
+    property real deadline: 0
+    property int positionWanted: 0
+    property int unread: 2
+    property int activeDownloads: 3
+    property string centerCueKind: ""
+    function timerRemainingAt(now) {
+      return timerRunning ? Math.max(0, deadline - now) : timerRemaining * 1000
+    }
+  }
+
+  Notch.CornerRingsCenter {
+    id: glance
+    island: model
+  }
+
+  TestCase {
+    name: "CornerRingsGlance"
+    when: windowShown
+
+    function select(preference) {
+      model.cfg = ({defaultGlance: preference, ringWifi: false, ringBluetooth: false})
+    }
+
+    function test_live_center_switches_and_restores_pinned_glance() {
+      const center = glance
+      compare(center.face, "downloads")
+      compare(center.text, "↓3")
+      select("now-playing")
+      compare(center.text, "2")
+      model.hasMedia = true
+      compare(center.face, "media")
+      model.centerCueKind = "downloadComplete"
+      compare(center.text, "✓")
+      model.centerCueKind = ""
+      compare(center.face, "media")
+
+      select("focus-timer")
+      compare(center.text, "2")
+      model.timerRemaining = 90
+      model.timerActive = true
+      compare(center.text, "1:30")
+      model.deadline = Date.now() + 930
+      model.timerRunning = true
+      tryCompare(center, "text", "0:00", 1500)
+      model.timerActive = false
+      model.timerRunning = false
+      compare(center.text, "2")
+    }
+  }
+}

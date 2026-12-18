@@ -35,6 +35,7 @@ Column {
   Row {
     width: parent.width
     spacing: root.compactPreset ? Style.spacing.lg : Style.spacing.xl
+    height: Math.max(art.height, info.height)
 
     ClippingRectangle {
       id: art
@@ -62,7 +63,7 @@ Column {
       }
       Text {
         anchors.centerIn: parent
-        visible: root.island.artUrl === ""
+        visible: cover.status !== Image.Ready
         text: "󰝚"
         color: root.dimColor
         font.family: Style.font.family
@@ -75,12 +76,17 @@ Column {
       width: parent.width - root.artSize - parent.spacing
       anchors.verticalCenter: parent.verticalCenter
       spacing: Style.spacing.sm
+      // Reserve the second title line without pushing the artist down for a short title.
+      height: sourceMetrics.height + titleMetrics.height + artistMetrics.height
+        + (root.compactPreset ? 0 : titleMetrics.lineSpacing) + 2 * spacing
       transform: Translate { id: infoShift }
 
       Row {
         width: parent.width
         spacing: Style.spacing.md
-        visible: root.island.source !== ""
+        height: sourceMetrics.height
+        opacity: root.island.source !== "" ? 1 : 0
+        FontMetrics { id: sourceMetrics; font: sourceLabel.font }
         Equalizer {
           anchors.verticalCenter: parent.verticalCenter
           playing: root.island.playing
@@ -88,9 +94,11 @@ Column {
           barHeight: Style.space(9)
         }
         Text {
+          id: sourceLabel
           anchors.verticalCenter: parent.verticalCenter
           width: Math.max(0, parent.width - x)
-          wrapMode: Text.Wrap
+          wrapMode: Text.NoWrap
+          elide: Text.ElideRight
           text: root.island.lyricsState === "synced" ? root.island.source + " · " + root.island.tr("lyricsBy") : root.island.source
           textFormat: Text.PlainText
           visible: !root.compactPreset
@@ -100,6 +108,7 @@ Column {
         }
       }
       Text {
+        id: title
         width: parent.width
         wrapMode: root.compactPreset ? Text.NoWrap : Text.Wrap
         maximumLineCount: root.compactPreset ? 1 : 2
@@ -111,14 +120,16 @@ Column {
         font.pixelSize: Style.font.heading
         font.bold: true
       }
+      FontMetrics { id: titleMetrics; font: title.font }
+      FontMetrics { id: artistMetrics; font: artistLabel.font }
       Text {
+        id: artistLabel
         width: parent.width
         wrapMode: Text.NoWrap
         maximumLineCount: 1
         elide: Text.ElideRight
         textFormat: Text.PlainText
-        text: root.island.hasMedia ? root.island.artist : root.island.tr("nothingPlayingHint")
-        visible: text !== ""
+        text: root.island.hasMedia ? root.island.artist || " " : root.island.tr("nothingPlayingHint")
         color: root.dimColor
         font.family: Style.font.family
         font.pixelSize: Style.font.body

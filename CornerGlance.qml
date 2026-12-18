@@ -60,7 +60,7 @@ Item {
   readonly property bool showLabel: cfg.cornerLabel !== false
   // Rings, outermost first: the battery, optionally the timer/music and the
   // volume, then one ring split in two halves (Wi-Fi above, Bluetooth below),
-  // with the unread count in the middle.
+  // with the selected glance in the middle.
   readonly property bool ringWifi: cfg.ringWifi !== false
   readonly property bool ringBluetooth: cfg.ringBluetooth !== false
   readonly property bool centreCount: cfg.ringCount !== false
@@ -266,23 +266,12 @@ Item {
         font.family: Style.font.family
         font.pixelSize: root.fs(Style.font.caption)
       }
-      // Transient cues borrow the count's slot; the ring does not resize.
-      Text {
-        readonly property string cue: root.island?.centerCueKind || ""
-        readonly property bool warning: cue === "batteryCritical" || cue === "batteryLow"
-        readonly property bool done: cue === "downloadComplete" || (cue === "focusComplete" && (!root.animate || root.focusFinishCheck))
-        readonly property int downloads: root.island?.activeDownloads || 0
-        readonly property bool agent: cue === "agentWaiting"
-        visible: root.rings && !agent && (warning || done || downloads > 0 || (root.centreCount && root.unread > 0))
+      CornerRingsCenter {
         anchors.centerIn: parent
-        textFormat: Text.PlainText
-        text: warning ? "⚠" : done ? "✓" : downloads > 0 ? "↓" + Math.min(downloads, 99)
-          : root.unread > 99 ? "99+" : String(root.unread)
-        color: warning ? (cue === "batteryCritical" ? Commons.Color.urgent : Commons.Color.warning)
-          : done ? Commons.Color.pick("island.success", "#48b97e") : Commons.Color.bar.text
-        font.family: Style.font.family
-        font.bold: true
-        font.pixelSize: root.fs(root.unread > 9 ? Style.font.caption : Style.font.body)
+        island: root.island
+        rings: root.rings
+        focusFinishCheck: root.focusFinishCheck
+        scaleFactor: root.scale
       }
     }
     Text {

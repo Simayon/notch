@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import "../.." as Island
+import "../../FocusModel.js" as FocusModel
 
 TestCase {
   name: "FocusController"
@@ -79,6 +80,23 @@ TestCase {
     compare(timer.remaining, 2100)
     verify(!timer.startWithDuration(40))
     timer.reset()
+  }
+
+  function test_same_tick_pause_stays_in_active_mode() {
+    var timer = makeTimer()
+    var now = Date.now()
+    timer.session = FocusModel.toggle(FocusModel.startFocus(timer.session, 35, now), now)
+    compare(timer.running, false)
+    compare(timer.remaining, 2100)
+    compare(timer.active, true)
+    verify(!timer.startWithDuration(40))
+    timer.configuration = ({focusMinutes:40, breakMinutes:5, longBreakMinutes:15, longBreakEvery:4})
+    compare(timer.remaining, 2100)
+    timer.toggle()
+    compare(timer.running, true)
+    timer.reset()
+    compare(timer.active, false)
+    compare(timer.remaining, 2400)
   }
 
   function test_skip_does_not_emit_a_completion() {
