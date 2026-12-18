@@ -62,6 +62,19 @@ Row {
   Rectangle {
     anchors.verticalCenter: parent.verticalCenter
     scale: root.kind === "battery" && root.batteryLow ? 1.1 : 1
+    Rectangle {
+      anchors.fill: parent
+      radius: parent.radius
+      color: Commons.Color.urgent
+      visible: root.kind === "battery" && root.batteryLow
+      opacity: 0.15
+      SequentialAnimation on opacity {
+        running: root.kind === "battery" && root.batteryLow && root.island.animate && Style.duration(1) > 0
+        loops: 2
+        NumberAnimation { to: 0.42; duration: Style.duration(160); easing.type: Easing.OutCubic }
+        NumberAnimation { to: 0.15; duration: Style.duration(120); easing.type: Easing.OutCubic }
+      }
+    }
     Behavior on scale { NumberAnimation { duration: root.island.animate ? Style.duration(195) : 0; easing.type: Easing.OutCubic } }
     width: root.thumbSize
     height: root.thumbSize

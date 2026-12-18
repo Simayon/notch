@@ -369,14 +369,15 @@ Item {
       return
     }
     queue = queue.filter(key => key !== row.key)
-    if (current?.hasProgress && !row.hasProgress && current.urgency !== NM.CRITICAL) {
-      if (current.progress < 100) queue = queue.concat([current.key])
+    if (current && current.urgency !== NM.CRITICAL
+        && (row.urgency === NM.CRITICAL || (current.hasProgress && !row.hasProgress))) {
+      if (!current.hasProgress || current.progress < 100) queue = queue.concat([current.key])
       current = row
       burst = 0
       island.peek("notification", NM.peekFor(row, cfg.notifyPeekDuration))
       return
     }
-    if (current && !current.hasProgress && !row.hasProgress && NM.groupKey(current) === NM.groupKey(row) &&row.time - current.time < 3000 && island.peekReason === "notification") {
+    if (current && current.urgency === row.urgency && !current.hasProgress && !row.hasProgress && NM.groupKey(current) === NM.groupKey(row) &&row.time - current.time < 3000 && island.peekReason === "notification") {
       burst++
       current = row
       island.peek("notification", NM.peekFor(row, cfg.notifyPeekDuration))

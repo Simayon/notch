@@ -12,7 +12,7 @@ Item {
   readonly property bool details: preview === "normal"
   readonly property bool iconOnly: preview === "icon"
   readonly property bool progress: !iconOnly && !!entry?.hasProgress
-  readonly property bool picture: details && !!entry?.image
+  readonly property bool picture: details && !!(entry?.image || entry?.iconFile)
   readonly property bool critical: entry?.urgency === 2
   readonly property bool quiet: entry?.urgency === 0
   readonly property bool bluetooth: entry?.motif === "bluetooth"
@@ -20,9 +20,9 @@ Item {
   readonly property bool motion: island.animate && island.cfg.motionStyle !== "minimal"
   readonly property string identity: entry?.key || ""
   readonly property int gutter: Style.spacing.lg
-  readonly property bool interactive: actions.visible
+  readonly property bool interactive: details && !!entry && (entry.actions.length > 0 || entry.reply)
   readonly property bool held: hover.hovered && interactive && visible
-  onHeldChanged: island.actionHovers += held ? 1 : -1
+  onHeldChanged: if (island) island.actionHovers = Math.max(0, island.actionHovers + (held ? 1 : -1))
   Component.onDestruction: if (held && island) island.actionHovers--
   implicitWidth: iconOnly ? icon.width : Math.min(room, Style.space(picture || interactive ? 380 : progress ? 338 : 320))
   implicitHeight: Math.max(icon.height, iconOnly ? 0 : contents.implicitHeight)
@@ -120,7 +120,7 @@ Item {
       id: actions
       width: parent.width
       spacing: Style.spacing.sm
-      visible: panel.details && !!panel.entry && (panel.entry.actions.length > 0 || panel.entry.reply)
+      visible: panel.interactive
       opacity: Math.max(0, (panel.phase - 0.48) / 0.52)
       transform: Translate { y: (1 - actions.opacity) * Style.space(5) }
       IslandPill {
@@ -130,7 +130,7 @@ Item {
         onClicked: panel.island.openOn("notifications")
       }
       Repeater {
-        model: actions.visible ? panel.entry.actions.slice(0, 3) : []
+        model: panel.interactive ? panel.entry.actions.slice(0, 3) : []
         IslandPill {
           required property var modelData
           compact: true

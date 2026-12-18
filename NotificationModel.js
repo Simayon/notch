@@ -301,6 +301,7 @@ function snapshot(n, key, now) {
   var progressValue = rawProgress === undefined || rawProgress === null ? NaN : Number(rawProgress)
   var activity = [app, summary, n.appIcon, hint(n, "category")].join(" ")
   var hasProgress = !/^(volume|brightness|audio-volume)/i.test(str(n.appIcon))
+    && !/^(volume|brightness|microphone)\b/i.test(summary)
     && /^\d{1,3}$/.test(str(rawProgress)) && isFinite(progressValue) && progressValue >= 0 && progressValue <= 100
   var image = str(n.image)
   // A picture handed over the bus only lives as long as the notification.

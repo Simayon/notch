@@ -25,7 +25,7 @@ Run `omarchy-shell island page settings` to open preferences. To add the launche
 
 - While synced lyrics are visible, the status strip floats beside the notch. Choose **Look → Lyrics indicator side** to switch between right and left. On narrow screens the strip moves to the side with room or below the lyrics.
 - Under Look, choose Liquid, Soft or Minimal and enable the optional status strip.
-- Under System, enable the OSD for brightness and volume glances. Enabling notifications replaces Omarchy’s notification server. Download and install progress appears when apps send a numeric `value` hint and recognizable transfer or installation metadata. Terminal commands without notifications won't appear.
+- Under System, enable the OSD for brightness and volume glances. Enabling notifications replaces Omarchy’s notification server. Download and install progress follows the integer `value` hint (0–100). Apps should reuse the same notification ID for each update. Terminal commands without notifications won't appear.
 - Synced lyrics are optional. Enabling them sends track metadata to LRCLIB. Notification history is stored locally by default.
 
 ## Remove
