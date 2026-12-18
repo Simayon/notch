@@ -505,17 +505,26 @@ PanelWindow {
     id: lyricPill
     readonly property int margin: Style.space(10)
     readonly property bool shown: win.lyricStrip && statusLoader.implicitWidth > 0
+    property real separation: shown ? 1 : 0
+    Behavior on separation {
+      enabled: win.island.animate && win.morph
+      NumberAnimation {
+        duration: Style.duration(lyricPill.shown ? 230 : 115)
+        easing.type: Easing.Bezier
+        easing.bezierCurve: Style.easeOut
+      }
+    }
     width: visible ? statusLoader.implicitWidth + Style.space(30) : 0
     height: visible ? statusLoader.implicitHeight + Style.space(14) : 0
-    visible: statusLoader.detached && opacity > 0
+    visible: statusLoader.detached && (shown || opacity > 0)
     enabled: shown
-    readonly property real offset: Math.min(body.width, win.openWidth) / 2 + win.ear + margin
+    readonly property real offset: body.width / 2 + win.ear + margin
     readonly property bool fitsLeft: win.bodyCenter - offset - width >= margin
     readonly property bool fitsRight: win.bodyCenter + offset + width <= win.width - margin
     readonly property bool leftSide: fitsLeft && (!fitsRight || win.island.cfg.lyricsSide === "left")
     readonly property bool stacked: !fitsLeft && !fitsRight
     x: Math.round(stacked ? (win.width - width) / 2
-      : leftSide ? win.bodyCenter - offset - width : win.bodyCenter + offset)
+      : leftSide ? win.bodyCenter - offset * separation - width : win.bodyCenter + offset * separation)
     readonly property real lyricHeight: win.peekView ? win.peekView.implicitHeight + 2 * Style.spacing.lg : height
     readonly property real depth: win.barSize + win.gap + (stacked ? lyricHeight + margin
       : Math.max(0, (lyricHeight - height) / 2))
