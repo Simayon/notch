@@ -313,7 +313,7 @@ var STRINGS = {
     "set_ringCount": "Unread count in the centre",
     "hint_ringCount": "The number of unread notifications in the middle; blank when there are none",
     "set_ringActivity": "Timer and music ring",
-    "hint_ringActivity": "An extra ring for the focus timer or the song's progress",
+    "hint_ringActivity": "Show timer and music progress and icons in Rings. Off keeps unread counts and alerts.",
     "set_ringVolume": "Volume ring",
     "hint_ringVolume": "An extra ring for the system volume; empty when muted",
     "set_statusBattery": "Battery percentage",

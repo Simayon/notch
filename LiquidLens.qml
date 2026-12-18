@@ -12,6 +12,7 @@ Item {
 
   required property var island
   property bool docked: false
+  property bool showCornerActivity: true
   property bool inverted: false
   property real ringSize: Style.space(52)
   property real crown: docked ? Style.space(8) : 0
@@ -38,13 +39,13 @@ Item {
   }
   onRestoreChanged: shape.requestPaint()
   property real now: Date.now()
-  readonly property bool timerActive: island.timerActive
+  readonly property bool timerActive: island.timerActive && (!docked || showCornerActivity)
   readonly property bool timerRunning: island.timerRunning
-  readonly property bool lensVisible: docked && (timerActive || finishing)
+  readonly property bool lensVisible: docked && showCornerActivity && (timerActive || finishing)
   readonly property real remainingSeconds: island.timerRemaining
   readonly property real fill: timerActive && island.timerTotal > 0
     ? Motion.unit(1 - remainingSeconds / island.timerTotal) : 0
-  readonly property bool finishing: !!island.focusFinish && island.centerCueKind === "focusComplete" && island.animate
+  readonly property bool finishing: (!docked || showCornerActivity) && !!island.focusFinish && island.centerCueKind === "focusComplete" && island.animate
   readonly property string focusStyle: finishing ? island.focusFinish.style : (island.cfg.focusFinish ?? "simple")
   // Retain the stored "simple" key for existing installs.
   readonly property bool simple: focusStyle === "simple"
@@ -103,7 +104,7 @@ Item {
   Timer {
     interval: 65
     repeat: true
-    running: root.visible && root.docked && root.standalone && root.timerRunning && !root.finishing && root.island.animate
+    running: root.visible && root.lensVisible && root.standalone && root.timerRunning && !root.finishing && root.island.animate
     onTriggered: root.now = Date.now()
   }
   onLensVisibleChanged: shape.requestPaint()

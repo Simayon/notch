@@ -23,7 +23,8 @@ PanelWindow {
   function focusLayout() {
     return { screen: screenName, mode: mode, configuredCorner: configuredCorner,
       clockFace: clockFace.visible, clockMorph: clockFace.lensVisible,
-      cornerFace: glance.visible, cornerLens: dockLens.visible && dockLens.lensVisible,
+      cornerFace: glance.visible, ringsCenterFace: glance.rings ? glance.ringsCenterFace : "",
+      cornerLens: dockLens.visible && dockLens.lensVisible,
       faucetDrop: dockLens.visible && dockLens.lensVisible && !dockLens.standalone,
       thermometer: dockLens.visible && dockLens.thermometerVisible,
       thermometerHot: dockLens.visible && dockLens.simple && dockLens.finishing && dockLens.thermometerVisible,
@@ -557,6 +558,7 @@ PanelWindow {
     id: dockLens
     island: win.island
     docked: true
+    showCornerActivity: win.island.cfg.ringActivity
     ringSize: glance.implicitHeight
     crown: 0
     width: ringSize + Style.space(12)
@@ -651,7 +653,7 @@ PanelWindow {
       anchors.centerIn: parent
       island: win.island
       look: win.island.cfg.cornerStyle
-      focusFinishCheck: dockLens.visible && dockLens.finishCheck
+      focusFinishCheck: !win.island.cfg.ringActivity || (dockLens.visible && dockLens.finishCheck)
       anchors.verticalCenterOffset: lyricPill.down ? lyricPill.flip * (glance.implicitHeight / 2 - lyricPill.height / 2) : 0
       visible: win.droplet && opacity > 0
       opacity: win.droplet ? (lyricPill.down ? 1 : 1 - lyricPill.faceOut) : 0

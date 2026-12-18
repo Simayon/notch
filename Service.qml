@@ -693,9 +693,11 @@ Item {
       var id = "focus-complete:" + rounds + ":" + deadline
       var shouldShowLensFinish = cfg.floating && !isOpen && !cueQuiet
       if (shouldShowLensFinish) {
-        if (animate) focusFinish = { id: id, phase: finished, rounds: rounds,
+        var cornerRings = cfg.cornerMode && cfg.statusStrip && cfg.cornerDroplet && cfg.cornerStyle === "rings"
+        var animateFinish = animate && (!cornerRings || cfg.ringActivity)
+        if (animateFinish) focusFinish = { id: id, phase: finished, rounds: rounds,
           totalMs: totalMs, at: Date.now(), style: cfg.focusFinish }
-        if (!showCenterCue("focusComplete", animate ? FocusMotion.finishTime(cfg.focusFinish) + FocusMotion.checkMs : FocusMotion.checkMs, id)) focusFinish = null
+        if (!showCenterCue("focusComplete", animateFinish ? FocusMotion.finishTime(cfg.focusFinish) + FocusMotion.checkMs : FocusMotion.checkMs, id)) focusFinish = null
       }
       if (!cueQuiet && !shouldShowLensFinish && !centerCueKind)
         Quickshell.execDetached(["notify-send", "-a", "Island", "--", tr("focusDone"),
@@ -1815,7 +1817,8 @@ Item {
     function ping(): string { return "ok" }
     function focusLayout(): string {
       return JSON.stringify({ source: String(Qt.resolvedUrl("Service.qml")),
-        revision: "media-toggle-1", timerActive: root.timerActive,
+        revision: "corner-activity-1", timerActive: root.timerActive,
+        cornerActivity: root.cfg.ringActivity,
         monitor: root.cfg.monitor, monitorNames: root.monitorNames,
         monitorTargets: root.monitorTargets,
         canApplyLayout: root.canApplyLayout, centerCue: root.centerCueKind, activeDownloads: root.activeDownloads,

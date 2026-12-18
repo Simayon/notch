@@ -8,7 +8,7 @@ Item {
 
   QtObject {
     id: model
-    property var cfg: ({defaultGlance: "auto", ringWifi: false, ringBluetooth: false})
+    property var cfg: ({defaultGlance: "auto", ringWifi: false, ringBluetooth: false, ringActivity: true})
     property bool animate: false
     property bool doNotDisturb: false
     property real batteryLevel: -1
@@ -41,7 +41,27 @@ Item {
     when: windowShown
 
     function select(preference) {
-      model.cfg = ({defaultGlance: preference, ringWifi: false, ringBluetooth: false})
+      model.cfg = ({defaultGlance: preference, ringWifi: false, ringBluetooth: false, ringActivity: true})
+    }
+
+    function test_activity_toggle_hides_both_pins_but_keeps_alerts() {
+      model.hasMedia = true
+      model.timerRemaining = 90
+      model.timerActive = true
+      select("now-playing")
+      compare(glance.face, "media")
+      model.cfg = ({defaultGlance: "now-playing", ringActivity: false})
+      compare(glance.text, "2")
+      model.cfg = ({defaultGlance: "focus-timer", ringActivity: false})
+      compare(glance.text, "2")
+      model.centerCueKind = "batteryCritical"
+      compare(glance.text, "⚠")
+      model.centerCueKind = ""
+      select("focus-timer")
+      compare(glance.text, "1:30")
+      model.timerActive = false
+      model.hasMedia = false
+      select("auto")
     }
 
     function test_live_center_switches_and_restores_pinned_glance() {

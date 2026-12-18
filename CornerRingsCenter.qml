@@ -14,6 +14,7 @@ Text {
   readonly property var cfg: island?.cfg ?? ({})
   readonly property int unread: island?.unread ?? 0
   readonly property bool centreCount: cfg.ringCount !== false
+  readonly property bool activityEnabled: cfg.ringActivity === true
   function clock(seconds) {
     return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0")
   }
@@ -21,7 +22,7 @@ Text {
   readonly property int downloads: root.island?.activeDownloads || 0
   readonly property string face: CornerGlanceModel.centerKind(root.cfg.defaultGlance, cue,
     !root.animate || root.focusFinishCheck, downloads, root.unread,
-    !!root.island?.hasMedia, !!root.island?.timerActive)
+    root.activityEnabled && !!root.island?.hasMedia, root.activityEnabled && !!root.island?.timerActive)
   property int seconds: 0
   function refreshTime() {
     if (face !== "timer") return

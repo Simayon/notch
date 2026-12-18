@@ -64,6 +64,7 @@ Item {
   readonly property bool ringWifi: cfg.ringWifi !== false
   readonly property bool ringBluetooth: cfg.ringBluetooth !== false
   readonly property bool centreCount: cfg.ringCount !== false
+  readonly property alias ringsCenterFace: ringsCenter.face
   readonly property var ringKinds: {
     var k = []
     if (cfg.ringBattery !== false) k.push("battery")
@@ -104,7 +105,8 @@ Item {
 
   // Keeps the position ticking while the progress ring is on screen.
   property bool counted: false
-  readonly property bool wantsPosition: visible && opacity > 0 && look !== "dashboard" && media >= 0
+  readonly property bool wantsPosition: visible && opacity > 0 && look !== "dashboard"
+    && (!rings || cfg.ringActivity === true) && media >= 0
   onWantsPositionChanged: if (island && counted !== wantsPosition) {
     counted = wantsPosition
     island.positionWanted += wantsPosition ? 1 : -1
@@ -267,6 +269,7 @@ Item {
         font.pixelSize: root.fs(Style.font.caption)
       }
       CornerRingsCenter {
+        id: ringsCenter
         anchors.centerIn: parent
         island: root.island
         rings: root.rings
