@@ -1,0 +1,76 @@
+import QtQuick
+import Quickshell.Io
+import Quickshell.Services.Pipewire
+
+Item {
+  id: levels
+  required property var island
+  readonly property var sink: Pipewire.defaultAudioSink
+  PwObjectTracker { objects: levels.sink ? [levels.sink] : [] }
+  readonly property var audio: sink?.audio ?? null
+  readonly property int volume: audio ? Math.round(audio.volume * 100) : -1
+  readonly property bool muted: !!audio?.muted
+  property string device: ""
+  property int maximum: 0
+  property int brightness: -1
+  property int pending: -1
+
+  function feedback(icon, value) {
+    if (island.osdEnabled && !island.isOpen && value >= 0)
+      island.showOsd(JSON.stringify({icon: icon, value: value}))
+  }
+  Timer { id: ready; running: true; interval: 1200 }
+  onVolumeChanged: if (!ready.running) feedback(muted ? "mute" : "", volume)
+  onMutedChanged: if (!ready.running) feedback(muted ? "mute" : "", volume)
+
+  Process {
+    running: true
+    command: ["omarchy-hw-display"]
+    stdout: StdioCollector {
+      onStreamFinished: if (/^[\w.:-]+$/.test(text.trim())) levels.device = text.trim()
+    }
+  }
+  FileView {
+    path: levels.device ? "/sys/class/backlight/" + levels.device + "/max_brightness" : ""
+    blockLoading: true
+    onLoaded: levels.maximum = Number(text().trim())
+  }
+  FileView {
+    id: backlight
+    path: levels.maximum > 0 ? "/sys/class/backlight/" + levels.device + "/brightness" : ""
+    blockLoading: true
+    onLoaded: {
+      const value = Math.round(Number(text().trim()) * 100 / levels.maximum)
+      if (levels.brightness >= 0 && levels.brightness !== value) levels.feedback("brightness", value)
+      levels.brightness = value
+    }
+  }
+  // Kernel backlight drivers don't consistently emit file change signals.
+  Timer {
+    running: levels.maximum > 0 && (levels.island.osdEnabled || levels.island.isOpen)
+    interval: 220
+    repeat: true
+    onTriggered: { backlight.reload(); backlight.text() }
+  }
+  function setBrightness(value) {
+    pending = Math.max(5, Math.min(100, Math.round(value)))
+    if (!flush.running) flush.start()
+  }
+  Timer {
+    id: flush
+    interval: 40
+    onTriggered: {
+      if (writer.running || levels.pending < 0) return
+      writer.command = ["brightnessctl", "-q", "-d", levels.device, "set", levels.pending + "%"]
+      levels.pending = -1
+      writer.running = true
+    }
+  }
+  Process {
+    id: writer
+    onExited: {
+      backlight.reload()
+      if (levels.pending >= 0) flush.restart()
+    }
+  }
+}

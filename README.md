@@ -1,0 +1,30 @@
+# Notch for Omarchy
+
+I started by trying to add a few features to [Island](https://github.com/thealejandro/island). As I used it every day, my design philosophy became more opinionated. I wanted the music to have room to breathe, quick adjustments to stay close to the clock, and settings to live in their own window. That became Notch.
+
+[Watch the 14-second QML demo with sample data](demo.mp4)
+
+## Install
+
+Use one Island service at a time. If you're switching from the original, back up your settings and remove it first. Both share the same shell commands.
+
+```sh
+omarchy plugin add https://github.com/Simayon/omarchy-notch.git --enable
+omarchy-shell island page home
+```
+
+Hover over the clock to expand. Drag or scroll the speaker and display controls. The brightness slider targets the laptop backlight and has a 5% floor. Now Playing wraps long titles and moves the calendar down when space is tight.
+
+Run `omarchy-shell island page settings` to open preferences. To add the launcher, run `install -Dm644 ~/.config/omarchy/plugins/simayon.notch/island-settings.desktop ~/.local/share/applications/island-settings.desktop`.
+
+- Under Look, choose Liquid, Soft or Minimal and enable the optional status strip.
+- Under System, enable the OSD for brightness and volume glances. Enabling notifications replaces Omarchy’s notification server. Download and install progress appears when apps send a numeric `value` hint and recognizable transfer or installation metadata. Terminal commands without notifications won't appear.
+- Synced lyrics are optional. Enabling them sends track metadata to LRCLIB. Notification history is stored locally by default.
+
+## Remove
+
+Turn off the OSD and notifications in Settings to return them to Omarchy. Run `omarchy plugin remove simayon.notch` and remove the optional launcher if installed.
+
+## Credits
+
+Based on Island by thealejandro, under the [MIT license](LICENSE). This is an independent Omarchy plugin.

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Island Settings
+Icon=preferences-system
+Exec=omarchy-shell island page settings
+Categories=Settings;
