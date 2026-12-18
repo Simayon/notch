@@ -40,131 +40,21 @@ Column {
     width: parent.width
     spacing: Style.spacing.lg
     opacity: root.reveal(0)
-    Repeater {
-      model: 2
-      Rectangle {
-        id: meter
-        required property int index
-        readonly property var levels: root.island.levels
-        readonly property int value: index ? levels.brightness : levels.volume
-        readonly property real target: drag.pressed || settle.running ? drag.preview : Math.max(0, Math.min(100, value))
-        readonly property int shownValue: Math.round(target)
-        readonly property bool motion: root.island.animate && Style.duration(1) > 0
-        property real fill: 0
-        Component.onCompleted: fill = target
-        // Follow a fast sweep closely, then ease the last few pixels into place.
-        // Only the artwork coasts. The device always stops at the requested level.
-        FrameAnimation {
-          running: root.shown && meter.visible && Math.abs(meter.target - meter.fill) > 0.001
-          onTriggered: {
-            const gap = meter.target - meter.fill
-            const speed = Math.min(1, Math.abs(gap) / 16 + drag.velocity / 900)
-            const tau = drag.pressed ? 0.032 - 0.021 * speed : 0.061 - 0.036 * speed
-            const dt = Math.min(0.05, frameTime > 0 ? frameTime : 1 / 120)
-            meter.fill = !meter.motion || Math.abs(gap) < 0.04 ? meter.target
-              : meter.fill + gap * (1 - Math.exp(-dt / tau))
-          }
-        }
-        Timer {
-          id: settle
-          interval: 280
-          onTriggered: drag.velocity = 0
-        }
-        width: (root.width - Style.spacing.lg) / 2
-        height: Style.space(34)
-        radius: height / 2
-        enabled: value >= 0
-        color: Util.alpha(Commons.Color.bar.text, 0.09)
-        // Keep the input surface fixed so pressing near an edge never
-        // changes the pointer-to-level mapping.
-        border.width: drag.pressed ? 1 : 0
-        border.color: Util.alpha(Commons.Color.accent, 0.55)
-        Rectangle {
-          width: parent.width * Math.max(0, Math.min(1, (meter.motion ? meter.fill : meter.target) / 100))
-          height: parent.height
-          radius: height / 2
-          color: Util.alpha(Commons.Color.accent, drag.pressed ? 0.56 : 0.42)
-          Behavior on color { ColorAnimation { duration: meter.motion ? Style.duration(105) : 0 } }
-        }
-        Text {
-          anchors.centerIn: parent
-          textFormat: Text.PlainText
-          text: (meter.index ? "󰍹" : meter.levels.muted ? "󰝟" : "󰕾") + "  " + (meter.enabled ? meter.shownValue + "%" : "—")
-          color: Commons.Color.bar.text
-          font.family: Style.font.family
-          font.pixelSize: Style.font.body
-          font.bold: true
-        }
-        MouseArea {
-          id: drag
-          property real preview: 0
-          property real velocity: 0
-          property real lastTime: 0
-          property real lastWheel: 0
-          property int direction: 0
-          property int sent: -1
-          anchors.fill: parent
-          preventStealing: true
-          cursorShape: Qt.PointingHandCursor
-
-          function adjust(next) {
-            preview = Math.max(meter.index ? 5 : 0, Math.min(100, next))
-            const percent = Math.round(preview)
-            if (sent === percent) return
-            sent = percent
-            if (meter.index) meter.levels.setBrightness(percent)
-            else if (meter.levels.audio) {
-              meter.levels.audio.volume = percent / 100
-              meter.levels.audio.muted = percent === 0
-            }
-          }
-
-          onPressed: m => {
-            settle.stop()
-            lastWheel = 0
-            lastTime = Date.now()
-            velocity = 0
-            sent = -1
-            adjust(m.x * 100 / width)
-          }
-          onPositionChanged: m => {
-            if (!pressed) return
-            const now = Date.now()
-            const dt = Math.max(4, now - lastTime)
-            const next = m.x * 100 / width
-            velocity = 0.65 * velocity + 0.35 * Math.abs(next - preview) * 1000 / dt
-            lastTime = now
-            adjust(next)
-          }
-          onReleased: settle.restart()
-          onCanceled: settle.restart()
-          onWheel: w => {
-            // Trackpads supply pixels or fractional detents. Keep the fraction
-            // until it adds up to a hardware step, even during async readback.
-            const pixels = w.pixelDelta.y || w.pixelDelta.x
-            const delta = pixels ? pixels / 10 : (w.angleDelta.y || w.angleDelta.x) / 120
-            if (!delta || pressed) return
-            const now = Date.now()
-            const elapsed = Math.max(4, now - lastWheel)
-            const sign = Math.sign(delta)
-            if (!settle.running) {
-              preview = meter.value
-              sent = meter.value
-            }
-            if (!settle.running || sign !== direction || elapsed > 180) velocity = 0
-            else {
-              const rate = Math.min(40, Math.abs(delta) * 1000 / elapsed)
-              velocity += (rate - velocity) * (1 - Math.exp(-elapsed / 45))
-            }
-            direction = sign
-            lastWheel = now
-            const t = Math.max(0, Math.min(1, (velocity - 3) / 22))
-            const gain = 1 + (pixels ? 1.25 : 3) * t * t * (3 - 2 * t)
-            adjust(preview + delta * gain)
-            settle.restart()
-          }
-        }
-      }
+    LevelMeter {
+      width: (parent.width - parent.spacing) / 2
+      label: root.island.tr("level_volume")
+      glyph: root.island.levels.muted ? "󰝟" : "󰕾"
+      deviceValue: root.island.levels.volume
+      animate: root.island.animate
+      onAdjust: (percent) => root.island.levels.setVolume(percent)
+    }
+    LevelMeter {
+      width: (parent.width - parent.spacing) / 2
+      label: root.island.tr("level_brightness")
+      glyph: "󰍹"
+      deviceValue: root.island.levels.brightness
+      animate: root.island.animate
+      onAdjust: (percent) => root.island.levels.setBrightness(percent)
     }
   }
 

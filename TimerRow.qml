@@ -18,14 +18,6 @@ Item {
   implicitHeight: (stacked ? left.height + Style.spacing.md + buttons.height
     : Math.max(left.height, buttons.height)) + Style.spacing.md + Style.space(3)
 
-  WheelHandler {
-    // Without this the handler ignores a regular mouse wheel.
-    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-    enabled: !root.island.timerActive
-    onWheel: (event) => root.island.setFocusMinutes(
-      root.island.focusMinutes + (event.angleDelta.y > 0 ? 5 : -5))
-  }
-
   Row {
     id: left
     anchors.left: parent.left
@@ -57,7 +49,7 @@ Item {
         font.bold: true
       }
       Text {
-        text: root.island.timerActive
+        text: root.island.timerTest ? root.island.focusTestLabel : root.island.timerActive
           ? root.island.tr("minutes", Math.round(root.island.timerTotal / 60))
           : root.island.tr("scrollToChange")
         color: root.dimColor

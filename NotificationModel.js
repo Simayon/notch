@@ -363,6 +363,17 @@ function downloadResult(row, previous) {
   return row.hasProgress && row.progress === 100 ? "complete" : ""
 }
 
+// Only count transfers for which a sender supplied a live progress value.
+// A download-looking title by itself is not enough to invent an active job.
+function isActiveDownload(row) {
+  return !!row && row.live === true && row.hasProgress === true && !row.outcome
+    && /\bdownload(?:s|ing)?\b/i.test(oneLine(row.summary + " " + row.app + " " + row.appIcon))
+}
+
+function activeDownloadCount(rows) {
+  return (rows || []).reduce(function(count, row) { return count + (isActiveDownload(row) ? 1 : 0) }, 0)
+}
+
 // A few senders allocate a new ID for the result. Only retire a unique
 // same-sender transfer with the same filename, never the latest by app.
 function matchingDownload(rows, result) {

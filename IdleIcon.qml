@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import QtQuick.Effects
 import QtQuick.Shapes
 import "IslandIcons.js" as IslandIcons
@@ -20,7 +21,7 @@ Item {
   // file:// URL of the user's icon.
   property string source: ""
   property bool tinted: true
-  property color tint: "white"
+  property color tint: Commons.Color.bar.text
   // The colour of a built-in's small moving part when it has its own (the
   // glasses' dot); the theme's palette has no second hue, so the owner
   // passes the accent here too.

@@ -88,12 +88,30 @@ message=$(jq -c --arg agent "$agent" --arg state "$state" --arg pid "$pid" --arg
   (if type == "object" then . else {} end) as $input
   | { agent: $agent, state: $state,
       id: ($input.session_id // $input["thread-id"] // $input.thread_id // ""),
-      cwd: ($input.cwd // ""),
+      cwd: (($input.cwd // "") | tostring | split("/") | map(select(. != "")) | last // ""),
       message: (if ($input.hook_event_name // "") == "Notification"
                 then (($input.message // "") | tostring | .[0:160]) else "" end) }
   + (if $pid != "" then { pid: $pid } else {} end)
   + (if $address != "" then { address: $address } else {} end)' <<<"$payload" 2>/dev/null || true)
 
 [[ -n $message ]] || exit 0
-timeout 3 omarchy-shell -q island agentJson "$message" >/dev/null 2>&1 || true
+# The payload carries notification text, so it never goes in a command line:
+# it is handed over in a private file (0600, in a 0700 directory under the
+# runtime dir) that the island reads and deletes.
+runtime=${XDG_RUNTIME_DIR:-}
+[[ -n $runtime && -d $runtime ]] || exit 0
+dir="$runtime/island-agent"
+umask 077
+mkdir -p -m 700 -- "$dir" 2>/dev/null || exit 0
+# Files the island never picked up (a killed hook, a stopped shell) don't linger.
+find "$dir" -maxdepth 1 -type f -name 'msg.*' -mmin +10 -delete 2>/dev/null || true
+file=$(mktemp "$dir/msg.XXXXXX" 2>/dev/null) || exit 0
+printf '%s' "$message" >"$file"
+# Delete only on a definite failure. On a timeout (124) the island may still
+# be about to read the file, and it deletes the file itself once it has.
+status=0
+timeout 3 omarchy-shell -q island agentFile "$file" >/dev/null 2>&1 || status=$?
+if (( status != 0 && status != 124 )); then
+  rm -f -- "$file"
+fi
 exit 0

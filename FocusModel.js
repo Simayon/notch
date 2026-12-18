@@ -1,5 +1,7 @@
 .pragma library
 
+var testDurationMs = 10000
+
 // Deadline-based Pomodoro. The UI supplies time; no polling or side effects.
 // Matches the native desktop cycle: breaks follow focus automatically,
 // the next focus waits, and skipping preserves running/paused state.
@@ -18,8 +20,10 @@ function remaining(s, now) {
 }
 
 function copy(s) {
-  return { phase: s.phase, rounds: s.rounds, running: s.running,
+  var out = { phase: s.phase, rounds: s.rounds, running: s.running,
     deadline: s.deadline, leftMs: s.leftMs, totalMs: s.totalMs }
+  if (s.testRun) out.testRun = true
+  return out
 }
 
 function toggle(s, now) {
@@ -31,10 +35,39 @@ function toggle(s, now) {
 }
 
 function active(s) {
-  return s.running || s.phase !== "focus" || s.leftMs !== s.totalMs
+  return s.testRun === true || s.running || s.phase !== "focus" || s.leftMs !== s.totalMs
+}
+
+// Starting a focus selection is one model transition, so an asynchronous
+// settings refresh cannot make the first deadline use the previous length.
+function startFocus(s, minutes, now) {
+  var n = Number(minutes)
+  if (active(s) || !isFinite(n) || Math.floor(n) !== n || n < 1 || n > 120) return s
+  var out = copy(s)
+  out.phase = "focus"
+  out.totalMs = n * 60000
+  out.leftMs = out.totalMs
+  out.running = true
+  out.deadline = now + out.totalMs
+  return out
+}
+
+function startTest(s, now) {
+  if (active(s)) return s
+  var out = copy(s)
+  out.testRun = true
+  out.totalMs = out.leftMs = testDurationMs
+  out.running = true
+  out.deadline = now + out.totalMs
+  return out
 }
 
 function advance(s, now, l) {
+  if (s.testRun) {
+    var idle = create(l)
+    idle.rounds = s.rounds
+    return idle
+  }
   var out = copy(s)
   if (s.phase === "focus") {
     out.rounds++
@@ -57,7 +90,7 @@ function finish(s, now, l) {
 }
 
 function resize(s, l) {
-  if (s.running || s.leftMs !== s.totalMs) return s
+  if (s.testRun || s.running || s.leftMs !== s.totalMs) return s
   var out = copy(s)
   out.totalMs = l[out.phase] * 60000
   out.leftMs = out.totalMs

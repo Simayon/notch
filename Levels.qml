@@ -15,6 +15,13 @@ Item {
   property int brightness: -1
   property int pending: -1
 
+  function setVolume(value) {
+    if (!audio) return
+    const gain = Math.max(0, Math.min(100, value)) / 100
+    audio.volume = gain
+    if (audio.muted !== (gain === 0)) audio.muted = gain === 0
+  }
+
   function feedback(icon, value) {
     if (island.osdEnabled && !island.isOpen && value >= 0)
       island.showOsd(JSON.stringify({icon: icon, value: value}))
@@ -27,6 +34,7 @@ Item {
     running: true
     command: ["omarchy-hw-display"]
     stdout: StdioCollector {
+      waitForEnd: true
       onStreamFinished: if (/^[\w.:-]+$/.test(text.trim())) levels.device = text.trim()
     }
   }
@@ -55,6 +63,7 @@ Item {
     onTriggered: if (!writer.running && levels.pending < 0) backlight.reload()
   }
   function setBrightness(value) {
+    if (!device || maximum <= 0) return
     pending = Math.max(5, Math.min(100, Math.round(value)))
     if (!flush.running) flush.start()
   }
@@ -70,6 +79,10 @@ Item {
   }
   Process {
     id: writer
+    stderr: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: if (text.trim()) console.warn("Notch brightness:", text.trim())
+    }
     onExited: {
       if (levels.pending >= 0) flush.restart()
       else backlight.reload()

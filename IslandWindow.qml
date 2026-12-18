@@ -20,6 +20,22 @@ PanelWindow {
 
   required property var island
 
+  function focusLayout() {
+    return { screen: screenName, mode: mode, configuredCorner: configuredCorner,
+      clockFace: clockFace.visible, clockMorph: clockFace.lensVisible,
+      cornerFace: glance.visible, cornerLens: dockLens.visible && dockLens.lensVisible,
+      faucetDrop: dockLens.visible && dockLens.lensVisible && !dockLens.standalone,
+      thermometer: dockLens.visible && dockLens.thermometerVisible,
+      thermometerHot: dockLens.visible && dockLens.simple && dockLens.finishing && dockLens.thermometerVisible,
+      oneContour: dockLens.visible && !dockLens.standalone,
+      extension: dockLens.extension, focusStyle: dockLens.focusStyle, dripActive: dockLens.feedEnabled && dockLens.feed.live,
+      dripImpact: dockLens.feedEnabled && dockLens.feed.live && dockLens.feed.impactAge >= 0,
+      fill: dockLens.visible ? dockLens.displayedFill : 0,
+      bodyDepth: dockLens.visible ? dockLens.depthNow : 0, idleGauges: glance.visible && glance.rings && !dockLens.lensVisible,
+      testOption: expanded && openView?.testOptionVisible === true,
+      cornerX: dockLens.x, cornerY: dockLens.y, ringX: lyricPill.x, ringY: lyricPill.y }
+  }
+
   readonly property string edge: island.barPosition
   readonly property bool vertical: IslandGeometry.isVertical(edge)
   readonly property string screenName: screen ? String(screen.name || "") : ""
@@ -36,6 +52,9 @@ PanelWindow {
   // at 35% at most and lets Hyprland blur the rest.
   readonly property color surface: !compact || island.cfg.statusSurface === "bar" ? shellFillEnd
     : island.cfg.statusSurface === "black" ? "black" : Qt.rgba(shellBg.r, shellBg.g, shellBg.b, 0.58)
+  // The Surface setting as a colour for the closed notch; "bar" keeps the bar's own fill.
+  readonly property var statusFill: island.cfg.statusSurface === "black" ? "black"
+    : island.cfg.statusSurface === "glass" ? Qt.rgba(shellBg.r, shellBg.g, shellBg.b, 0.58) : "bar"
   readonly property color shellBg: Commons.Color.bar.background
   readonly property color shellFill: island.glassy ? Qt.rgba(shellBg.r, shellBg.g, shellBg.b, Math.min(shellBg.a, 0.35)) : shellBg
   readonly property color shellFillEnd: island.glassy ? Qt.rgba(shellBg.r, shellBg.g, shellBg.b, Math.min(shellBg.a, 0.88)) : shellBg
@@ -60,6 +79,11 @@ PanelWindow {
   readonly property int edgeThickness: 2
   readonly property int stripDepth: Math.max(Style.space(8), notchDepth + Style.space(2))
   readonly property int stripLength: Style.space(320)
+  readonly property bool configuredCorner: island.cfg.cornerMode && island.cfg.statusStrip
+  readonly property bool cornerGlanceShown: island.cfg.floating && !configuredCorner && !compact && !vertical && !island.barHidden
+    && !inFullscreen && !expanded && !peeking
+  readonly property int cornerGlanceWidth: Style.space(82)
+  readonly property int cornerRingHeight: Style.space(52)
 
   // Where the clock is along the bar, as the island's bar widget found it;
   // the middle of the bar when nothing was reported.
@@ -70,6 +94,15 @@ PanelWindow {
   readonly property bool morph: island.animate && island.cfg.motionStyle !== "minimal"
   readonly property bool soft: island.cfg.motionStyle === "soft"
   property bool hovered: false
+  Connections {
+    target: win.island
+    function onFocusTestStarted() {
+      enterTimer.stop()
+      leaveTimer.stop()
+      win.hovered = false
+    }
+  }
+
   // Moving the bar moves the window away from under the pointer without a
   // leave event, so a hover that was open would stay stuck open.
   onEdgeChanged: { enterTimer.stop(); leaveTimer.stop(); hovered = false }
@@ -78,18 +111,28 @@ PanelWindow {
   readonly property var focused: island.cfg.statusFullscreen === "all" ? null : ToplevelManager.activeToplevel
   readonly property bool inFullscreen: !!focused && focused.fullscreen && focused.screens.includes(screen)
   readonly property bool urgentPeek: (island.peekReason === "notification" && island.notify?.current?.urgency === 2)
-    || (island.peekReason === "battery" && island.batteryNote === "batteryLow")
+    || ((island.peekReason === "battery" || island.peekReason === "batteryCritical") && island.batteryNote === "batteryLow")
   readonly property bool peeking: !expanded && island.peeking && (!inFullscreen
     || (island.cfg.statusFullscreen === "critical" && urgentPeek))
-  readonly property bool hasStrip: island.cfg.statusStrip && !vertical && !island.barHidden && !inFullscreen
+  readonly property bool hasStrip: island.cfg.statusStrip
+    && !vertical && !island.barHidden && !inFullscreen
   readonly property bool lyricStrip: hasStrip && mode === "peek" && island.peekReason === "lyrics"
-  readonly property bool compact: hasStrip && mode === "closed" && statusLoader.implicitWidth > 0
+  // Corner mode: the status and lyric pills rest in the top-right corner
+  // instead of widening the notch, and glide back for events.
+  readonly property bool corner: island.cfg.cornerMode && hasStrip
+  // Docked: resting in the corner. Events splash it out; it splashes back in after.
+  readonly property bool cornerStrip: corner && (mode === "closed" || lyricStrip)
+  readonly property bool cornerShow: cornerStrip
+  readonly property bool lyricDock: corner && lyricStrip && island.cfg.cornerLyrics === "above"
+  readonly property bool sideOpen: corner && mode === "open" && island.openAnchor === "corner"
+  readonly property bool droplet: corner && island.cfg.cornerDroplet
+  readonly property bool compact: hasStrip && !island.cfg.cornerMode && !island.cfg.floating && mode === "closed" && statusLoader.implicitWidth > 0
   readonly property string mode: expanded ? "open" : (peeking ? "peek" : "closed")
 
   // Closed island: a sliver of the bar under the clock (the notch), and with
   // idleNotch "hour", "day" or "battery" a thin thread that fills with it, and
   // "icon" a small icon (a plain notch when it can't be drawn).
-  readonly property string idleLook: compact || inFullscreen ? "none" : IslandIdle.look(island.idleNotch, mode, island.barHidden, island.idleBusy,
+  readonly property string idleLook: cornerGlanceShown || compact || inFullscreen ? "none" : IslandIdle.look(island.idleNotch, mode, island.barHidden, island.idleBusy,
     island.hasBattery, island.iconAvailable && !notchIcon.failed)
   readonly property bool notchShown: idleLook !== "none"
   onIconLookChanged: if (!iconLook) notchIcon.reset()
@@ -99,7 +142,8 @@ PanelWindow {
   readonly property int notchLength: Math.max(iconLook ? Style.space(32) : Style.space(28),
     Math.min(Style.space(64), Math.round(clockLength) - 2 * notchEar))
   // The dots hang from the notch when it is there.
-  readonly property int dotsFrom: barSize + gap + Style.space(3) + (compact ? targetHeight : 0) + (notchShown ? notchDepth : 0)
+  readonly property int dotsFrom: barSize + gap + Style.space(3)
+    + (compact && !cornerGlanceShown ? targetHeight : 0) + (notchShown ? notchDepth : 0)
   property string previousMode: "closed"
   onModeChanged: {
     var was = previousMode
@@ -134,9 +178,10 @@ PanelWindow {
   readonly property Item peekView: peekLoader.item
 
   readonly property Item activeView: mode === "open" ? openView : (mode === "peek" ? peekView : null)
-  readonly property real targetWidth: compact ? Math.min(openWidth, statusLoader.implicitWidth + Style.space(32)) : !activeView ? 0
+  readonly property real targetWidth: cornerGlanceShown ? cornerGlanceWidth : compact ? Math.min(openWidth, statusLoader.implicitWidth + Style.space(32)) : !activeView ? 0
     : (mode === "open" ? openWidth : Math.min(openWidth, activeView.implicitWidth + 2 * Style.spacing.xxl))
-  readonly property real targetHeight: compact ? statusLoader.implicitHeight + Style.space(14) : !activeView ? 0
+  readonly property real targetHeight: cornerGlanceShown ? cornerRingHeight
+    : compact ? statusLoader.implicitHeight + Style.space(14) : !activeView ? 0
     : Math.min(vertical ? height - Style.space(40) : maxDepth,
       activeView.implicitHeight + 2 * (mode === "open" ? pad : Style.spacing.lg))
   readonly property real targetAlong: vertical ? targetHeight : targetWidth
@@ -144,12 +189,17 @@ PanelWindow {
 
   // The body centers on the clock but never runs off the screen; it glides
   // when a page change resizes it next to a screen corner.
-  readonly property real wantedCenter: IslandGeometry.clampCenter(clockCenter,
-    Math.max(targetAlong, vertical ? 0 : openWidth) + 2 * ear, screenLength, Style.space(8))
+  readonly property real wantedCenter: (lyricDock || sideOpen)
+    ? screenLength - Style.space(10) - ear - targetAlong / 2
+    : IslandGeometry.clampCenter(clockCenter,
+        Math.max(targetAlong, vertical ? 0 : openWidth) + 2 * ear, screenLength, Style.space(8))
   property real bodyCenter: wantedCenter
   Behavior on bodyCenter {
     enabled: win.morph
-    NumberAnimation { duration: Style.duration(150); easing.type: Easing.OutCubic }
+    NumberAnimation {
+      duration: Style.duration(150)
+      easing.type: Easing.OutCubic
+    }
   }
 
   function place(alongStart, alongLen, acrossFrom, acrossLen) {
@@ -360,7 +410,7 @@ PanelWindow {
           if (win.island.peekReason === "notification" && win.island.pages.indexOf("notifications") >= 0)
             win.island.page = "notifications"
           // Reaching for an agent's glance opens Home, where its row is.
-          else if (win.island.peekReason === "agent") win.island.page = "home"
+          else if (win.island.peekReason === "agent" || win.island.peekReason === "agentWaiting") win.island.page = "home"
           win.hovered = true
         } else if (!win.compact || win.island.hoverOpen) enterTimer.restart()
       } else {
@@ -386,7 +436,7 @@ PanelWindow {
 
     Rectangle {
       anchors.fill: parent
-      visible: win.island.cfg.floating
+      visible: win.island.cfg.floating && !win.cornerGlanceShown
       radius: Math.min(width / 2, height / 2, win.radius)
       color: win.surface
       border.color: win.shellStroke
@@ -400,8 +450,8 @@ PanelWindow {
       bodyHeight: win.notchDepth
       radius: win.iconLook ? Style.space(6) : win.notchEar
       ear: win.notchEar
-      fillColor: win.shellFill
-      fillColorEnd: win.shellFillEnd
+      fillColor: win.statusFill !== "bar" ? win.statusFill : win.shellFill
+      fillColorEnd: win.statusFill !== "bar" ? win.statusFill : win.shellFillEnd
       fadeLength: win.notchDepth
       strokeColor: win.shellStroke
       strokeWidth: win.shellStrokeWidth
@@ -451,7 +501,8 @@ PanelWindow {
   // past the bar, under the clock. Not part of the input region.
   Rectangle {
     readonly property bool lit: win.mode === "closed" && !win.inFullscreen && (!win.compact || !statusLoader.item?.order.includes("alerts")) && win.island.cfg.notifyBadge
-      && win.island.notificationsLive && win.island.unread > 0 && !win.island.barHidden
+      && win.island.notificationsLive && win.island.unread > 0 && !win.island.barHidden && !win.cornerGlanceShown
+      && !(win.cornerShow && win.droplet && glance.rings && glance.centreCount)
     readonly property int d: Style.space(6)
     readonly property var r: win.place(win.clockCenter - d / 2, d, win.dotsFrom, d)
     x: r.x; y: r.y; width: d; height: d
@@ -467,8 +518,8 @@ PanelWindow {
   // [island] mic = "<color>", camera = "<color>".
   Repeater {
     model: [
-      { on: win.island.micInUse, color: Commons.Color.composed("island.mic", "island.mic-alpha", "#ff9f0a", 1) },
-      { on: win.island.cameraInUse, color: Commons.Color.composed("island.camera", "island.camera-alpha", "#30d158", 1) }
+      { on: win.island.micInUse, color: Commons.Color.composed("island.mic", "island.mic-alpha", Commons.Color.warning, 1) },
+      { on: win.island.cameraInUse, color: Commons.Color.composed("island.camera", "island.camera-alpha", Commons.Color.accent, 1) }
     ]
     Rectangle {
       required property var modelData
@@ -486,53 +537,164 @@ PanelWindow {
     }
   }
 
-  // An AI agent needs you: a red dot just past the bar, to the left of the
+  // An AI agent needs you: an amber dot just past the bar, to the left of the
   // clock (the microphone and camera dots are on its right).
   Rectangle {
     readonly property bool lit: win.mode === "closed" && !win.inFullscreen && win.island.cfg.agentDot
       && win.island.agentsWaiting && !win.island.barHidden
+      && !win.cornerGlanceShown && !(win.cornerShow && win.droplet && glance.rings)
     readonly property int d: Style.space(6)
     readonly property var r: win.place(win.clockCenter - Style.space(8) - d, d, win.dotsFrom, d)
     x: r.x; y: r.y; width: d; height: d
     radius: d / 2
-    color: Commons.Color.urgent
+    color: Commons.Color.warning
     opacity: lit ? 1 : 0
     visible: opacity > 0
     Behavior on opacity { enabled: win.island.animate; NumberAnimation { duration: Style.duration(180) } }
   }
 
+  // A sibling keeps the liquid outside the pill's clip and pointer mask.
+  LiquidLens {
+    id: dockLens
+    island: win.island
+    docked: true
+    ringSize: glance.implicitHeight
+    crown: 0
+    width: ringSize + Style.space(12)
+    height: ringSize + crown + Style.space(74)
+    // Use the same fixed corner as the collapsed badge, not the clock-side
+    // position the hover/lyrics transition may still be animating from.
+    x: Math.round(lyricPill.cornerX + (lyricPill.width - width) / 2)
+    y: Math.round(win.edge === "bottom" ? lyricPill.cornerY + ringSize + crown - height : lyricPill.cornerY - crown)
+    inverted: win.edge === "bottom"
+    readonly property bool engaged: win.cornerStrip && win.droplet && lyricPill.visible && lyricPill.shown && glance.rings
+    visible: engaged && opacity > 0
+    opacity: engaged ? (1 - panelMix) * lyricPill.opacity : 0
+    readonly property real panelMix: Math.min(1, lyricPill.expand / 0.48)
+    surface: lyricPill.restSurface
+    outline: win.shellStroke
+    outlineWidth: win.shellStrokeWidth
+  }
+
   Rectangle {
     id: lyricPill
     readonly property int margin: Style.space(10)
-    readonly property bool shown: win.lyricStrip && statusLoader.implicitWidth > 0
-    width: visible ? statusLoader.implicitWidth + Style.space(30) : 0
-    height: visible ? statusLoader.implicitHeight + Style.space(14) : 0
-    visible: statusLoader.detached && opacity > 0
+    readonly property bool shown: (win.lyricStrip || win.cornerShow) && statusLoader.implicitWidth > 0
+    // 1 while resting in the corner, 0 beside the notch. It never travels:
+    // the pill splashes out in one place and splashes in at the other.
+    readonly property real dock: win.cornerStrip ? 1 : 0
+    // Splash: pops in with an overshoot, shrinks away quickly.
+    property real pop: 1
+    // Ease out on the way in, ease in on the way out, no bounce.
+    NumberAnimation { id: popIn; target: lyricPill; property: "pop"; from: 0.9; to: 1
+      duration: Style.duration(360); easing.type: Easing.OutCubic }
+    NumberAnimation { id: popOut; target: lyricPill; property: "pop"; to: 0.94
+      duration: Style.duration(200); easing.type: Easing.InCubic }
+    onShownChanged: if (win.morph) { if (shown) { popOut.stop(); popIn.restart() } else { popIn.stop(); popOut.restart() } }
+    // Corner to beside-the-body while staying visible: splash in again at the new spot.
+    readonly property bool atCorner: win.cornerStrip
+    onAtCornerChanged: if (win.morph && shown) { popOut.stop(); popIn.restart() }
+    property real separation: shown ? 1 : 0
+    Behavior on separation {
+      enabled: win.island.animate && win.morph
+      NumberAnimation {
+        duration: Style.duration(lyricPill.shown ? 230 : 115)
+        easing.type: Easing.Bezier
+        easing.bezierCurve: Style.easeOut
+      }
+    }
+    // Droplet mode: a small circle that swells to the full pill under the pointer.
+    property bool hoverHold: false
+    readonly property bool small: win.droplet && win.cornerStrip && !hoverHold
+    HoverHandler {
+      id: pillHover
+      onHoveredChanged: {
+        if (hovered) { holdTimer.stop(); lyricPill.hoverHold = true } else holdTimer.restart()
+      }
+    }
+    // The droplet itself: a click opens the notifications at the corner.
+    TapHandler {
+      enabled: win.droplet && win.cornerStrip
+      gesturePolicy: TapHandler.WithinBounds
+      onTapped: {
+        win.island.openAnchor = "corner"
+        win.island.openOn("notifications")
+      }
+    }
+    Timer { id: holdTimer; interval: win.island.cfg.cornerHold ?? 400; onTriggered: lyricPill.hoverHold = false }
+    // One continuous morph: 0 is the droplet, 1 the full pill. Size, corner
+    // roundness and both faces all follow this single value, so the droplet
+    // swells into the pill and settles back without a swap. Ease-out, no bounce.
+    property real expand: small ? 0 : 1
+    Behavior on expand {
+      enabled: win.island.animate && win.morph && win.droplet
+      NumberAnimation { duration: Style.duration(420); easing.type: Easing.Bezier; easing.bezierCurve: [0.22, 1, 0.36, 1, 1, 1] }
+    }
+    // Drop-down: the droplet keeps its face and grows downward (upward from a
+    // bottom bar) into a card with the status row beneath it.
+    readonly property bool down: win.droplet && (win.island.cfg.cornerExpand === "down" || win.island.cfg.cornerExpand === "list")
+    readonly property real flip: win.edge === "bottom" ? -1 : 1
+    readonly property real rowGap: Style.space(4)
+    readonly property real fullW: down ? Math.max(glance.implicitWidth, statusLoader.implicitWidth + Style.space(30))
+      : statusLoader.implicitWidth + Style.space(30)
+    // Sideways, the expanded pill is as tall as the droplet, so the morph only changes its width.
+    readonly property real fullH: down ? glance.implicitHeight + rowGap + statusLoader.implicitHeight + Style.space(12)
+      : Math.max(statusLoader.implicitHeight + Style.space(14), win.droplet ? glance.implicitHeight : 0)
+    width: visible ? glance.implicitWidth + (fullW - glance.implicitWidth) * expand : 0
+    height: visible ? glance.implicitHeight + (fullH - glance.implicitHeight) * expand : 0
+    // The droplet's face leaves early and the pill's content arrives late, so
+    // the two overlap while the shape is still moving.
+    readonly property real faceOut: Math.min(1, Math.max(0, expand / 0.35))
+    readonly property real contentIn: Math.min(1, Math.max(0, (expand - 0.45) / 0.55))
+    // The resting droplet's face (smart, dashboard or rings).
+    CornerGlance {
+      id: glance
+      anchors.centerIn: parent
+      island: win.island
+      look: win.island.cfg.cornerStyle
+      focusFinishCheck: dockLens.visible && dockLens.finishCheck
+      anchors.verticalCenterOffset: lyricPill.down ? lyricPill.flip * (glance.implicitHeight / 2 - lyricPill.height / 2) : 0
+      visible: win.droplet && opacity > 0
+      opacity: win.droplet ? (lyricPill.down ? 1 : 1 - lyricPill.faceOut) : 0
+    }
+    visible: statusLoader.detached && (shown || opacity > 0)
     enabled: shown
-    readonly property real offset: Math.min(body.width, win.openWidth) / 2 + win.ear + margin
+    readonly property real offset: body.width / 2 + win.ear + margin
     readonly property bool fitsLeft: win.bodyCenter - offset - width >= margin
     readonly property bool fitsRight: win.bodyCenter + offset + width <= win.width - margin
     readonly property bool leftSide: fitsLeft && (!fitsRight || win.island.cfg.lyricsSide === "left")
     readonly property bool stacked: !fitsLeft && !fitsRight
-    x: Math.round(stacked ? (win.width - width) / 2
-      : leftSide ? win.bodyCenter - offset - width : win.bodyCenter + offset)
+    readonly property real besideX: stacked ? (win.width - width) / 2
+      : leftSide ? win.bodyCenter - offset * separation - width : win.bodyCenter + offset * separation
+    // The corner pill's right edge lines up with the bar's (it sits Style.space(9) in from the screen edge, plus the bar border).
+    readonly property real cornerX: win.width - Style.space(9) - Style.space(win.island.cfg.cornerMarginX ?? 0) - width
+    x: Math.round(besideX + (cornerX - besideX) * dock)
     readonly property real lyricHeight: win.peekView ? win.peekView.implicitHeight + 2 * Style.spacing.lg : height
     readonly property real depth: win.barSize + win.gap + (stacked ? lyricHeight + margin
       : Math.max(0, (lyricHeight - height) / 2))
-    y: Math.round(win.edge === "bottom" ? win.height - depth - height : depth)
-    Behavior on y { enabled: lyricPill.shown && win.morph; NumberAnimation { duration: Style.duration(145); easing.type: Easing.OutCubic } }
-    radius: height / 2
-    color: win.island.cfg.statusSurface === "black" ? "black"
+    readonly property real homeY: win.edge === "bottom" ? win.height - depth - height : depth
+    // With lyrics docked above the pill, the pill sits below them.
+    readonly property real lyricBelow: win.lyricDock ? body.height + Style.space(8) : 0
+    readonly property real cornerGap: Style.space(4) + Style.space(win.island.cfg.cornerMarginY ?? 0)
+    readonly property real cornerY: win.edge === "bottom" ? win.height - win.barSize - win.gap - cornerGap - lyricBelow - height
+      : win.barSize + win.gap + cornerGap + lyricBelow
+    y: Math.round(homeY + (cornerY - homeY) * dock)
+    Behavior on y { enabled: lyricPill.shown && win.morph && !win.corner; NumberAnimation { duration: Style.duration(145); easing.type: Easing.OutCubic } }
+    radius: down ? Math.min(height / 2, glance.implicitHeight / 2) : height / 2
+    clip: down
+    readonly property color restSurface: win.island.cfg.statusSurface === "black" ? "black"
       : win.island.cfg.statusSurface === "glass" ? Qt.rgba(win.shellBg.r, win.shellBg.g, win.shellBg.b, 0.58) : win.shellFillEnd
-    border.color: win.shellStroke
+    readonly property real baseOpacity: dockLens.engaged ? dockLens.panelMix : 1
+    color: Qt.rgba(restSurface.r, restSurface.g, restSurface.b, restSurface.a * baseOpacity)
+    border.color: Qt.rgba(win.shellStroke.r, win.shellStroke.g, win.shellStroke.b, win.shellStroke.a * baseOpacity)
     border.width: win.shellStrokeWidth
-    transformOrigin: leftSide ? Item.Right : Item.Left
+    transformOrigin: Item.Center
     opacity: shown ? 1 : 0
-    scale: win.morph ? 0.96 + opacity * 0.04 : 1
+    scale: win.morph ? pop : 1
     Behavior on opacity {
       enabled: win.island.animate
       NumberAnimation {
-        duration: Style.duration(lyricPill.shown ? 160 : 75)
+        duration: Style.duration(lyricPill.shown ? 320 : 200)
         easing.type: Easing.Bezier
         easing.bezierCurve: Style.easeOut
       }
@@ -613,7 +775,7 @@ PanelWindow {
 
     Rectangle {
       anchors.fill: parent
-      visible: win.island.cfg.floating
+      visible: win.island.cfg.floating && !win.cornerGlanceShown
       radius: Math.min(width / 2, height / 2, win.radius)
       color: win.surface
       border.color: win.shellStroke
@@ -635,19 +797,34 @@ PanelWindow {
       strokeWidth: win.shellStrokeWidth
     }
 
+    LiquidLens {
+      id: clockFace
+      anchors.fill: parent
+      visible: win.cornerGlanceShown
+      island: win.island
+      surface: win.surface
+      outline: win.shellStroke
+      outlineWidth: win.shellStrokeWidth
+      liquid: Commons.Color.accent
+      countColor: Commons.Color.bar.text
+    }
+
     Item {
       id: content
 
       Loader {
         id: statusLoader
         // Never move a fading satellite into the middle of an incoming alert.
-        readonly property bool detached: win.lyricStrip || (!win.compact && lyricPill.opacity > 0)
+        readonly property bool detached: win.lyricStrip || win.cornerShow || (!win.compact && lyricPill.opacity > 0)
         parent: detached ? lyricPill : content
         active: win.hasStrip
         anchors.centerIn: parent
-        readonly property bool resting: win.compact || win.lyricStrip
-        enabled: resting
-        opacity: resting ? 1 : 0
+        // Drop-down: the row sits under (or over, from a bottom bar) the droplet's face.
+        anchors.verticalCenterOffset: detached && lyricPill.down
+          ? lyricPill.flip * (glance.implicitHeight + lyricPill.rowGap + implicitHeight / 2 - lyricPill.height / 2) : 0
+        readonly property bool resting: win.compact || win.lyricStrip || win.cornerShow
+        enabled: resting && lyricPill.expand > 0.85
+        opacity: resting ? (win.droplet ? lyricPill.contentIn : 1) : 0
         visible: opacity > 0
         Behavior on opacity {
           enabled: win.island.animate
@@ -659,6 +836,8 @@ PanelWindow {
           onChosen: enterTimer.stop()
           island: win.island
           resting: win.mode === "closed" || win.lyricStrip
+          vertical: win.cornerStrip && win.droplet && win.island.cfg.cornerExpand === "list"
+          droplet: win.cornerStrip && win.droplet
         }
       }
 

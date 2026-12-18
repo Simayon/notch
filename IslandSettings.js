@@ -8,7 +8,7 @@
 // type: "bool" | "enum" | "int" | "string" | "tristate" (unset/true/false)
 //       | "weekday" (unset/1..7) | "cities" ([{name, zone}])
 
-var SECTIONS = ["general", "look", "open", "bar", "world", "agenda", "focus", "notify", "system"]
+var SECTIONS = ["general", "look", "corner", "open", "bar", "world", "agenda", "focus", "notify", "system"]
 
 var SCHEMA = [
   { key: "language", type: "enum", options: ["", "en", "es", "pt"], def: "", section: "general" },
@@ -30,9 +30,28 @@ var SCHEMA = [
   { key: "statusStrip", type: "bool", def: false, section: "look" },
   { key: "motionStyle", type: "enum", options: ["liquid", "soft", "minimal"], def: "liquid", section: "look" },
   { key: "lyricsSide", type: "enum", options: ["right", "left"], def: "right", section: "look" },
+  { key: "cornerMode", type: "bool", def: false, section: "look" },
+  { key: "cornerDroplet", type: "bool", def: false, section: "corner" },
+  { key: "cornerStyle", type: "enum", options: ["smart", "dashboard", "rings"], def: "smart", section: "corner" },
+  { key: "cornerExpand", type: "enum", options: ["side", "down", "list"], def: "side", section: "corner" },
+  { key: "cornerLyrics", type: "enum", options: ["center", "above"], def: "center", section: "corner" },
+  { key: "cornerSize", type: "enum", options: ["small", "regular", "large"], def: "regular", section: "corner" },
+  { key: "cornerLabel", type: "bool", def: true, section: "corner" },
+  { key: "cornerClick", type: "enum", options: ["panel", "notifications"], def: "panel", section: "corner" },
+  { key: "cornerHold", type: "int", min: 0, max: 2000, step: 100, def: 400, section: "corner" },
+  { key: "cornerMarginX", type: "int", min: 0, max: 80, step: 2, def: 0, section: "corner" },
+  { key: "cornerMarginY", type: "int", min: 0, max: 80, step: 2, def: 0, section: "corner" },
+  { key: "ringBattery", type: "bool", def: true, section: "corner" },
+  { key: "ringActivity", type: "bool", def: false, section: "corner" },
+  { key: "ringVolume", type: "bool", def: false, section: "corner" },
+  { key: "ringCount", type: "bool", def: true, section: "corner" },
+  { key: "ringBluetooth", type: "bool", def: true, section: "corner" },
+  { key: "ringWifi", type: "bool", def: true, section: "corner" },
+  { key: "statusBattery", type: "enum", options: ["inside", "beside"], def: "inside", section: "look" },
+  { key: "statusAlerts", type: "enum", options: ["badge", "bell"], def: "badge", section: "look" },
   { key: "statusSurface", type: "enum", options: ["bar", "black", "glass"], def: "bar", section: "look" },
   { key: "statusOrder", type: "string", def: "wifi speed bluetooth clock alerts volume caps battery", section: "look" },
-  { key: "statusSpeed", type: "enum", options: ["always", "transfer", "hover"], def: "transfer", section: "look" },
+  { key: "statusSpeed", type: "enum", options: ["always", "transfer", "hover", "off"], def: "transfer", section: "look" },
   { key: "statusFullscreen", type: "enum", options: ["all", "critical", "off"], def: "all", section: "look" },
   { key: "statusPreview", type: "enum", options: ["normal", "icon", "app", "custom"], def: "normal", section: "notify" },
   { key: "statusPrivate", type: "string", def: "", section: "notify" },
@@ -55,6 +74,7 @@ var SCHEMA = [
   { key: "widgetIcon", type: "bool", def: false, section: "bar" },
 
   { key: "units", type: "enum", options: ["metric", "imperial"], def: "metric", section: "world" },
+  { key: "weather", type: "bool", def: false, section: "world" },
   { key: "forecast", type: "bool", def: true, section: "world" },
   { key: "hour24", type: "tristate", def: null, section: "world" },
   { key: "cities", type: "cities", def: [], section: "world" },
@@ -65,10 +85,13 @@ var SCHEMA = [
   { key: "icsRefresh", type: "int", min: 5, max: 240, step: 5, def: 15, section: "agenda" },
   { key: "agendaCommand", type: "string", def: "", section: "agenda" },
 
-  { key: "focusMinutes", type: "int", min: 5, max: 120, step: 5, def: 25, section: "focus" },
+  { key: "focusMinutes", type: "int", min: 1, max: 120, step: 1, def: 25, section: "focus" },
   { key: "breakMinutes", type: "int", min: 1, max: 30, step: 1, def: 5, section: "focus" },
   { key: "longBreakMinutes", type: "int", min: 5, max: 60, step: 5, def: 15, section: "focus" },
   { key: "longBreakEvery", type: "int", min: 2, max: 8, step: 1, def: 4, section: "focus" },
+  { key: "focusFinish", type: "enum", options: ["simple", "alarm-clock", "pomodoro", "splash", "bubble-pop"], def: "simple", section: "focus" },
+  { key: "defaultGlance", type: "enum", options: ["auto", "unread", "now-playing", "focus-timer"], def: "auto", section: "look" },
+  { key: "mediaPreset", type: "enum", options: ["sleeve", "compact"], def: "sleeve", section: "look" },
 
   { key: "notifyBody", type: "bool", def: true, section: "notify" },
   { key: "notifyPeekDuration", type: "int", min: 2000, max: 15000, step: 500, def: 6000, section: "notify" },
@@ -79,6 +102,7 @@ var SCHEMA = [
 
   { key: "notifications", type: "enum", options: ["off", "island"], def: "off", section: "system" },
   { key: "osd", type: "bool", def: false, section: "system" },
+  { key: "criticalBatteryPercent", type: "int", min: 5, max: 20, step: 1, def: 15, section: "system" },
   { key: "battery", type: "bool", def: true, section: "system" },
   { key: "privacyDots", type: "bool", def: true, section: "system" },
   { key: "privacyPeek", type: "bool", def: true, section: "system" },
@@ -88,6 +112,89 @@ var SCHEMA = [
   { key: "agentDot", type: "bool", def: true, section: "system" },
   { key: "agentStale", type: "int", min: 10, max: 480, step: 10, def: 120, section: "system" }
 ]
+
+// ---- How the settings page lays the schema out (nothing here is stored) ----
+
+// Nerd Font glyphs for the sidebar.
+var SECTION_ICONS = {
+  general: String.fromCodePoint(0xF0493), look: String.fromCodePoint(0xF03D8),
+  corner: String.fromCodePoint(0xF0E8F), open: String.fromCodePoint(0xF0CFD), bar: String.fromCodePoint(0xF0379),
+  world: String.fromCodePoint(0xF059F), agenda: String.fromCodePoint(0xF00ED),
+  focus: String.fromCodePoint(0xF051B), notify: String.fromCodePoint(0xF009A),
+  system: String.fromCodePoint(0xF061A)
+}
+
+// Each section as titled cards. A key starting with "@" is a special block
+// the page draws itself (a live preview, the actions).
+var GROUPS = {
+  general: [
+    { id: "start", keys: ["language", "defaultPage"] },
+    { id: "media", keys: ["showMedia", "songText", "textAlign", "lyrics", "lyricsPeek", "openLyrics"] },
+    { id: "panel", keys: ["calendarFirst", "showTimer", "showDock"] }
+  ],
+  look: [
+    { id: "island", keys: ["openWidth", "floating", "defaultGlance", "mediaPreset", "blur", "animations", "motionStyle"] },
+    { id: "idle", keys: ["idleNotch", "idleIcon", "idleIconTint", "idleMotion"] },
+    { id: "strip", keys: ["statusStrip", "statusSurface", "statusOrder", "statusSpeed", "statusBattery", "statusAlerts", "statusFullscreen", "lyricsSide"] },
+    { id: "corner", keys: ["cornerMode"] }
+  ],
+  corner: [
+    { id: "cplace", keys: ["cornerLyrics", "cornerMarginX", "cornerMarginY"] },
+    { id: "cdroplet", keys: ["cornerDroplet", "cornerExpand", "cornerClick", "cornerHold", "cornerSize"] },
+    { id: "cface", keys: ["cornerStyle", "cornerLabel", "@cornerPreview"] },
+    { id: "crings", keys: ["ringBattery", "ringWifi", "ringBluetooth", "ringCount", "ringActivity", "ringVolume"] }
+  ],
+  open: [
+    { id: "opening", keys: ["hoverOpen", "hoverDelay", "keyboard", "peekDuration"] },
+    { id: "clock", keys: ["clock", "clockClick", "anchor", "clockWidth"] }
+  ],
+  bar: [{ id: "bar", keys: ["toggles", "barClicks", "widgetIcon"] }],
+  world: [
+    { id: "time", keys: ["hour24", "cities"] },
+    { id: "weather", keys: ["weather", "units", "forecast"] }
+  ],
+  agenda: [
+    { id: "calendar", keys: ["weekStart", "icsSources", "icsRefresh"] },
+    { id: "reminders", keys: ["reminderLead", "agendaCommand"] }
+  ],
+  focus: [{ id: "timer", keys: ["focusMinutes", "breakMinutes", "longBreakMinutes", "longBreakEvery", "focusFinish"] }],
+  notify: [
+    { id: "show", keys: ["notifyBody", "notifyBadge", "notifyPeekDuration", "notifyKeyboardIdle"] },
+    { id: "history", keys: ["notifyHistory", "notifyHistoryLimit"] },
+    { id: "previews", keys: ["statusPreview", "statusPrivate"] }
+  ],
+  system: [
+    { id: "takeover", keys: ["notifications", "osd"] },
+    { id: "indicators", keys: ["battery", "criticalBatteryPercent", "privacyDots", "privacyPeek"] },
+    { id: "agents", keys: ["agents", "agentPeek", "agentPeekDuration", "agentDot", "agentStale"] },
+    { id: "actions", keys: ["@systemActions"] }
+  ]
+}
+
+// A setting that only does something while another one is set: shown dimmed,
+// with a note, until then. value defaults to true.
+var NEEDS = {
+  statusSurface: { key: "statusStrip" }, statusOrder: { key: "statusStrip" },
+  statusSpeed: { key: "statusStrip" }, statusFullscreen: { key: "statusStrip" },
+  lyricsSide: { key: "statusStrip" }, cornerMode: { key: "statusStrip" },
+  cornerLyrics: { key: "cornerMode" }, cornerDroplet: { key: "cornerMode" },
+  cornerStyle: { key: "cornerDroplet" }, cornerExpand: { key: "cornerDroplet" },
+  cornerSize: { key: "cornerDroplet" }, cornerClick: { key: "cornerDroplet" }, cornerLabel: { key: "cornerStyle", value: "smart" }, cornerHold: { key: "cornerDroplet" },
+  ringBattery: { key: "cornerStyle", value: "rings" }, ringActivity: { key: "cornerStyle", value: "rings" },
+  ringVolume: { key: "cornerStyle", value: "rings" }, ringBluetooth: { key: "cornerStyle", value: "rings" },
+  ringWifi: { key: "cornerStyle", value: "rings" }, ringCount: { key: "cornerStyle", value: "rings" },
+  forecast: { key: "weather" }, units: { key: "weather" },
+  notifyHistoryLimit: { key: "notifyHistory" },
+  notifyBody: { key: "notifications", value: "island" }, notifyBadge: { key: "notifications", value: "island" },
+  notifyPeekDuration: { key: "notifications", value: "island" }, notifyKeyboardIdle: { key: "notifications", value: "island" },
+  notifyHistory: { key: "notifications", value: "island" },
+  agentPeek: { key: "agents" }, agentPeekDuration: { key: "agents" }, agentDot: { key: "agents" }, agentStale: { key: "agents" }
+}
+
+function needOf(key) {
+  var n = NEEDS[key]
+  return n ? { key: n.key, value: n.value === undefined ? true : n.value } : null
+}
 
 var ZONE_ID = /^[A-Za-z_]+(\/[A-Za-z0-9_+\-]+)*$/
 

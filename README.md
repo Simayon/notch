@@ -35,6 +35,7 @@ install -Dm644 ~/.config/omarchy/plugins/simayon.notch/island-settings.desktop ~
 2. In **System**, enable the OSD to show volume and brightness feedback in Notch. Drag a control on Home or scroll over it. A slow wheel click moves one point. The brightness slider stops at 5%.
 3. In **System**, enable notifications to let Notch take over from the desktop notification service. Open the bell to see recent notifications. History is stored locally by default. Under **Open**, choose Notifications for the clock click if you want the date to open this list.
 4. In **General**, optionally enable synced lyrics and the lyrics glance. This sends track metadata to LRCLIB. When lyrics are available the status strip moves beside them.
+5. In **World**, optionally enable weather. This asks wttr.in for conditions every 20 minutes and sends your location from Omarchy's weather setting, or your IP address. It is off by default.
 
 ## Download notifications
 

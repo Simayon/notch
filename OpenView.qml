@@ -26,6 +26,7 @@ Column {
   readonly property string page: island.page
   readonly property bool onHome: page === "home" || !sources[page]
 
+  readonly property bool testOptionVisible: testAction.visible
   spacing: Style.spacing.lg
 
   Item {
@@ -58,10 +59,20 @@ Column {
     }
   }
 
+  IslandPill {
+    id: testAction
+    anchors.horizontalCenter: parent.horizontalCenter
+    visible: root.shown && (root.onHome || root.page === "focus") && !root.island.timerActive
+    label: root.island.focusTestLabel
+    glyph: "󰔛"
+    onClicked: root.island.startFocusTest()
+  }
+
   Flickable {
     id: flick
     width: parent.width
-    readonly property real available: Math.max(0, root.maxHeight - header.height - root.spacing)
+    readonly property real available: Math.max(0, root.maxHeight - header.height - root.spacing
+      - (testAction.visible ? testAction.implicitHeight + root.spacing : 0))
     readonly property real listHeight: Math.min(available, Style.space(360))
     height: root.page === "notifications" ? listHeight : Math.min(content.height, available)
     contentWidth: width

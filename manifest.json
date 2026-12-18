@@ -48,6 +48,7 @@
       "agendaCommand": "",
       "osd": false,
       "battery": true,
+      "criticalBatteryPercent": 15,
       "privacyDots": true,
       "privacyPeek": true,
       "agents": true,
@@ -74,6 +75,9 @@
       "breakMinutes": 5,
       "longBreakMinutes": 15,
       "longBreakEvery": 4,
+      "focusFinish": "simple",
+      "defaultGlance": "auto",
+      "mediaPreset": "sleeve",
       "floating": false,
       "statusStrip": false,
       "motionStyle": "liquid",
@@ -83,7 +87,27 @@
       "statusSpeed": "transfer",
       "statusFullscreen": "all",
       "statusPreview": "normal",
-      "statusPrivate": ""
+      "statusPrivate": "",
+      "cornerMode": false,
+      "cornerDroplet": false,
+      "cornerStyle": "smart",
+      "cornerExpand": "side",
+      "cornerLyrics": "center",
+      "cornerSize": "regular",
+      "cornerLabel": true,
+      "cornerHold": 400,
+      "cornerMarginX": 0,
+      "cornerMarginY": 0,
+      "ringBattery": true,
+      "ringActivity": false,
+      "ringVolume": false,
+      "ringBluetooth": true,
+      "ringWifi": true,
+      "statusBattery": "inside",
+      "statusAlerts": "badge",
+      "weather": false,
+      "ringCount": true,
+      "cornerClick": "panel"
     },
     "schema": [
       {
@@ -363,6 +387,15 @@
         "defaultValue": false
       },
       {
+        "key": "criticalBatteryPercent",
+        "type": "integer",
+        "label": "Critical battery threshold (%)",
+        "min": 5,
+        "max": 20,
+        "step": 1,
+        "defaultValue": 15
+      },
+      {
         "key": "battery",
         "type": "boolean",
         "label": "Battery glances",
@@ -503,9 +536,9 @@
         "key": "focusMinutes",
         "type": "integer",
         "label": "Focus duration",
-        "min": 5,
+        "min": 1,
         "max": 120,
-        "step": 5,
+        "step": 1,
         "defaultValue": 25
       },
       {
@@ -536,10 +569,45 @@
         "defaultValue": 4
       },
       {
+        "key": "focusFinish",
+        "type": "enum",
+        "label": "Focus timer style",
+        "options": [
+          "simple",
+          "alarm-clock",
+          "pomodoro",
+          "splash",
+          "bubble-pop"
+        ],
+        "defaultValue": "simple"
+      },
+      {
         "key": "floating",
         "type": "boolean",
         "label": "Floating island",
         "defaultValue": false
+      },
+      {
+        "key": "defaultGlance",
+        "type": "enum",
+        "label": "Default corner glance",
+        "options": [
+          "auto",
+          "unread",
+          "now-playing",
+          "focus-timer"
+        ],
+        "defaultValue": "auto"
+      },
+      {
+        "key": "mediaPreset",
+        "type": "enum",
+        "label": "Now playing layout",
+        "options": [
+          "sleeve",
+          "compact"
+        ],
+        "defaultValue": "sleeve"
       },
       {
         "key": "statusStrip",
@@ -588,12 +656,13 @@
       {
         "key": "statusSpeed",
         "type": "enum",
+        "label": "Download speed",
         "options": [
           "always",
           "transfer",
-          "hover"
+          "hover",
+          "off"
         ],
-        "label": "Download speed",
         "defaultValue": "transfer"
       },
       {
@@ -624,6 +693,166 @@
         "type": "string",
         "label": "Icon-only apps",
         "defaultValue": ""
+      },
+      {
+        "key": "cornerMode",
+        "type": "boolean",
+        "label": "Corner mode",
+        "defaultValue": false
+      },
+      {
+        "key": "cornerDroplet",
+        "type": "boolean",
+        "label": "Corner droplet",
+        "defaultValue": false
+      },
+      {
+        "key": "cornerStyle",
+        "type": "enum",
+        "label": "Droplet style",
+        "options": [
+          "smart",
+          "dashboard",
+          "rings"
+        ],
+        "defaultValue": "smart"
+      },
+      {
+        "key": "cornerExpand",
+        "type": "enum",
+        "label": "Droplet opens",
+        "options": [
+          "side",
+          "down",
+          "list"
+        ],
+        "defaultValue": "side"
+      },
+      {
+        "key": "cornerLyrics",
+        "type": "enum",
+        "label": "Corner lyrics position",
+        "options": [
+          "center",
+          "above"
+        ],
+        "defaultValue": "center"
+      },
+      {
+        "key": "cornerSize",
+        "type": "enum",
+        "label": "Droplet size",
+        "options": [
+          "small",
+          "regular",
+          "large"
+        ],
+        "defaultValue": "regular"
+      },
+      {
+        "key": "cornerLabel",
+        "type": "boolean",
+        "label": "Value beside the ring (Smart)",
+        "defaultValue": true
+      },
+      {
+        "key": "cornerHold",
+        "type": "integer",
+        "label": "Stays open after you leave",
+        "min": 0,
+        "max": 2000,
+        "step": 100,
+        "defaultValue": 400
+      },
+      {
+        "key": "cornerMarginX",
+        "type": "integer",
+        "label": "Distance from the screen edge",
+        "min": 0,
+        "max": 80,
+        "step": 2,
+        "defaultValue": 0
+      },
+      {
+        "key": "cornerMarginY",
+        "type": "integer",
+        "label": "Distance below the bar",
+        "min": 0,
+        "max": 80,
+        "step": 2,
+        "defaultValue": 0
+      },
+      {
+        "key": "ringBattery",
+        "type": "boolean",
+        "label": "Battery ring",
+        "defaultValue": true
+      },
+      {
+        "key": "ringActivity",
+        "type": "boolean",
+        "label": "Timer and music ring",
+        "defaultValue": false
+      },
+      {
+        "key": "ringVolume",
+        "type": "boolean",
+        "label": "Volume ring",
+        "defaultValue": false
+      },
+      {
+        "key": "ringBluetooth",
+        "type": "boolean",
+        "label": "Bluetooth half ring",
+        "defaultValue": true
+      },
+      {
+        "key": "ringWifi",
+        "type": "boolean",
+        "label": "Wi-Fi half ring",
+        "defaultValue": true
+      },
+      {
+        "key": "statusBattery",
+        "type": "enum",
+        "label": "Battery percentage",
+        "options": [
+          "inside",
+          "beside"
+        ],
+        "defaultValue": "inside"
+      },
+      {
+        "key": "statusAlerts",
+        "type": "enum",
+        "label": "Notification count",
+        "options": [
+          "badge",
+          "bell"
+        ],
+        "defaultValue": "badge"
+      },
+      {
+        "key": "weather",
+        "type": "boolean",
+        "label": "Weather",
+        "defaultValue": false
+      },
+      {
+        "key": "ringCount",
+        "type": "boolean",
+        "label": "Unread count in the centre",
+        "defaultValue": true
+      },
+      {
+        "key": "cornerClick",
+        "type": "enum",
+        "label": "Clicking an icon",
+        "options": [
+          "panel",
+          "notifications"
+        ],
+        "defaultValue": "panel"
       }
     ]
   }

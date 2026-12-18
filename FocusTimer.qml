@@ -15,7 +15,8 @@ Item {
   readonly property int remaining: Math.ceil(remainingNow() / 1000)
   readonly property int total: session.totalMs / 1000
   readonly property bool active: FocusModel.active(session)
-  signal phaseEnded(string phase)
+  readonly property bool testRun: session.testRun === true
+  signal phaseEnded(string phase, bool completed, int rounds, real deadline, real totalMs)
 
   // Reading now ensures the display reacts to the boundary timer.
   function remainingNow() { return FocusModel.remaining(session, now) }
@@ -36,18 +37,40 @@ Item {
     finish()
     session = FocusModel.toggle(session, Date.now())
   }
-  function reset() { session = FocusModel.create(lengths) }
+  function startWithDuration(minutes) {
+    var next = FocusModel.startFocus(session, minutes, Date.now())
+    if (next === session) return false
+    session = next
+    return true
+  }
+  function startTest() {
+    var next = FocusModel.startTest(session, Date.now())
+    if (next === session) return false
+    session = next
+    return true
+  }
+  function reset() {
+    var next = FocusModel.create(lengths)
+    if (testRun) next.rounds = rounds
+    session = next
+  }
   function skip() {
     var finished = phase
+    var completedRounds = rounds
+    var oldDeadline = session.deadline
+    var oldTotal = session.totalMs
     session = FocusModel.advance(session, Date.now(), lengths)
-    phaseEnded(finished)
+    phaseEnded(finished, false, completedRounds, oldDeadline, oldTotal)
   }
   function finish() {
     var finished = phase
+    var completedRounds = rounds
+    var oldDeadline = session.deadline
+    var oldTotal = session.totalMs
     var next = FocusModel.finish(session, Date.now(), lengths)
     if (next === session) return
     session = next
-    phaseEnded(finished)
+    phaseEnded(finished, true, completedRounds, oldDeadline, oldTotal)
   }
   function refreshDisplay() {
     display.stop()

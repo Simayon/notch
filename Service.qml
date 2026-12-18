@@ -17,6 +17,9 @@ import "AgentModel.js" as AgentModel
 import "IslandIdle.js" as IslandIdle
 import "IslandIcons.js" as IslandIcons
 import "NotificationSecurity.js" as NotificationSecurity
+import "CuePolicy.js" as CuePolicy
+import "FocusMotion.js" as FocusMotion
+import "FocusModel.js" as FocusModel
 
 // Headless owner of the island state. One IslandWindow is mounted per screen;
 // they all read media and timer state from here, so two monitors never show
@@ -33,6 +36,11 @@ Item {
   property bool peeking: false
   property bool pinned: false
   property string peekReason: ""
+  property var cueState: CuePolicy.empty()
+  property int centerCueSerial: 0
+  readonly property string centerCueKind: cueState.active ? cueState.active.kind : ""
+  property bool centerActive: false
+  onPeekingChanged: if (!peeking && !centerActive) cueState = CuePolicy.clear(cueState)
 
 
   // ------------------------------------------------------------- settings
@@ -177,10 +185,20 @@ Item {
   // when cycling formats), applied locally first so the page reacts on the
   // click; the shell.json watcher closes the loop. Without that API, the
   // CLI writes one key at a time.
+  // Settings that can hold a private link are never put on a command line
+  // (anyone on the machine can read arguments); without the inline writer
+  // they are not saved from here, and the page says how to set them.
+  readonly property var privateKeys: ["icsSources"]
+  property bool privateBlocked: false
   function saveSetting(key, value) {
     var entry = IslandSettings.withValue(settings, key, value, pluginId)
     if (caps.persist) {
+      privateBlocked = false
       writeEntry(entry)
+      return
+    }
+    if (privateKeys.indexOf(key) >= 0) {
+      privateBlocked = true
       return
     }
     settings = entry
@@ -487,6 +505,8 @@ Item {
   property string page: defaultPage
   onDefaultPageChanged: if (!isOpen) page = defaultPage
   property string tabHint: ""
+  // Where the open island hangs: "clock" (centred) or "corner" (opened from the corner pill).
+  property string openAnchor: "clock"
   // The day picked on the calendar page; "" is today.
   property string calendarDay: ""
   function showPage(name) {
@@ -496,9 +516,10 @@ Item {
   }
   function islandClosed() {
     isOpen = false
-    if (peekReason === "notification" || peekReason === "agent") peeking = false
+    if (peekReason === "notification" || peekReason === "agent" || peekReason === "agentWaiting") peeking = false
     calendarDay = ""
     tabHint = ""
+    openAnchor = "clock"
     wantsKeyboard = false
     keyboardGrab = false
     page = defaultPage
@@ -525,13 +546,16 @@ Item {
     player.position = Math.max(0, Math.min(1, fraction)) * length
   }
 
+  // How many corner glances are showing a progress ring and need a live position.
+  property int positionWanted: 0
+
   // MprisPlayer.position is computed on read but never notifies on its own;
   // Quickshell's docs say to emit positionChanged() on a timer while playing.
   // Only the open island shows the position; closed, nothing needs it.
   Timer {
     interval: 1000
     repeat: true
-    running: root.playing && root.isOpen
+    running: root.playing && (root.isOpen || root.positionWanted > 0)
     triggeredOnStart: true
     onTriggered: if (root.player) root.player.positionChanged()
   }
@@ -580,27 +604,66 @@ Item {
   readonly property string timerPhase: focusTimer.phase
   readonly property int timerRounds: focusTimer.rounds
   readonly property bool timerRunning: focusTimer.running
+  readonly property bool timerTest: focusTimer.testRun
+  readonly property string focusTestLabel: tr("testFocusDuration", FocusModel.testDurationMs / 1000)
   readonly property int timerRemaining: focusTimer.remaining
   readonly property int timerTotal: focusTimer.total
   readonly property bool timerActive: focusTimer.active
+  property var focusFinish: null
+  function timerRemainingAt(time) { return focusTimer.remainingAt(time) }
   FocusTimer {
     id: focusTimer
     configuration: root.cfg
     displayActive: root.isOpen || (root.peeking && root.peekReason === "timer")
-    onPhaseEnded: (finished) => root.announceFocus(finished)
+      || (root.cfg.floating && root.timerActive)
+    onPhaseEnded: (finished, completed, rounds, deadline, totalMs) =>
+      root.announceFocus(finished, completed, rounds, deadline, totalMs)
   }
   function toggleTimer() { focusTimer.toggle() }
-  function resetTimer() { focusTimer.reset() }
-  function skipTimer() { focusTimer.skip() }
-  function announceFocus(finished) {
-    Quickshell.execDetached(["notify-send", "-a", "Island",
-      finished === "focus" ? tr("focusDone") : tr("breakOver"),
-      finished === "focus" ? tr("takeBreak", Math.round(timerTotal / 60)) : tr("readyAgain")])
+  function startFocusTest() {
+    if (!focusTimer.startTest()) return false
+    pinned = false
+    focusTestStarted()
+    return true
+  }
+  signal focusTestStarted()
+  function startFocus(minutes) {
+    if (timerActive || !focusTimer.startWithDuration(minutes)) return false
+    saveSetting("focusMinutes", minutes)
+    return true
+  }
+  function clearFocusFinish() {
+    if (!focusFinish && centerCueKind !== "focusComplete") return
+    focusFinish = null
+    if (centerCueKind === "focusComplete") {
+      cueState = CuePolicy.clear(cueState)
+      centerCueTimer.stop()
+      centerCueSerial++
+    }
+  }
+  function resetTimer() { clearFocusFinish(); focusTimer.reset() }
+  function skipTimer() { clearFocusFinish(); focusTimer.skip() }
+  function announceFocus(finished, completed, rounds, deadline, totalMs) {
+    if (!completed) return
+    if (finished === "focus") {
+      var id = "focus-complete:" + rounds + ":" + deadline
+      var shouldShowLensFinish = cfg.floating && !isOpen && !cueQuiet
+      if (shouldShowLensFinish) {
+        if (animate) focusFinish = { id: id, phase: finished, rounds: rounds,
+          totalMs: totalMs, at: Date.now(), style: cfg.focusFinish }
+        if (!showCenterCue("focusComplete", animate ? FocusMotion.finishTime(cfg.focusFinish) + FocusMotion.checkMs : FocusMotion.checkMs, id)) focusFinish = null
+      }
+      if (!cueQuiet && !shouldShowLensFinish && !centerCueKind)
+        Quickshell.execDetached(["notify-send", "-a", "Island", "--", tr("focusDone"),
+          totalMs === FocusModel.testDurationMs ? focusTestLabel : tr("takeBreak", Math.round(timerTotal / 60))])
+      return
+    }
+    if (!cueQuiet || notificationsLive) Quickshell.execDetached(["notify-send", "-a", "Island", "--", tr("breakOver"), tr("readyAgain")])
     peek("timer")
   }
   function setFocusMinutes(minutes) {
     if (timerActive) return false
-    saveSetting("focusMinutes", Math.max(5, Math.min(120, Math.round(minutes / 5) * 5)))
+    saveSetting("focusMinutes", Math.max(1, Math.min(120, Math.round(minutes))))
     return true
   }
   // ------------------------------------------------------------- quick toggles
@@ -613,6 +676,17 @@ Item {
   // The live server owns DND. A delayed toggleState reply must not undo a press.
   property bool externalDnd: false
   readonly property bool doNotDisturb: notify ? notify.doNotDisturb : externalDnd
+  // Focus work, including a paused focus phase, is quiet time. Breaks remain
+  // interruptible unless Do Not Disturb is also enabled.
+  readonly property bool cueQuiet: doNotDisturb || (timerActive && timerPhase === "focus")
+  onCueQuietChanged: {
+    if (!cueQuiet || !cueState.active || cueState.active.kind === "batteryCritical") return
+    cueState = CuePolicy.clear(cueState)
+    centerActive = false
+    centerCueTimer.stop()
+    focusFinish = null
+    if (peeking) peeking = false
+  }
   property bool stayAwake: false
   property bool recording: false
   property int reminderCount: 0
@@ -691,9 +765,9 @@ Item {
     ? IslandModel.weatherIcon(weather.code, weather.hour < 6 || weather.hour >= 19) : ""
 
   function refreshWeather() {
-    if (weatherFetch.running) return
+    if (!cfg.weather || weatherFetch.running) return
     weatherLang = lang
-    weatherFetch.command = ["curl", "-fsS", "--max-time", "8",
+    weatherFetch.command = ["curl", "-fsS", "--max-time", "8", "--max-filesize", "200000",
       "https://wttr.in/" + weatherQuery + "?format=j1&lang=" + lang]
     weatherFetch.running = true
   }
@@ -720,6 +794,8 @@ Item {
   // The first fetch can race the settings file; ask again in the right
   // language once it's known.
   onLangChanged: refreshWeather()
+  readonly property bool weatherOn: cfg.weather
+  onWeatherOnChanged: refreshWeather()
 
   Process {
     id: weatherFetch
@@ -787,7 +863,7 @@ Item {
     zoneProbeRun.running = true
   }
   onWorldCitiesChanged: probeZones()
-  onIsOpenChanged: { if (isOpen) { worldNow = Date.now(); probeZones() }; refreshIconsForSettings() }
+  onIsOpenChanged: { if (isOpen) { clearFocusFinish(); worldNow = Date.now(); probeZones() }; refreshIconsForSettings() }
 
   Process {
     id: zoneProbeRun
@@ -902,7 +978,8 @@ Item {
     var lead = ev.remind === null || ev.remind === undefined ? cfg.reminderLead : ev.remind
     var wait = mins - lead
     if (wait < 1) return false
-    Quickshell.execDetached(["omarchy-reminder", String(wait), ev.title])
+    // omarchy-reminder has no "--"; a title that starts with "-" must not read as an option downstream.
+    Quickshell.execDetached(["omarchy-reminder", String(wait), ev.title.charAt(0) === "-" ? "\u2022 " + ev.title : ev.title])
     toggleSettle.restart()
     return true
   }
@@ -922,7 +999,7 @@ Item {
         root._fired[due[i].key] = true
         var ev = due[i].event
         root.agendaNote = { title: ev.title, time: ev.time, minutes: due[i].minutes }
-        Quickshell.execDetached(["notify-send", "-a", "Island", ev.title,
+        Quickshell.execDetached(["notify-send", "-a", "Island", "--", ev.title,
           due[i].minutes > 0 ? root.tr("eventIn", due[i].minutes) + " · " + ev.time : root.tr("eventNow")])
         root.peek("agenda", 8000)
       }
@@ -959,8 +1036,10 @@ Item {
   function refreshIcs() {
     if (icsSourceList.length === 0) { icsEvents = []; return }
     if (icsRun.running) { icsRun.again = true; return }
+    // The sources go in the environment, not the arguments: a private link in
+    // argv is readable by every local process.
+    icsRun.environment = { "ISLAND_ICS_SOURCES": icsSourceList.join("\n") }
     icsRun.command = ["bash", decodeURIComponent(String(Qt.resolvedUrl("scripts/ics-fetch.sh")).replace(/^file:\/\//, ""))]
-      .concat(icsSourceList)
     icsRun.running = true
   }
   // Any setting rebuilds the list; only a real change reloads.
@@ -992,29 +1071,25 @@ Item {
   // ------------------------------------------------------------- osd
 
   // The last OSD Omarchy asked for, shown as a peek instead of its own card.
+  // The section the settings window opens on.
+  property string settingsStart: "general"
   Loader {
     id: preferences
     active: false
-    sourceComponent: Window {
+    sourceComponent: FloatingWindow {
       visible: true
       title: "Notch Settings"
-      width: 740
-      height: 640
-      minimumWidth: 540
+      implicitWidth: 880
+      implicitHeight: 660
+      minimumSize: Qt.size(680, 440)
       color: IslandCommons.Color.bar.background
-      onClosing: Qt.callLater(() => preferences.active = false)
-      Flickable {
+      onVisibleChanged: if (!visible) Qt.callLater(() => preferences.active = false)
+      property alias form: settingsForm
+      SettingsView {
+        id: settingsForm
         anchors.fill: parent
-        anchors.margins: 22
-        clip: true
-        contentHeight: form.height
-        contentWidth: width
-        SettingsView {
-          id: form
-          width: parent.width
-          island: root
-          onSectionChanged: parent.parent.contentY = 0
-        }
+        island: root
+        section: root.settingsStart
       }
     }
   }
@@ -1061,6 +1136,7 @@ Item {
   readonly property bool notificationsStandby: notificationsEnabled && !omarchyNotificationsDisabled
   readonly property var notify: notifyLoader.item
   readonly property int unread: notify ? notify.unread : 0
+  readonly property int activeDownloads: notify ? notify.activeDownloads : 0
 
   // ------------------------------------------------------------- privacy
 
@@ -1110,6 +1186,48 @@ Item {
     agentTimer.restart()
   }
   // One event from an agent: "ok", "invalid" or "off".
+  Component {
+    id: agentFileReader
+    Process {
+      id: reader
+      property string path: ""
+      property string runtimeDir: ""
+      // The path must resolve, link by link, to exactly <runtime>/island-agent/<name>:
+      // no linked parent, no linked file. Only then is it read (a regular file,
+      // at most 8 KiB, 3 seconds) and removed; anything else is left alone, and
+      // the hook's own sweep clears stale files.
+      command: ["sh", "-c",
+        'rt=$(realpath -- "$1" 2>/dev/null) || exit 0; f=$2; real=$(realpath -- "$f" 2>/dev/null) || exit 0; '
+        + '[ "$real" = "$rt/island-agent/${f##*/}" ] && [ -f "$real" ] && [ ! -L "$f" ] || exit 0; '
+        + 'timeout 3 head -c 8192 -- "$real"; rm -f -- "$real"',
+        "sh", runtimeDir, path]
+      running: true
+      stdout: StdioCollector {
+        onStreamFinished: {
+          var f = AgentModel.parseJson(text)
+          if (f) root.agentUpdate(f)
+        }
+      }
+      onExited: { root.agentReaders = Math.max(0, root.agentReaders - 1); reader.destroy() }
+    }
+  }
+  // Readers in flight; more than a few at once are refused.
+  property int agentReaders: 0
+  // Only a file named msg.<letters and digits> directly inside the island's
+  // private directory; the reader then resolves it to confirm no link is
+  // involved. Over the limit nothing is started (a rejected file is left for
+  // the hook's sweep), so requests cannot fan out into processes.
+  function readAgentFile(path) {
+    var dir = Quickshell.env("XDG_RUNTIME_DIR")
+    var prefix = dir + "/island-agent/"
+    if (!dir || typeof path !== "string" || path.indexOf(prefix) !== 0
+        || !/^msg\.[A-Za-z0-9]{1,32}$/.test(path.slice(prefix.length))) return "invalid"
+    if (agentReaders >= 4) return "busy"
+    agentReaders += 1
+    agentFileReader.createObject(root, { path: path, runtimeDir: dir })
+    return "ok"
+  }
+
   function agentUpdate(fields) {
     if (!cfg.agents) {
       if (agentSessions.length > 0) agentSessions = []
@@ -1123,7 +1241,10 @@ Item {
         && !(peeking && peekReason === "osd")) {
       agentNote = AgentModel.peekNote(r.session)
       agentSessions = AgentModel.markPeeked(agentSessions, r.session.key, r.session.state)
-      peek("agent", r.session.state === "waiting" ? cfg.agentPeekDuration * 2 : cfg.agentPeekDuration)
+      if (r.session.state === "waiting")
+        peek("agentWaiting", cfg.agentPeekDuration, r.session.key + ":waiting:" + r.session.updated)
+      else
+        peek("agent", cfg.agentPeekDuration)
     }
     agentSchedule()
     return "ok"
@@ -1314,25 +1435,58 @@ Item {
   readonly property bool batteryFull: hasBattery && battery.state === UPowerDeviceState.FullyCharged
   property string batteryNote: ""
   property int _lowWarned: 100
+  readonly property int criticalBatteryPercent: cfg.criticalBatteryPercent
+  property bool _criticalWarned: false
+  property int _batteryCycle: 0
   // UPower fills in its state just after startup; that isn't news.
   property bool _batteryReady: false
-  Timer { interval: 3000; running: true; onTriggered: root._batteryReady = true }
+  Timer {
+    interval: 3000
+    running: true
+    onTriggered: { root._batteryReady = true; root.checkBatteryWarnings() }
+  }
 
   onChargingChanged: {
-    if (!hasBattery || !_batteryReady) return
-    _lowWarned = 100
+    if (!hasBattery) return
+    if (charging) {
+      if (centerCueKind === "batteryCritical" || centerCueKind === "batteryLow") {
+        centerCueTimer.stop()
+        centerActive = false
+        cueState = CuePolicy.clear(cueState)
+        peeking = false
+      }
+      _lowWarned = 100
+      _criticalWarned = false
+      _batteryCycle++
+    }
+    if (!_batteryReady) return
     batteryNote = charging ? "charging" : "onBattery"
-    peek("battery")
+    if (charging || batteryLevel > 20) peek("battery")
+    else checkBatteryWarnings()
   }
   onBatteryFullChanged: if (batteryFull && _batteryReady) { batteryNote = "fullyCharged"; peek("battery") }
-  // Warn once at 20% and again at 10% while discharging.
-  onBatteryLevelChanged: {
+  // Give one quiet warning at 20%, then one interrupting warning at 15%.
+  onBatteryLevelChanged: checkBatteryWarnings()
+  onCriticalBatteryPercentChanged: checkBatteryWarnings()
+  Timer {
+    interval: 45000
+    repeat: true
+    running: root._batteryReady && root.hasBattery && !root.charging
+      && root.batteryLevel <= 20 && !root.cueQuiet && root.cfg.floating
+    onTriggered: if (!root.isOpen && !root.peeking && !root.centerCueKind)
+      root.showCenterCue("batteryLow", 1200)
+  }
+  function checkBatteryWarnings() {
     if (!hasBattery || charging) return
-    var mark = batteryLevel <= 10 ? 10 : (batteryLevel <= 20 ? 20 : 100)
-    if (mark < _lowWarned && _batteryReady) {
-      _lowWarned = mark
+    if (batteryLevel <= criticalBatteryPercent && !_criticalWarned && _batteryReady) {
+      _criticalWarned = true
+      _lowWarned = 20
       batteryNote = "batteryLow"
-      peek("battery")
+      peek("batteryCritical", 2600, "battery:" + _batteryCycle)
+    } else if (batteryLevel <= 20 && _lowWarned > 20 && _batteryReady) {
+      _lowWarned = 20
+      batteryNote = "batteryLow"
+      if (cfg.floating) showCenterCue("batteryLow", 1200)
     }
   }
 
@@ -1476,7 +1630,7 @@ Item {
   // the glance waits a little, and if the icon is hidden by then, until it is back.
   property bool _nudgePending: false
   function nudge() {
-    if (idleNotch !== "icon" || !cfg.idleMotion || !animate) return
+    if (idleNotch !== "icon" || !cfg.idleMotion || !animate || peeking || cueQuiet || cueState.active) return
     _nudgePending = true
     pendingGlance.interval = 1500
     pendingGlance.restart()
@@ -1486,6 +1640,7 @@ Item {
     onTriggered: {
       if (!root.motionActive || !root._nudgePending) return
       root._nudgePending = false
+      if (root.peeking || root.cueQuiet || root.cueState.active) return
       if (!IslandIdle.canNudge(root._lastGlance, Date.now())) return
       root.fireGlance()
       glanceTick.arm()
@@ -1508,13 +1663,42 @@ Item {
 
   // ms overrides how long the peek stays; 0 keeps it until closed.
   property int actionHovers: 0
-  function peek(reason, ms) {
+  function offerCue(reason, ms, eventId) {
+    var kind = reason === "batteryCritical" || reason === "batteryLow" || reason === "agentWaiting"
+      || reason === "downloadComplete" || reason === "focusComplete"
+      ? reason : "routine"
+    var offer = CuePolicy.offer(cueState, { kind: kind, id: eventId || "",
+      duration: ms === undefined ? peekDuration : ms, quiet: cueQuiet }, Date.now())
+    cueState = offer.state
+    if (offer.result !== "accepted" && offer.result !== "refreshed") return false
+    if (focusFinish && (reason === "batteryCritical" || reason === "agentWaiting" || reason === "downloadComplete"))
+      focusFinish = null
+    pendingGlance.stop()
+    _nudgePending = false
+    return true
+  }
+  function peek(reason, ms, eventId) {
+    if (!offerCue(reason, ms, eventId)) return false
+    centerActive = false
+    centerCueTimer.stop()
     if (!peeking) refreshAnchors()
     peekReason = reason || ""
     peeking = true
     peekTimer.interval = ms === undefined ? peekDuration : ms
     if (peekTimer.interval > 0) peekTimer.restart()
     else peekTimer.stop()
+    return true
+  }
+  function showCenterCue(reason, ms, eventId) {
+    if (!offerCue(reason, ms, eventId)) return false
+    centerActive = true
+    centerCueSerial++
+    if (ms > 0) {
+      centerCueTimer.interval = ms
+      centerCueTimer.restart()
+    } else centerCueTimer.stop()
+    if (peeking) peeking = false
+    return true
   }
 
   Timer {
@@ -1523,6 +1707,22 @@ Item {
     onTriggered: {
       if (root.peekReason === "notification" && root.actionHovers > 0) restart()
       else root.peeking = false
+    }
+  }
+  Timer {
+    id: centerCueTimer
+    onTriggered: {
+      var active = CuePolicy.current(root.cueState, Date.now())
+      if (!active) {
+        root.centerActive = false
+        root.cueState = CuePolicy.clear(root.cueState)
+        if (root.focusFinish) root.focusFinish = null
+        root.centerCueSerial++
+        return
+      }
+      if (active.until === Infinity) return
+      interval = Math.max(1, active.until - Date.now())
+      restart()
     }
   }
 
@@ -1557,14 +1757,32 @@ Item {
         agents: root.cfg.agents ? AgentModel.listing(root.agentSessions, false) : [], agentsWaiting: root.agentsWaiting,
         lyrics: root.lyricsEnabled ? root.lyricsState : "off", lyric: root.lyricLine })
     }
+    function testFocus(): string { return root.startFocusTest() ? "started" : "busy" }
+    function resetFocusTest(): string {
+      if (!root.timerTest) return "not-testing"
+      root.resetTimer()
+      return "reset"
+    }
+    function controlLevels(): string {
+      return JSON.stringify({ volume: root.levels.volume, brightness: root.levels.brightness })
+    }
     function ping(): string { return "ok" }
+    function focusLayout(): string {
+      return JSON.stringify({ source: String(Qt.resolvedUrl("Service.qml")),
+        revision: "focus-styles-1", timerActive: root.timerActive,
+        windows: islandWindows.instances.map(window => window.focusLayout()) })
+    }
     // Opens the island on one of its pages: home, focus, calendar,
     // notifications (when the island shows them), settings.
     function page(name: string): string {
-      if (name === "settings") {
+      // "settings" opens the window; "settings:look" opens it on that section.
+      if (name === "settings" || name.indexOf("settings:") === 0) {
+        var wanted = name.indexOf(":") > 0 ? name.slice(name.indexOf(":") + 1) : ""
+        if (wanted !== "" && IslandSettings.SECTIONS.indexOf(wanted) === -1) return "invalid"
         root.refreshIcons()
+        root.settingsStart = wanted || "general"
         preferences.active = true
-        if (preferences.item) preferences.item.requestActivate()
+        if (preferences.item && wanted !== "") preferences.item.form.section = wanted
         return "ok"
       }
       if (!root.showPage(name)) return "invalid"
@@ -1614,12 +1832,17 @@ Item {
       var f = AgentModel.parseJson(payload)
       return f ? root.agentUpdate(f) : "invalid"
     }
+    // The same payload in a file under $XDG_RUNTIME_DIR/island-agent/, which
+    // is read and deleted; what scripts/agent-hook.sh uses so notification
+    // text never appears in a command line.
+    function agentFile(path: string): string { return root.readAgentFile(path) }
     function agents(): string {
       return JSON.stringify(root.cfg.agents ? AgentModel.listing(root.agentSessions, true) : [])
     }
   }
 
   Variants {
+    id: islandWindows
     model: Quickshell.screens
     IslandWindow {
       required property var modelData
