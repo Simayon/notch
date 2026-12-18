@@ -923,8 +923,9 @@ PanelWindow {
           onChosen: enterTimer.stop()
           island: win.island
           resting: win.mode === "closed" || win.lyricStrip
-          vertical: win.cornerStrip && win.droplet && win.island.cfg.cornerExpand === "list"
-          droplet: win.cornerStrip && win.droplet
+          // Keep the hovered strip's geometry stable while transient peeks hide it.
+          vertical: win.droplet && win.island.cfg.cornerExpand === "list"
+          droplet: win.droplet
         }
       }
 
