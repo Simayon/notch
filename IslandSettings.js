@@ -94,6 +94,79 @@ var SCHEMA = [
   { key: "agentStale", type: "int", min: 10, max: 480, step: 10, def: 120, section: "system" }
 ]
 
+// ---- How the settings page lays the schema out (nothing here is stored) ----
+
+// Nerd Font glyphs for the sidebar.
+var SECTION_ICONS = {
+  general: String.fromCodePoint(0xF0493), look: String.fromCodePoint(0xF03D8),
+  open: String.fromCodePoint(0xF0CFD), bar: String.fromCodePoint(0xF0379),
+  world: String.fromCodePoint(0xF059F), agenda: String.fromCodePoint(0xF00ED),
+  focus: String.fromCodePoint(0xF051B), notify: String.fromCodePoint(0xF009A),
+  system: String.fromCodePoint(0xF061A)
+}
+
+// Each section as titled cards. A key starting with "@" is a special block
+// the page draws itself (a live preview, the actions).
+var GROUPS = {
+  general: [
+    { id: "start", keys: ["language", "defaultPage"] },
+    { id: "media", keys: ["showMedia", "songText", "textAlign", "lyrics", "lyricsPeek", "openLyrics"] },
+    { id: "panel", keys: ["calendarFirst", "showTimer", "showDock"] }
+  ],
+  look: [
+    { id: "island", keys: ["openWidth", "floating", "blur", "animations", "motionStyle"] },
+    { id: "idle", keys: ["idleNotch", "idleIcon", "idleIconTint", "idleMotion"] },
+    { id: "strip", keys: ["statusStrip", "statusSurface", "statusOrder", "statusSpeed", "statusFullscreen", "lyricsSide"] },
+    { id: "corner", keys: ["cornerMode", "cornerLyrics", "cornerDroplet", "cornerStyle", "@cornerPreview"] }
+  ],
+  open: [
+    { id: "opening", keys: ["hoverOpen", "hoverDelay", "keyboard", "peekDuration"] },
+    { id: "clock", keys: ["clock", "clockClick", "anchor", "clockWidth"] }
+  ],
+  bar: [{ id: "bar", keys: ["toggles", "barClicks", "widgetIcon"] }],
+  world: [
+    { id: "time", keys: ["hour24", "cities"] },
+    { id: "weather", keys: ["weather", "units", "forecast"] }
+  ],
+  agenda: [
+    { id: "calendar", keys: ["weekStart", "icsSources", "icsRefresh"] },
+    { id: "reminders", keys: ["reminderLead", "agendaCommand"] }
+  ],
+  focus: [{ id: "timer", keys: ["focusMinutes", "breakMinutes", "longBreakMinutes", "longBreakEvery"] }],
+  notify: [
+    { id: "show", keys: ["notifyBody", "notifyBadge", "notifyPeekDuration", "notifyKeyboardIdle"] },
+    { id: "history", keys: ["notifyHistory", "notifyHistoryLimit"] },
+    { id: "previews", keys: ["statusPreview", "statusPrivate"] }
+  ],
+  system: [
+    { id: "takeover", keys: ["notifications", "osd"] },
+    { id: "indicators", keys: ["battery", "privacyDots", "privacyPeek"] },
+    { id: "agents", keys: ["agents", "agentPeek", "agentPeekDuration", "agentDot", "agentStale"] },
+    { id: "actions", keys: ["@systemActions"] }
+  ]
+}
+
+// A setting that only does something while another one is set: shown dimmed,
+// with a note, until then. value defaults to true.
+var NEEDS = {
+  statusSurface: { key: "statusStrip" }, statusOrder: { key: "statusStrip" },
+  statusSpeed: { key: "statusStrip" }, statusFullscreen: { key: "statusStrip" },
+  lyricsSide: { key: "statusStrip" }, cornerMode: { key: "statusStrip" },
+  cornerLyrics: { key: "cornerMode" }, cornerDroplet: { key: "cornerMode" },
+  cornerStyle: { key: "cornerDroplet" },
+  forecast: { key: "weather" }, units: { key: "weather" },
+  notifyHistoryLimit: { key: "notifyHistory" },
+  notifyBody: { key: "notifications", value: "island" }, notifyBadge: { key: "notifications", value: "island" },
+  notifyPeekDuration: { key: "notifications", value: "island" }, notifyKeyboardIdle: { key: "notifications", value: "island" },
+  notifyHistory: { key: "notifications", value: "island" },
+  agentPeek: { key: "agents" }, agentPeekDuration: { key: "agents" }, agentDot: { key: "agents" }, agentStale: { key: "agents" }
+}
+
+function needOf(key) {
+  var n = NEEDS[key]
+  return n ? { key: n.key, value: n.value === undefined ? true : n.value } : null
+}
+
 var ZONE_ID = /^[A-Za-z_]+(\/[A-Za-z0-9_+\-]+)*$/
 
 function spec(key) {

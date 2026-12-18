@@ -1003,29 +1003,25 @@ Item {
   // ------------------------------------------------------------- osd
 
   // The last OSD Omarchy asked for, shown as a peek instead of its own card.
+  // The section the settings window opens on.
+  property string settingsStart: "general"
   Loader {
     id: preferences
     active: false
     sourceComponent: FloatingWindow {
       visible: true
       title: "Notch Settings"
-      implicitWidth: 740
-      implicitHeight: 640
-      minimumSize: Qt.size(540, 400)
+      implicitWidth: 880
+      implicitHeight: 660
+      minimumSize: Qt.size(680, 440)
       color: IslandCommons.Color.bar.background
       onVisibleChanged: if (!visible) Qt.callLater(() => preferences.active = false)
-      Flickable {
+      property alias form: settingsForm
+      SettingsView {
+        id: settingsForm
         anchors.fill: parent
-        anchors.margins: 22
-        clip: true
-        contentHeight: form.height
-        contentWidth: width
-        SettingsView {
-          id: form
-          width: parent.width
-          island: root
-          onSectionChanged: parent.parent.contentY = 0
-        }
+        island: root
+        section: root.settingsStart
       }
     }
   }
@@ -1608,9 +1604,14 @@ Item {
     // Opens the island on one of its pages: home, focus, calendar,
     // notifications (when the island shows them), settings.
     function page(name: string): string {
-      if (name === "settings") {
+      // "settings" opens the window; "settings:look" opens it on that section.
+      if (name === "settings" || name.indexOf("settings:") === 0) {
+        var wanted = name.indexOf(":") > 0 ? name.slice(name.indexOf(":") + 1) : ""
+        if (wanted !== "" && IslandSettings.SECTIONS.indexOf(wanted) === -1) return "invalid"
         root.refreshIcons()
+        root.settingsStart = wanted || "general"
         preferences.active = true
+        if (preferences.item && wanted !== "") preferences.item.form.section = wanted
         return "ok"
       }
       if (!root.showPage(name)) return "invalid"
