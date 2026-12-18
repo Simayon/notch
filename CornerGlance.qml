@@ -41,23 +41,27 @@ Item {
   function px(v) { return Style.space(v) * scale }
   function fs(v) { return Math.round(v * scale) }
   readonly property bool showLabel: cfg.cornerLabel !== false
-  // The rings, outermost first.
+  // Rings, outermost first: the battery, optionally the timer/music and the
+  // volume, then one ring split in two halves (Wi-Fi above, Bluetooth below),
+  // with the unread count in the middle.
+  readonly property bool ringWifi: cfg.ringWifi !== false
+  readonly property bool ringBluetooth: cfg.ringBluetooth !== false
+  readonly property bool centreCount: cfg.ringCount !== false
   readonly property var ringKinds: {
     var k = []
     if (cfg.ringBattery !== false) k.push("battery")
-    if (cfg.ringActivity !== false) k.push("activity")
-    if (cfg.ringVolume !== false) k.push("volume")
-    if (cfg.ringBluetooth !== false) k.push("bluetooth")
+    if (cfg.ringActivity === true) k.push("activity")
+    if (cfg.ringVolume === true) k.push("volume")
+    if (ringWifi || ringBluetooth) k.push("link")
     return k
   }
-  readonly property bool wifiCentre: cfg.ringWifi !== false
   function ringValue(kind) {
     return kind === "battery" ? Math.max(0, battery) : kind === "volume" ? Math.max(0, volume)
-      : kind === "bluetooth" ? (bluetoothConnected ? 1 : 0) : (focusFrac >= 0 ? focusFrac : Math.max(0, media))
+      : (focusFrac >= 0 ? focusFrac : Math.max(0, media))
   }
   function ringColor(kind) {
     return kind === "battery" ? batteryColor : kind === "volume" ? Commons.Color.bar.text
-      : kind === "bluetooth" ? bluetoothBlue : (focusFrac >= 0 ? Commons.Color.warning : Commons.Color.accent)
+      : (focusFrac >= 0 ? Commons.Color.warning : Commons.Color.accent)
   }
 
   // What "smart" shows, most pressing first.
@@ -103,9 +107,8 @@ Item {
     : shownPrimary === "alerts" ? String(Math.min(unread, 99))
     : shownPrimary === "focus" ? fmt(island.timerRemaining)
     : shownPrimary === "battery" ? Math.round(battery * 100) + "%" : ""
-  // Rings: no battery text (the outer ring is the battery); opt-in count or timer.
-  readonly property string ringsLabel: cfg.ringLabel !== true ? "" : unread > 0 ? String(Math.min(unread, 99))
-    : focusFrac >= 0 ? fmt(island.timerRemaining) : ""
+  // Rings carry everything in the circle itself: no text beside it.
+  readonly property string ringsLabel: ""
 
   // ---- smart: an open circular gauge (Apple's accessory-circular shape): the
   // value on the ring and a glyph or the album art inside it, the value as a
@@ -182,35 +185,59 @@ Item {
             : root.shownPrimary === "battery" ? (root.charging ? "󰂄" : "󰁹") : "\u2022"
         }
       }
-      // rings: battery outside, timer (or track progress), volume, and a blue
-      // half ring for Bluetooth inside, with the Wi-Fi signal in the middle.
+      // rings: see ringKinds.
       Repeater {
         id: ringRepeater
         model: root.rings ? root.ringKinds : []
-        GlanceRing {
+        Item {
+          id: ringSlot
           required property string modelData
           required property int index
-          readonly property real hole: root.wifiCentre ? root.px(13) : root.px(3)
-          readonly property real stepR: Math.min(root.px(4), (root.gaugeSize / 2 - hole / 2) / Math.max(1, root.ringKinds.length))
+          readonly property real stepR: Math.min(root.px(4), (root.gaugeSize / 2 - root.px(8)) / Math.max(1, root.ringKinds.length))
+          readonly property real line: Math.max(root.px(1.6), Math.min(root.px(3), stepR - root.px(1.1)))
           anchors.centerIn: parent
           width: root.gaugeSize - 2 * stepR * index
           height: width
-          animate: root.animate
-          lineWidth: Math.max(root.px(1.6), Math.min(root.px(3), stepR - root.px(1.1)))
-          sweep: modelData === "bluetooth" ? 180 : 360
-          startAngle: modelData === "bluetooth" ? 180 : -90
-          fraction: root.ringValue(modelData)
-          color: root.ringColor(modelData)
+          GlanceRing {
+            anchors.fill: parent
+            visible: ringSlot.modelData !== "link"
+            animate: root.animate
+            lineWidth: ringSlot.line
+            fraction: ringSlot.modelData === "link" ? 0 : root.ringValue(ringSlot.modelData)
+            color: root.ringColor(ringSlot.modelData)
+          }
+          // Wi-Fi: the top half, lit while connected.
+          GlanceRing {
+            anchors.fill: parent
+            visible: ringSlot.modelData === "link" && root.ringWifi
+            animate: root.animate
+            lineWidth: ringSlot.line
+            sweep: 160; startAngle: 190
+            fraction: root.wifiOn ? 1 : 0
+            color: Commons.Color.bar.text
+          }
+          // Bluetooth: the bottom half, blue while a device is connected.
+          GlanceRing {
+            anchors.fill: parent
+            visible: ringSlot.modelData === "link" && root.ringBluetooth
+            animate: root.animate
+            lineWidth: ringSlot.line
+            sweep: 160; startAngle: 10
+            fraction: root.bluetoothConnected ? 1 : 0
+            color: root.bluetoothBlue
+          }
         }
       }
+      // The unread count in the middle; blank when there is nothing.
       Text {
-        visible: root.rings && root.wifiCentre
+        visible: root.rings && root.centreCount && root.unread > 0
         anchors.centerIn: parent
         textFormat: Text.PlainText
-        text: root.wifiGlyph
-        color: root.wifiOn ? Commons.Color.bar.text : Util.alpha(Commons.Color.bar.text, 0.45)
+        text: root.unread > 99 ? "99+" : String(root.unread)
+        color: Commons.Color.bar.text
         font.family: Style.font.family
-        font.pixelSize: Math.round(root.px(13))
+        font.bold: true
+        font.pixelSize: root.fs(root.unread > 9 ? Style.font.caption : Style.font.body)
       }
     }
     Text {

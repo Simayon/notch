@@ -91,18 +91,18 @@
       "cornerLyrics": "center",
       "cornerSize": "regular",
       "cornerLabel": true,
-      "ringLabel": false,
       "cornerHold": 400,
       "cornerMarginX": 0,
       "cornerMarginY": 0,
       "ringBattery": true,
-      "ringActivity": true,
-      "ringVolume": true,
+      "ringActivity": false,
+      "ringVolume": false,
       "ringBluetooth": true,
       "ringWifi": true,
       "statusBattery": "inside",
       "statusAlerts": "badge",
-      "weather": false
+      "weather": false,
+      "ringCount": true
     },
     "schema": [
       {
@@ -707,12 +707,6 @@
         "defaultValue": true
       },
       {
-        "key": "ringLabel",
-        "type": "boolean",
-        "label": "Count beside the rings",
-        "defaultValue": false
-      },
-      {
         "key": "cornerHold",
         "type": "integer",
         "label": "Stays open after you leave",
@@ -749,13 +743,13 @@
         "key": "ringActivity",
         "type": "boolean",
         "label": "Timer and music ring",
-        "defaultValue": true
+        "defaultValue": false
       },
       {
         "key": "ringVolume",
         "type": "boolean",
         "label": "Volume ring",
-        "defaultValue": true
+        "defaultValue": false
       },
       {
         "key": "ringBluetooth",
@@ -766,7 +760,7 @@
       {
         "key": "ringWifi",
         "type": "boolean",
-        "label": "Wi-Fi in the centre",
+        "label": "Wi-Fi half ring",
         "defaultValue": true
       },
       {
@@ -794,6 +788,12 @@
         "type": "boolean",
         "label": "Weather",
         "defaultValue": false
+      },
+      {
+        "key": "ringCount",
+        "type": "boolean",
+        "label": "Unread count in the centre",
+        "defaultValue": true
       }
     ]
   }
