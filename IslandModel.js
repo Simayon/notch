@@ -3,8 +3,8 @@
 
 // Prefer whatever is playing right now; otherwise the first player that has
 // a track loaded, so a paused song stays reachable.
-function pickPlayer(players) {
-  if (!players || players.length === 0) return null
+function pickPlayer(players, enabled) {
+  if (enabled === false || !players || players.length === 0) return null
   var withTrack = null
   for (var i = 0; i < players.length; i++) {
     var p = players[i]

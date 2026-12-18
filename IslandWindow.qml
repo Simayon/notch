@@ -32,7 +32,6 @@ PanelWindow {
       dripImpact: dockLens.feedEnabled && dockLens.feed.live && dockLens.feed.impactAge >= 0,
       fill: dockLens.visible ? dockLens.displayedFill : 0,
       bodyDepth: dockLens.visible ? dockLens.depthNow : 0, idleGauges: glance.visible && glance.rings && !dockLens.lensVisible,
-      testOption: expanded && openView?.testOptionVisible === true,
       cornerX: dockLens.x, cornerY: dockLens.y, ringX: lyricPill.x, ringY: lyricPill.y }
   }
 

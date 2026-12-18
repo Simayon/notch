@@ -41,7 +41,7 @@ install -Dm644 ~/.config/omarchy/plugins/simayon.notch/island-settings.desktop ~
 
 In **Settings → Look**, preview **Clock Notch** and **Corner Pill**, then select one to apply its settings together. **Undo layout change** restores the previous layout settings without touching other preferences. Pin Notch to a display by connector name, or keep **All displays**. If the selected display disconnects, Notch uses the first available connector by name and returns to the selected one when it reconnects.
 
-**Default glance** chooses what the Rings face shows between alerts. **Now Playing style** previews Album Sleeve and Compact without controlling playback. In **Focus**, drag or scroll the ruler to choose the duration. The **10-second test** lets you try the selected timer animation without changing your saved Focus duration.
+**Default glance** chooses what the Rings face shows between alerts. **Now Playing style** previews Album Sleeve and Compact without controlling playback. Turn off **Now playing** in **General** to hide media and lyrics across Notch without stopping playback. In **Focus**, drag or scroll the ruler to choose the duration.
 
 ## Download notifications
 

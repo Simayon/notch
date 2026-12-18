@@ -556,7 +556,9 @@ Item {
   // ------------------------------------------------------------- media
 
   readonly property var players: Mpris.players ? Mpris.players.values : []
-  readonly property var player: IslandModel.pickPlayer(players)
+  // The setting controls every live media surface, not just the Home card.
+  readonly property bool mediaEnabled: cfg.showMedia
+  readonly property var player: IslandModel.pickPlayer(players, mediaEnabled)
   readonly property bool hasMedia: !!player && !!(player.trackTitle || player.trackArtist)
   readonly property bool playing: !!player && player.playbackState === MprisPlaybackState.Playing
   readonly property string title: player ? (player.trackTitle || "") : ""
@@ -589,6 +591,15 @@ Item {
   }
 
   property string _lastTrackKey: ""
+  onMediaEnabledChanged: {
+    if (mediaEnabled) return
+    trackSettle.stop()
+    _lastTrackKey = ""
+    if (peeking && (peekReason === "track" || peekReason === "lyrics")) {
+      peekTimer.stop()
+      peeking = false
+    }
+  }
   onTitleChanged: trackSettle.restart()
   onArtistChanged: trackSettle.restart()
 
@@ -598,12 +609,18 @@ Item {
     id: trackSettle
     interval: 150
     onTriggered: {
+      if (!root.mediaEnabled || !root.hasMedia) {
+        root._lastTrackKey = ""
+        return
+      }
       var key = root.title + "\u0001" + root.artist
       if (key === root._lastTrackKey) return
       var first = root._lastTrackKey === ""
       root._lastTrackKey = key
-      if (!first) root.nudge()
-      if (!first && root.hasMedia) root.peek("track")
+      if (!first) {
+        root.nudge()
+        root.peek("track")
+      }
     }
   }
 
@@ -633,7 +650,6 @@ Item {
   readonly property int timerRounds: focusTimer.rounds
   readonly property bool timerRunning: focusTimer.running
   readonly property bool timerTest: focusTimer.testRun
-  readonly property string focusTestLabel: tr("testFocusDuration", FocusModel.testDurationMs / 1000)
   readonly property int timerRemaining: focusTimer.remaining
   readonly property int timerTotal: focusTimer.total
   readonly property bool timerActive: focusTimer.active
@@ -683,7 +699,7 @@ Item {
       }
       if (!cueQuiet && !shouldShowLensFinish && !centerCueKind)
         Quickshell.execDetached(["notify-send", "-a", "Island", "--", tr("focusDone"),
-          totalMs === FocusModel.testDurationMs ? focusTestLabel : tr("takeBreak", Math.round(timerTotal / 60))])
+          totalMs === FocusModel.testDurationMs ? "" : tr("takeBreak", Math.round(timerTotal / 60))])
       return
     }
     if (!cueQuiet || notificationsLive) Quickshell.execDetached(["notify-send", "-a", "Island", "--", tr("breakOver"), tr("readyAgain")])
@@ -1706,6 +1722,7 @@ Item {
     return true
   }
   function peek(reason, ms, eventId) {
+    if (!mediaEnabled && (reason === "track" || reason === "lyrics" || (reason === "ipc" && !timerActive))) return false
     if (!offerCue(reason, ms, eventId)) return false
     centerActive = false
     centerCueTimer.stop()
@@ -1772,6 +1789,7 @@ Item {
     }
     function state(): string {
       return JSON.stringify({ pinned: root.pinned, peeking: root.peeking, playing: root.playing,
+        mediaEnabled: root.mediaEnabled, hasMedia: root.hasMedia,
         idleNotch: root.idleNotch, idleIcon: root.cfg.idleIcon, idleMotion: root.cfg.idleMotion, hourMinute: root.hourMinute, dayMinute: root.dayMinute,
         idleFraction: Math.round(root.idleFraction * 1000) / 1000,
         title: root.title, position: Math.round(root.position), length: Math.round(root.length),
@@ -1797,7 +1815,7 @@ Item {
     function ping(): string { return "ok" }
     function focusLayout(): string {
       return JSON.stringify({ source: String(Qt.resolvedUrl("Service.qml")),
-        revision: "roadmap-focus-1", timerActive: root.timerActive,
+        revision: "media-toggle-1", timerActive: root.timerActive,
         monitor: root.cfg.monitor, monitorNames: root.monitorNames,
         monitorTargets: root.monitorTargets,
         canApplyLayout: root.canApplyLayout, centerCue: root.centerCueKind, activeDownloads: root.activeDownloads,

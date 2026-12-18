@@ -176,6 +176,8 @@ var GROUPS = {
 // A setting that only does something while another one is set: shown dimmed,
 // with a note, until then. value defaults to true.
 var NEEDS = {
+  mediaPreset: { key: "showMedia" }, songText: { key: "showMedia" }, textAlign: { key: "showMedia" },
+  lyrics: { key: "showMedia" }, lyricsPeek: { key: "showMedia" }, openLyrics: { key: "showMedia" },
   statusSurface: { key: "statusStrip" }, statusOrder: { key: "statusStrip" },
   statusSpeed: { key: "statusStrip" }, statusFullscreen: { key: "statusStrip" },
   lyricsSide: { key: "statusStrip" }, cornerMode: { key: "statusStrip" },

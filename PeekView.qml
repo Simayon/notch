@@ -25,7 +25,7 @@ Row {
     : island.peekReason === "downloadComplete" ? "download"
     : island.peekReason === "lyrics" && island.lyricsState === "synced" ? "lyrics"
     : island.peekReason === "timer" || (!island.hasMedia && island.timerActive) ? "timer"
-    : "media"
+    : island.hasMedia ? "media" : "idle"
   // Media and the lyrics glance both carry the cover and the equalizer.
   readonly property bool hasCover: kind === "media" || kind === "lyrics"
   readonly property bool showTimer: kind === "timer"
@@ -44,7 +44,7 @@ Row {
   readonly property string preview: island.cfg.statusPreview !== "custom" ? island.cfg.statusPreview
     : island.cfg.statusPrivate.split(",").some(name => name.trim() === note?.app) ? "icon" : "app"
   spacing: Style.spacing.lg
-  height: note ? notice.implicitHeight : Math.max(thumbSize, caption.implicitHeight)
+  height: note ? notice.implicitHeight : kind === "idle" ? 0 : Math.max(thumbSize, caption.implicitHeight)
   readonly property bool interactiveNote: !!note && preview === "normal" && (note.actions.length > 0 || note.reply)
 
   Loader {
@@ -82,7 +82,7 @@ Row {
     radius: Style.space(6)
     color: root.indicator ? "transparent" : Util.alpha(Commons.Color.bar.text, 0.08)
     clip: true
-    visible: root.kind !== "notification"
+    visible: root.kind !== "notification" && root.kind !== "idle"
 
     Image {
       anchors.fill: parent
@@ -163,7 +163,7 @@ Row {
       duration: Style.duration(140)
       easing.type: Easing.OutCubic
     }
-    visible: !root.note
+    visible: !root.note && root.kind !== "idle"
     width: root.hasCover ? Math.max(1, Math.min(Style.space(360), root.availableWidth - root.thumbSize - equalizer.implicitWidth - 2 * root.spacing - 2))
       : Math.min(root.osdLevel ? Math.max(implicitWidth, Style.space(44)) : implicitWidth, Style.space(root.kind === "notification" ? 360 : 320))
     wrapMode: root.hasCover ? Text.Wrap : Text.NoWrap

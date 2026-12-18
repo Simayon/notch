@@ -49,7 +49,8 @@ Item {
         font.bold: true
       }
       Text {
-        text: root.island.timerTest ? root.island.focusTestLabel : root.island.timerActive
+        visible: !root.island.timerTest
+        text: root.island.timerActive
           ? root.island.tr("minutes", Math.round(root.island.timerTotal / 60))
           : root.island.tr("scrollToChange")
         color: root.dimColor

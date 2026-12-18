@@ -426,7 +426,7 @@ Item {
                   height: item ? item.height : 0
                   sourceComponent: modelData === "@layoutSetup" ? layoutSetupComp
                     : (modelData === "@monitorSetup" || modelData === "monitor") ? monitorSetupComp
-                    : modelData === "@mediaPreview" ? mediaPreviewComp
+                    : modelData === "@mediaPreview" ? (root.island.cfg.showMedia ? mediaPreviewComp : null)
                     : modelData === "@cornerPreview" ? previewComp
                     : modelData === "@systemActions" ? actionsComp : rowComp
                   // Read by the loaded item through its parent (the loader).
