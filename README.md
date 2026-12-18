@@ -4,6 +4,12 @@ I started by trying to add a few features to [Island](https://github.com/thealej
 
 [Watch the 14-second QML demo with sample data](demo.mp4)
 
+![Now Playing preview with sample data](preview.png)
+
+## Requirements
+
+Designed for Omarchy with Hyprland, Quickshell, PipeWire, UPower, Bluetooth and MPRIS support. Uses Omarchy shell commands, Bash, coreutils, findutils, jq, timedatectl and Nerd Fonts. Laptop brightness needs brightnessctl and a writable backlight. Notification actions use libnotify and wl-clipboard. Optional lyrics and remote calendar feeds use curl. Agent hooks use jq and timeout.
+
 ## Install
 
 Use one Island service at a time. If you're switching from the original, back up your settings and remove it first. Both share the same shell commands.
