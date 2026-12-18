@@ -37,6 +37,7 @@ var SCHEMA = [
   { key: "cornerLyrics", type: "enum", options: ["center", "above"], def: "center", section: "corner" },
   { key: "cornerSize", type: "enum", options: ["small", "regular", "large"], def: "regular", section: "corner" },
   { key: "cornerLabel", type: "bool", def: true, section: "corner" },
+  { key: "cornerClick", type: "enum", options: ["panel", "notifications"], def: "panel", section: "corner" },
   { key: "cornerHold", type: "int", min: 0, max: 2000, step: 100, def: 400, section: "corner" },
   { key: "cornerMarginX", type: "int", min: 0, max: 80, step: 2, def: 0, section: "corner" },
   { key: "cornerMarginY", type: "int", min: 0, max: 80, step: 2, def: 0, section: "corner" },
@@ -135,7 +136,7 @@ var GROUPS = {
   ],
   corner: [
     { id: "cplace", keys: ["cornerLyrics", "cornerMarginX", "cornerMarginY"] },
-    { id: "cdroplet", keys: ["cornerDroplet", "cornerExpand", "cornerHold", "cornerSize"] },
+    { id: "cdroplet", keys: ["cornerDroplet", "cornerExpand", "cornerClick", "cornerHold", "cornerSize"] },
     { id: "cface", keys: ["cornerStyle", "cornerLabel", "@cornerPreview"] },
     { id: "crings", keys: ["ringBattery", "ringWifi", "ringBluetooth", "ringCount", "ringActivity", "ringVolume"] }
   ],
@@ -174,7 +175,7 @@ var NEEDS = {
   lyricsSide: { key: "statusStrip" }, cornerMode: { key: "statusStrip" },
   cornerLyrics: { key: "cornerMode" }, cornerDroplet: { key: "cornerMode" },
   cornerStyle: { key: "cornerDroplet" }, cornerExpand: { key: "cornerDroplet" },
-  cornerSize: { key: "cornerDroplet" }, cornerLabel: { key: "cornerStyle", value: "smart" }, cornerHold: { key: "cornerDroplet" },
+  cornerSize: { key: "cornerDroplet" }, cornerClick: { key: "cornerDroplet" }, cornerLabel: { key: "cornerStyle", value: "smart" }, cornerHold: { key: "cornerDroplet" },
   ringBattery: { key: "cornerStyle", value: "rings" }, ringActivity: { key: "cornerStyle", value: "rings" },
   ringVolume: { key: "cornerStyle", value: "rings" }, ringBluetooth: { key: "cornerStyle", value: "rings" },
   ringWifi: { key: "cornerStyle", value: "rings" }, ringCount: { key: "cornerStyle", value: "rings" },

@@ -102,7 +102,8 @@
       "statusBattery": "inside",
       "statusAlerts": "badge",
       "weather": false,
-      "ringCount": true
+      "ringCount": true,
+      "cornerClick": "panel"
     },
     "schema": [
       {
@@ -794,6 +795,16 @@
         "type": "boolean",
         "label": "Unread count in the centre",
         "defaultValue": true
+      },
+      {
+        "key": "cornerClick",
+        "type": "enum",
+        "label": "Clicking an icon",
+        "options": [
+          "panel",
+          "notifications"
+        ],
+        "defaultValue": "panel"
       }
     ]
   }

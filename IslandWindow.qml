@@ -554,6 +554,15 @@ PanelWindow {
         if (hovered) { holdTimer.stop(); lyricPill.hoverHold = true } else holdTimer.restart()
       }
     }
+    // The droplet itself: a click opens the notifications at the corner.
+    TapHandler {
+      enabled: win.droplet && win.cornerStrip
+      gesturePolicy: TapHandler.WithinBounds
+      onTapped: {
+        win.island.openAnchor = "corner"
+        win.island.openOn("notifications")
+      }
+    }
     Timer { id: holdTimer; interval: win.island.cfg.cornerHold ?? 400; onTriggered: lyricPill.hoverHold = false }
     // One continuous morph: 0 is the droplet, 1 the full pill. Size, corner
     // roundness and both faces all follow this single value, so the droplet
@@ -755,6 +764,7 @@ PanelWindow {
           island: win.island
           resting: win.mode === "closed" || win.lyricStrip
           vertical: win.cornerStrip && win.droplet && win.island.cfg.cornerExpand === "list"
+          droplet: win.cornerStrip && win.droplet
         }
       }
 

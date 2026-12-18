@@ -15,8 +15,13 @@ Grid {
   required property var island
   required property bool resting
   readonly property var cfg: island.cfg
-  readonly property var order: cfg.statusOrder.slice(0, 256).split(/\s+/).filter((s, i, a) =>
+  readonly property var configuredOrder: cfg.statusOrder.slice(0, 256).split(/\s+/).filter((s, i, a) =>
     /^(wifi|speed|bluetooth|clock|alerts|volume|caps|battery)$/.test(s) && a.indexOf(s) === i)
+  // In the corner droplet the battery comes second to last and the
+  // notifications last, whatever the configured order.
+  readonly property var order: !droplet ? configuredOrder
+    : configuredOrder.filter(s => s !== "battery" && s !== "alerts")
+      .concat(configuredOrder.includes("battery") ? ["battery"] : [], configuredOrder.includes("alerts") ? ["alerts"] : [])
   readonly property color ink: cfg.statusSurface === "black" ? "white" : Commons.Color.bar.text
   readonly property var devices: Networking.devices?.values ?? []
   readonly property var wifi: devices.find(d => d.type === DeviceType.Wifi && d.connected)
@@ -30,16 +35,20 @@ Grid {
   readonly property int level: battery?.isPresent ? Math.round(100 * battery.percentage) : -1
   readonly property bool charging: battery?.state === UPowerDeviceState.Charging
   readonly property bool motion: island.animate && cfg.motionStyle !== "minimal" && resting && Style.duration(250) > 0
-  // Each slot owns half its gap so a radio can enter without a spacing jump.
-  spacing: 0
+  // Each slot owns half its gap so a radio can enter without a spacing jump
+  // (no Grid spacing; the open droplet sets its own below).
   // Stacked top to bottom (the corner drop-down list) instead of in a row.
   property bool vertical: false
+  // In the corner droplet a click opens the notifications, wherever it lands.
+  property bool droplet: false
   columns: vertical ? 1 : Math.max(1, order.length)
   horizontalItemAlignment: Grid.AlignHCenter
   verticalItemAlignment: Grid.AlignVCenter
   // A stacked list gets even gaps and one icon cell, so the rows line up.
-  rowSpacing: vertical ? Style.space(7) : 0
-  readonly property real cell: Style.space(22)
+  // In the open droplet every icon sits in its own equal cell, evenly spaced.
+  rowSpacing: vertical ? Style.space(8) : 0
+  columnSpacing: droplet && !vertical ? Style.space(6) : 0
+  readonly property real cell: Style.space(24)
 
   required property bool nearby
   signal chosen()
@@ -133,9 +142,26 @@ Grid {
 
   Repeater {
     model: strip.order
-    delegate: Row {
-      id: slot
+    delegate: Item {
+      id: wrap
       required property string modelData
+      width: strip.droplet ? Math.max(slot.width, strip.cell) : slot.width
+      height: strip.droplet ? Math.max(slot.height, strip.cell) : slot.height
+      visible: slot.reveal > 0
+      // Hovering an icon lights it, so it reads as clickable.
+      HoverHandler { id: slotHover; cursorShape: Qt.PointingHandCursor }
+      Rectangle {
+        anchors.fill: parent
+        anchors.margins: -Style.space(4)
+        radius: Style.space(9)
+        color: Util.alpha(strip.ink, 0.18)
+        opacity: slotHover.hovered ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: Style.duration(110) } }
+      }
+      Row {
+      id: slot
+      anchors.centerIn: parent
+      readonly property string modelData: wrap.modelData
       readonly property bool radio: modelData === "bluetooth"
       readonly property bool variable: radio || modelData === "speed" || modelData === "caps"
       readonly property string value: strip.label(modelData)
@@ -172,6 +198,11 @@ Grid {
         gesturePolicy: TapHandler.WithinBounds
         onTapped: {
           strip.chosen()
+          if (strip.droplet && strip.cfg.cornerClick !== "panel") {
+            strip.island.openAnchor = "corner"
+            strip.island.openOn("notifications")
+            return
+          }
           const key = slot.modelData
           const panel = ({ wifi: "network", speed: "network", bluetooth: "bluetooth", volume: "audio", battery: "power" })[key]
           if (panel && strip.island.isOnBar("omarchy." + panel))
@@ -280,6 +311,7 @@ Grid {
         NumberAnimation { to: 1; duration: Style.duration(280); easing.type: Easing.InOutSine }
         onRunningChanged: if (!running) slot.opacity = 1
       }
+    }
     }
   }
 }
