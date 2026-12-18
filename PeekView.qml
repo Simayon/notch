@@ -30,9 +30,8 @@ Row {
   readonly property bool showTimer: kind === "timer"
   readonly property bool indicator: kind === "osd" || kind === "battery" || kind === "agenda" || kind === "privacy" || kind === "agent"
   readonly property bool osdLevel: kind === "osd" && island.osd.hasProgress
-  readonly property bool activity: !!note?.hasProgress && preview !== "icon"
-  readonly property bool showBar: activity || (kind === "osd" ? island.osd.hasProgress : kind === "battery")
-  readonly property real level: activity ? note.progress / 100 : kind === "osd" ? island.osd.progress
+  readonly property bool showBar: osdLevel || kind === "battery"
+  readonly property real level: kind === "osd" ? island.osd.progress
     : kind === "battery" ? island.batteryLevel / 100 : 0
   readonly property bool batteryLow: (kind === "battery" && island.batteryNote === "batteryLow")
     || (kind === "notification" && note.urgency === 2)
@@ -43,31 +42,27 @@ Row {
 
   readonly property string preview: island.cfg.statusPreview !== "custom" ? island.cfg.statusPreview
     : island.cfg.statusPrivate.split(",").some(name => name.trim() === note?.app) ? "icon" : "app"
-  readonly property string noteText: !note || preview === "icon" ? ""
-    : preview === "app" ? note.app
-    : (note.summary || note.app) + (island.cfg.notifyBody && note.body
-      ? "  ·  " + note.body.replace(/\s*\n\s*/g, "  ") : "")
-
   spacing: Style.spacing.lg
-  height: Math.max(thumbSize, caption.implicitHeight)
+  height: note ? notice.implicitHeight : Math.max(thumbSize, caption.implicitHeight)
+  readonly property bool interactiveNote: !!note && preview === "normal" && (note.actions.length > 0 || note.reply)
 
-  // A new notification slides in from just above, short and light.
-  property real enter: 1
-  readonly property string activeKey: note?.key || ""
-  onActiveKeyChanged: if (note && island.animate) { enter = 0; enterAnim.restart() }
-  Component.onCompleted: if (note && island.animate) { enter = 0; enterAnim.restart() }
-  NumberAnimation { id: enterAnim; target: root; property: "enter"; to: 1; duration: Style.duration(165); easing.type: Easing.Bezier; easing.bezierCurve: [0.18, 0.86, 0.26, 1, 1, 1] }
-  opacity: kind === "notification" ? enter : 1
-  transform: [
-    Translate { y: root.kind === "notification" ? (1 - root.enter) * -Style.space(6) : 0 },
-    Scale {
-      origin.x: root.width / 2
-      yScale: root.note ? 0.95 + 0.05 * root.enter : 1
+  Loader {
+    id: notice
+    active: !!root.note
+    visible: active
+    sourceComponent: NotificationPeek {
+      island: root.island
+      entry: root.note
+      preview: root.preview
+      more: root.more
+      room: root.availableWidth
     }
-  ]
+  }
 
   Rectangle {
     anchors.verticalCenter: parent.verticalCenter
+    scale: root.kind === "battery" && root.batteryLow ? 1.1 : 1
+    Behavior on scale { NumberAnimation { duration: root.island.animate ? Style.duration(195) : 0; easing.type: Easing.OutCubic } }
     width: root.thumbSize
     height: root.thumbSize
     radius: Style.space(6)
@@ -86,8 +81,7 @@ Row {
     Glyph {
       anchors.centerIn: parent
       visible: !root.hasCover || root.island.artUrl === ""
-      text: root.kind === "notification" ? root.noteText
-      : root.kind === "osd" ? root.island.osd.icon
+      text: root.kind === "osd" ? root.island.osd.icon
         : root.kind === "battery" ? IslandModel.batteryIcon(root.island.batteryLevel, root.island.charging)
         : root.kind === "agenda" ? "󰃰"
         : root.kind === "privacy" ? (root.island.cameraInUse ? "󰄀" : "󰍬")
@@ -101,13 +95,6 @@ Row {
       font.family: Style.font.family
       font.pixelSize: Style.font.icon
     }
-  }
-
-  NotificationIcon {
-    anchors.verticalCenter: parent.verticalCenter
-    visible: root.kind === "notification"
-    row: root.note
-    size: root.thumbSize
   }
 
   // Volume, brightness and battery level. The fill glides between presses
@@ -139,7 +126,7 @@ Row {
       radius: height / 2
       color: root.batteryLow ? Commons.Color.urgent : Commons.Color.accent
       Behavior on width {
-        enabled: (root.activity || root.kind === "battery") && root.island.animate && Style.duration(1) > 0
+        enabled: root.kind === "battery" && root.island.animate && Style.duration(1) > 0
         NumberAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic }
       }
     }
@@ -158,15 +145,13 @@ Row {
       duration: Style.duration(165)
       easing.type: Easing.OutCubic
     }
-    visible: !root.note || root.preview !== "icon"
-    width: root.activity ? Style.space(126) : root.hasCover ? Math.max(1, Math.min(Style.space(360), root.availableWidth - root.thumbSize - equalizer.implicitWidth - 2 * root.spacing - 2))
+    visible: !root.note
+    width: root.hasCover ? Math.max(1, Math.min(Style.space(360), root.availableWidth - root.thumbSize - equalizer.implicitWidth - 2 * root.spacing - 2))
       : Math.min(root.osdLevel ? Math.max(implicitWidth, Style.space(44)) : implicitWidth, Style.space(root.kind === "notification" ? 360 : 320))
     wrapMode: root.hasCover ? Text.Wrap : Text.NoWrap
     elide: root.hasCover ? Text.ElideNone : Text.ElideRight
     textFormat: Text.PlainText
-    text: root.activity ? root.note.progress + "%  " + root.noteText
-      : root.kind === "notification" ? root.noteText
-      : root.kind === "osd" ? (root.island.osd.hasProgress ? root.island.osd.label : root.island.osd.message)
+    text: root.kind === "osd" ? (root.island.osd.hasProgress ? root.island.osd.label : root.island.osd.message)
       : root.kind === "battery" ? root.island.tr(root.island.batteryNote) + "  " + root.island.batteryLevel + "%"
       : root.kind === "privacy" ? root.island.privacyLabel
       : root.kind === "agent" ? root.island.agentLabel
@@ -182,16 +167,6 @@ Row {
     font.pixelSize: Style.font.body
     font.bold: true
     font.features: { "tnum": 1 }
-  }
-
-  Text {
-    anchors.verticalCenter: parent.verticalCenter
-    visible: root.more > 0
-    text: root.island.tr("nt_more", root.more)
-    color: Util.alpha(Commons.Color.bar.text, 0.6)
-    font.family: Style.font.family
-    font.pixelSize: Style.font.caption
-    font.bold: true
   }
 
   Equalizer {

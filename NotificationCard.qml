@@ -18,6 +18,7 @@ Rectangle {
   property bool expanded: false
 
   readonly property var notify: island.notify
+  readonly property var latest: notify?.updates?.[row.key] || row
   readonly property bool critical: row.urgency === NM.CRITICAL
   // Its own action or command, else (also for earlier ones) the sender's
   // window, site or link.
@@ -110,7 +111,7 @@ Rectangle {
           maximumLineCount: 2
           wrapMode: Text.Wrap
           textFormat: Text.PlainText
-          text: card.row.summary
+          text: card.latest.summary
           color: card.critical && card.row.live ? Commons.Color.urgent : card.textColor
           font.family: Style.font.family
           font.pixelSize: Style.font.bodySmall
@@ -125,45 +126,18 @@ Rectangle {
         elide: Text.ElideRight
         maximumLineCount: card.expanded ? 40 : (card.row.live ? 3 : 1)
         textFormat: Text.PlainText
-        text: card.row.body
+        text: card.latest.body
         color: card.dimColor
         font.family: Style.font.family
         font.pixelSize: Style.font.bodySmall
       }
 
-      // Desktop progress notifications (integer `value` hint)
-      // stay in the live group and get a clear percentage fill.
-      Row {
+      ActivityMeter {
         width: parent.width
-        visible: card.row.live && !!card.row.hasProgress
-        spacing: Style.spacing.sm
-        Item {
-          width: parent.width - progressLabel.implicitWidth - parent.spacing
-          height: Style.space(6)
-          anchors.verticalCenter: parent.verticalCenter
-          Rectangle {
-            anchors.fill: parent
-            radius: height / 2
-            color: Util.alpha(card.textColor, 0.16)
-          }
-          Rectangle {
-            width: parent.width * Math.max(0, Math.min(1, card.row.progress / 100))
-            height: parent.height
-            radius: height / 2
-            color: Commons.Color.accent
-            Behavior on width { NumberAnimation { duration: card.island.animate ? Style.duration(220) : 0; easing.type: Easing.OutCubic } }
-          }
-        }
-        Text {
-          id: progressLabel
-          textFormat: Text.PlainText
-          text: (card.row.progress || 0) + "%"
-          color: card.dimColor
-          font.family: Style.font.family
-          font.pixelSize: Style.font.caption
-          font.features: { "tnum": 1 }
-          anchors.verticalCenter: parent.verticalCenter
-        }
+        visible: card.row.live && !!card.latest.hasProgress
+        percent: card.latest.progress || 0
+        animate: card.island.animate
+        activityKey: card.row.key
       }
 
       Flow {

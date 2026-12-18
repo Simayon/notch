@@ -79,6 +79,8 @@ Item {
     n.closed.connect(function() { svc.closedByServer(key) })
     n.summaryChanged.connect(function() { svc.changedSoon(key) })
     n.hintsChanged.connect(function() { svc.changedSoon(key) })
+    n.actionsChanged.connect(function() { svc.changedSoon(key) })
+    n.imageChanged.connect(function() { svc.changedSoon(key) })
     n.bodyChanged.connect(function() { svc.changedSoon(key) })
     arrive(row)
     trimLive()
@@ -113,13 +115,39 @@ Item {
         var n = svc.refs[keys[i]]
         var old = svc.rowFor(keys[i])
         if (!n || !old) continue
-        svc.arrive(NM.refreshed(old, NM.snapshot(n, keys[i], Date.now())))
+        var fresh = NM.refreshed(old, NM.snapshot(n, keys[i], Date.now()))
+        if (old.hasProgress && fresh.hasProgress) {
+          // Keep the list delegates, read state and scroll position during a
+          // transfer. Publish the final row once, even for hint-only updates.
+          fresh.time = old.time
+          fresh.read = old.read
+          if (fresh.progress < 100) {
+            svc.updates = Object.assign({}, svc.updates, { [old.key]: fresh })
+          } else {
+            svc.dropUpdate(old.key)
+            svc.patch(old.key, fresh)
+          }
+          if (svc.current?.key === old.key) {
+            svc.current = fresh
+            svc.island.peek("notification", NM.peekFor(fresh, svc.cfg.notifyPeekDuration))
+          } else if (!svc.current && !svc.island.isOpen && !fresh.read
+                     && (!svc.doNotDisturb || NM.bypassesQuiet(fresh))) svc.enqueue(fresh)
+        } else {
+          svc.dropUpdate(old.key)
+          svc.arrive(fresh)
+        }
       }
     }
   }
 
   // ---------------------------------------------------------------- rows
 
+  property var updates: ({})
+  function dropUpdate(key) {
+    if (!updates[key]) return
+    delete updates[key]
+    updatesChanged()
+  }
   function rowFor(key) {
     for (var i = 0; i < rows.length; i++) if (rows[i].key === key) return rows[i]
     return null
@@ -141,12 +169,14 @@ Item {
   // Keep expired or sender-closed rows unless the user removed them.
   function closedByServer(key) {
     if (!refs[key]) return
+    var lastUpdate = updates[key]
+    dropUpdate(key)
     delete refs[key]
     queue = queue.filter(k => k !== key)
     if (current && current.key === key && island.peekReason === "notification") island.peeking = false
     var r = rowFor(key)
     if (!r) return
-    patch(key, { live: false, actions: [], hasDefault: false, execArgv: null, reply: false,
+    patch(key, { progress: lastUpdate?.progress ?? r.progress, body: lastUpdate?.body ?? r.body, live: false, actions: [], hasDefault: false, execArgv: null, reply: false,
       image: r.image.indexOf("image://qsimage/") === 0 ? "" : r.image })
   }
 
@@ -339,7 +369,14 @@ Item {
       return
     }
     queue = queue.filter(key => key !== row.key)
-    if (current && NM.groupKey(current) === NM.groupKey(row) &&row.time - current.time < 3000 && island.peekReason === "notification") {
+    if (current?.hasProgress && !row.hasProgress && current.urgency !== NM.CRITICAL) {
+      if (current.progress < 100) queue = queue.concat([current.key])
+      current = row
+      burst = 0
+      island.peek("notification", NM.peekFor(row, cfg.notifyPeekDuration))
+      return
+    }
+    if (current && !current.hasProgress && !row.hasProgress && NM.groupKey(current) === NM.groupKey(row) &&row.time - current.time < 3000 && island.peekReason === "notification") {
       burst++
       current = row
       island.peek("notification", NM.peekFor(row, cfg.notifyPeekDuration))
@@ -354,9 +391,9 @@ Item {
       queue = queue.slice(1)
       var r = rowFor(key)
       if (!r || !r.live || r.read || (doNotDisturb && !NM.bypassesQuiet(r))) continue
-      current = r
+      current = updates[key] || r
       burst = 0
-      island.peek("notification", NM.peekFor(r, cfg.notifyPeekDuration))
+      island.peek("notification", NM.peekFor(current, cfg.notifyPeekDuration))
       return
     }
     current = null

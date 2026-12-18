@@ -52,7 +52,8 @@ Rectangle {
   Glyph {
     anchors.centerIn: parent
     visible: image.status !== Image.Ready
-    text: root.critical ? "󰀦" : "󰂚"
+    text: root.row?.motif === "bluetooth" ? "󰂯" : root.row?.motif === "battery" ? "󰂃"
+      : root.critical ? "󰀦" : "󰂚"
     color: root.critical ? Commons.Color.urgent : Commons.Color.accent
     font.family: Style.font.family
     font.pixelSize: Math.round(root.size * 0.55)

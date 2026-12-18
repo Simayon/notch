@@ -352,6 +352,7 @@ PanelWindow {
       } else if (hovered) {
         leaveTimer.stop()
         win.island.refreshAnchors()
+        if (win.peeking && win.peekView?.interactiveNote) return
         if (win.peeking) {
           // Reaching for a notification's glance opens its page.
           if (win.island.peekReason === "notification" && win.island.pages.indexOf("notifications") >= 0)

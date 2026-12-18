@@ -46,6 +46,7 @@ Rectangle {
     Text {
       visible: pill.label !== ""
       anchors.verticalCenter: parent.verticalCenter
+      textFormat: Text.PlainText
       text: pill.label
       color: pill.textColor
       font.family: Style.font.family

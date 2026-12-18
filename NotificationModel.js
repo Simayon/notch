@@ -299,8 +299,8 @@ function snapshot(n, key, now) {
   // notifications so they can render as live activities in the Island.
   var rawProgress = hint(n, "value")
   var progressValue = rawProgress === undefined || rawProgress === null ? NaN : Number(rawProgress)
-  var activity = [app, summary, body, hint(n, "category")].join(" ")
-  var hasProgress = /download|install|transfer|packagekit|flatpak|pacman/i.test(activity)
+  var activity = [app, summary, n.appIcon, hint(n, "category")].join(" ")
+  var hasProgress = !/^(volume|brightness|audio-volume)/i.test(str(n.appIcon))
     && /^\d{1,3}$/.test(str(rawProgress)) && isFinite(progressValue) && progressValue >= 0 && progressValue <= 100
   var image = str(n.image)
   // A picture handed over the bus only lives as long as the notification.
@@ -323,6 +323,8 @@ function snapshot(n, key, now) {
     image: image,
     summary: summary,
     body: body,
+    motif: /bluetooth/i.test(activity) ? "bluetooth"
+      : /battery.*(low|empty|caution|critical)|(low|critical).*battery/i.test(activity) ? "battery" : "",
     hasProgress: hasProgress,
     progress: hasProgress ? Math.round(progressValue) : 0,
     link: Sec.firstLink(rawBody),

@@ -1507,6 +1507,7 @@ Item {
   onAgentsWaitingChanged: if (agentsWaiting) nudge()
 
   // ms overrides how long the peek stays; 0 keeps it until closed.
+  property int actionHovers: 0
   function peek(reason, ms) {
     if (!peeking) refreshAnchors()
     peekReason = reason || ""
@@ -1519,7 +1520,10 @@ Item {
   Timer {
     id: peekTimer
     interval: root.peekDuration
-    onTriggered: root.peeking = false
+    onTriggered: {
+      if (root.peekReason === "notification" && root.actionHovers > 0) restart()
+      else root.peeking = false
+    }
   }
 
   IpcHandler {
