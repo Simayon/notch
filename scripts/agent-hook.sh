@@ -103,9 +103,15 @@ runtime=${XDG_RUNTIME_DIR:-}
 dir="$runtime/island-agent"
 umask 077
 mkdir -p -m 700 -- "$dir" 2>/dev/null || exit 0
+# Files the island never picked up (a killed hook, a stopped shell) don't linger.
+find "$dir" -maxdepth 1 -type f -name 'msg.*' -mmin +10 -delete 2>/dev/null || true
 file=$(mktemp "$dir/msg.XXXXXX" 2>/dev/null) || exit 0
 printf '%s' "$message" >"$file"
-if ! timeout 3 omarchy-shell -q island agentFile "$file" >/dev/null 2>&1; then
+# Delete only on a definite failure. On a timeout (124) the island may still
+# be about to read the file, and it deletes the file itself once it has.
+status=0
+timeout 3 omarchy-shell -q island agentFile "$file" >/dev/null 2>&1 || status=$?
+if (( status != 0 && status != 124 )); then
   rm -f -- "$file"
 fi
 exit 0

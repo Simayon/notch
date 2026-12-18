@@ -28,9 +28,12 @@ Item {
   readonly property string primary: media >= 0 && island.artUrl !== "" ? "media"
     : unread > 0 ? "alerts" : focusFrac >= 0 ? "focus" : battery >= 0 ? "battery" : "none"
 
-  readonly property real face: Style.space(look === "rings" ? 42 : 46)
-  implicitWidth: look === "dashboard" ? chips.implicitWidth + Style.space(18) : face
-  implicitHeight: look === "dashboard" ? Style.space(30) : face
+  // Capsule: a small gauge (or three rings) on the left, a short label on the right.
+  readonly property real pad: Style.space(10)
+  readonly property real gaugeSize: Style.space(30)
+  implicitWidth: look === "dashboard" ? chips.implicitWidth + Style.space(18)
+    : pad + gaugeSize + (labelText.text !== "" ? Style.space(6) + labelText.implicitWidth : 0) + pad
+  implicitHeight: look === "dashboard" ? Style.space(30) : Style.space(38)
   width: implicitWidth
   height: implicitHeight
 
@@ -48,88 +51,131 @@ Item {
     return m >= 1 ? m + "m" : seconds + "s"
   }
 
+  function clock(seconds) {
+    var s = Math.max(0, Math.floor(seconds || 0))
+    return Math.floor(s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60)
+  }
+  readonly property string smartLabel: shownPrimary === "media" ? "-" + clock((island.length || 0) - (island.position || 0))
+    : shownPrimary === "alerts" ? String(Math.min(unread, 99))
+    : shownPrimary === "focus" ? fmt(island.timerRemaining)
+    : shownPrimary === "battery" ? Math.round(battery * 100) + "%" : ""
+  readonly property string ringsLabel: unread > 0 ? String(Math.min(unread, 99))
+    : battery >= 0 ? Math.round(battery * 100) + "%" : ""
+
   // ---- smart: an open circular gauge (Apple's accessory-circular shape): the
-  // value on the ring, a glyph in the middle and a short label in the gap.
-  // The content cross-fades when what matters changes.
+  // value on the ring and a glyph or the album art inside it, the value as a
+  // label beside it. The content cross-fades when what matters changes.
   property string shownPrimary: "none"
   onPrimaryChanged: swap.restart()
-  Component.onCompleted: shownPrimary = primary
+  Component.onCompleted: {
+    shownPrimary = primary
+    // The change handler can miss the initial value (created mid-song).
+    if (island && wantsPosition && !counted) { counted = true; island.positionWanted += 1 }
+  }
   SequentialAnimation {
     id: swap
     NumberAnimation { target: smartFace; property: "opacity"; to: 0; duration: root.animate ? Style.duration(150) : 0; easing.type: Easing.InCubic }
     ScriptAction { script: root.shownPrimary = root.primary }
     NumberAnimation { target: smartFace; property: "opacity"; to: 1; duration: root.animate ? Style.duration(260) : 0; easing.type: Easing.OutCubic }
   }
+
   Item {
+    id: capsule
     anchors.fill: parent
-    visible: root.look === "smart"
-    GlanceRing {
-      anchors.fill: parent
-      animate: root.animate
-      sweep: 270; startAngle: 135
-      lineWidth: Style.space(4)
-      fraction: root.shownPrimary === "media" ? root.media : root.shownPrimary === "focus" ? root.focusFrac
-        : root.shownPrimary === "battery" ? root.battery : root.shownPrimary === "alerts" ? 1 : 0
-      color: root.shownPrimary === "battery" ? root.batteryColor : Commons.Color.accent
-    }
+    visible: root.look !== "dashboard"
     Item {
-      id: smartFace
-      anchors.fill: parent
+      id: gauge
+      x: root.pad
+      anchors.verticalCenter: parent.verticalCenter
+      width: root.gaugeSize; height: width
+      // smart
+      GlanceRing {
+        anchors.fill: parent
+        visible: root.look === "smart"
+        animate: root.animate
+        sweep: 270; startAngle: 135
+        lineWidth: Style.space(3)
+        fraction: root.shownPrimary === "media" ? root.media : root.shownPrimary === "focus" ? root.focusFrac
+          : root.shownPrimary === "battery" ? root.battery : root.shownPrimary === "alerts" ? 1 : 0
+        color: root.shownPrimary === "battery" ? root.batteryColor : Commons.Color.accent
+      }
       Item {
-        id: art
-        visible: root.shownPrimary === "media"
-        anchors.centerIn: parent
-        width: parent.width - Style.space(16); height: width
-        Image {
-          id: cover
-          anchors.fill: parent
-          source: root.shownPrimary === "media" ? root.island.artUrl : ""
-          sourceSize: Qt.size(width * 2, height * 2)
-          fillMode: Image.PreserveAspectCrop
-          visible: false
-          asynchronous: true
-        }
+        id: smartFace
+        anchors.fill: parent
+        visible: root.look === "smart"
         Item {
-          id: artMask
-          anchors.fill: parent
-          layer.enabled: true
-          visible: false
-          Rectangle { anchors.fill: parent; radius: width / 2 }
+          id: art
+          visible: root.shownPrimary === "media"
+          anchors.centerIn: parent
+          width: parent.width - Style.space(10); height: width
+          Image {
+            id: cover
+            anchors.fill: parent
+            source: root.shownPrimary === "media" ? root.island.artUrl : ""
+            sourceSize: Qt.size(width * 2, height * 2)
+            fillMode: Image.PreserveAspectCrop
+            visible: false
+            asynchronous: true
+          }
+          Item {
+            id: artMask
+            anchors.fill: parent
+            layer.enabled: true
+            visible: false
+            Rectangle { anchors.fill: parent; radius: width / 2 }
+          }
+          MultiEffect { anchors.fill: parent; source: cover; maskEnabled: true; maskSource: artMask }
         }
-        MultiEffect { anchors.fill: parent; source: cover; maskEnabled: true; maskSource: artMask }
+        Text {
+          visible: root.shownPrimary !== "media"
+          anchors.centerIn: parent
+          textFormat: Text.PlainText
+          color: root.shownPrimary === "battery" ? root.batteryColor : Commons.Color.bar.text
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+          text: root.shownPrimary === "alerts" ? "󰂚" : root.shownPrimary === "focus" ? "󰔛"
+            : root.shownPrimary === "battery" ? (root.charging ? "󰂄" : "󰁹") : "\u2022"
+        }
       }
-      Text {
-        id: glyph
-        visible: root.shownPrimary !== "media"
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: parent.height * 0.5 - height * 0.62
-        textFormat: Text.PlainText
-        color: root.shownPrimary === "battery" ? root.batteryColor : Commons.Color.bar.text
-        font.family: Style.font.family
-        font.pixelSize: Style.font.title
-        text: root.shownPrimary === "alerts" ? "󰂚" : root.shownPrimary === "focus" ? "󰔛"
-          : root.shownPrimary === "battery" ? (root.charging ? "󰂄" : "󰁹") : ""
+      // rings: battery outside, timer (or track progress) in the middle, volume inside
+      GlanceRing {
+        anchors.fill: parent
+        visible: root.look === "rings"
+        animate: root.animate
+        lineWidth: Style.space(3)
+        fraction: Math.max(0, root.battery)
+        color: root.batteryColor
       }
-      Text {
-        visible: root.shownPrimary !== "media" && root.shownPrimary !== "none"
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: Style.space(1)
-        textFormat: Text.PlainText
-        color: Commons.Color.bar.text
-        font.family: Style.font.family
-        font.bold: true
-        font.pixelSize: Style.font.bodySmall
-        text: root.shownPrimary === "alerts" ? String(Math.min(root.unread, 99))
-          : root.shownPrimary === "focus" ? root.fmt(root.island.timerRemaining)
-          : Math.round(root.battery * 100) + "%"
-      }
-      Rectangle {
-        visible: root.shownPrimary === "none"
+      GlanceRing {
         anchors.centerIn: parent
-        width: Style.space(8); height: width; radius: width / 2
-        color: Util.alpha(Commons.Color.bar.text, 0.6)
+        visible: root.look === "rings"
+        width: parent.width - Style.space(8); height: width
+        animate: root.animate
+        lineWidth: Style.space(3)
+        fraction: root.focusFrac >= 0 ? root.focusFrac : Math.max(0, root.media)
+        color: root.focusFrac >= 0 ? Commons.Color.warning : Commons.Color.accent
       }
+      GlanceRing {
+        anchors.centerIn: parent
+        visible: root.look === "rings"
+        width: parent.width - Style.space(16); height: width
+        animate: root.animate
+        lineWidth: Style.space(3)
+        fraction: Math.max(0, root.volume)
+        color: Commons.Color.bar.text
+      }
+    }
+    Text {
+      id: labelText
+      x: root.pad + root.gaugeSize + Style.space(6)
+      anchors.verticalCenter: parent.verticalCenter
+      textFormat: Text.PlainText
+      color: Commons.Color.bar.text
+      font.family: Style.font.family
+      font.bold: true
+      font.pixelSize: Style.font.body
+      text: root.look === "smart" ? root.smartLabel : root.ringsLabel
+      opacity: root.look === "smart" ? smartFace.opacity : 1
     }
   }
 
@@ -167,45 +213,6 @@ Item {
           font.pixelSize: Style.font.body
         }
       }
-    }
-  }
-
-  // ---- rings: battery outside, timer (or track progress) in the middle, volume inside
-  Item {
-    anchors.fill: parent
-    visible: root.look === "rings"
-    GlanceRing {
-      anchors.fill: parent
-      animate: root.animate
-      lineWidth: Style.space(4)
-      fraction: Math.max(0, root.battery)
-      color: root.batteryColor
-    }
-    GlanceRing {
-      anchors.centerIn: parent
-      width: parent.width - Style.space(10); height: width
-      animate: root.animate
-      lineWidth: Style.space(4)
-      fraction: root.focusFrac >= 0 ? root.focusFrac : Math.max(0, root.media)
-      color: root.focusFrac >= 0 ? Commons.Color.warning : Commons.Color.accent
-    }
-    GlanceRing {
-      anchors.centerIn: parent
-      width: parent.width - Style.space(20); height: width
-      animate: root.animate
-      lineWidth: Style.space(4)
-      fraction: Math.max(0, root.volume)
-      color: Commons.Color.bar.text
-    }
-    Text {
-      visible: root.unread > 0
-      anchors.centerIn: parent
-      textFormat: Text.PlainText
-      color: Commons.Color.accent
-      font.family: Style.font.family
-      font.bold: true
-      font.pixelSize: Style.font.bodySmall
-      text: String(Math.min(root.unread, 9))
     }
   }
 }
