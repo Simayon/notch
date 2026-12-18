@@ -564,7 +564,8 @@ PanelWindow {
       NumberAnimation { duration: Style.duration(420); easing.type: Easing.Bezier; easing.bezierCurve: [0.22, 1, 0.36, 1, 1, 1] }
     }
     readonly property real fullW: statusLoader.implicitWidth + Style.space(30)
-    readonly property real fullH: statusLoader.implicitHeight + Style.space(14)
+    // The expanded pill is as tall as the droplet, so the morph only changes its width.
+    readonly property real fullH: Math.max(statusLoader.implicitHeight + Style.space(14), win.droplet ? glance.implicitHeight : 0)
     width: visible ? glance.implicitWidth + (fullW - glance.implicitWidth) * expand : 0
     height: visible ? glance.implicitHeight + (fullH - glance.implicitHeight) * expand : 0
     // The droplet's face leaves early and the pill's content arrives late, so

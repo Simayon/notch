@@ -29,11 +29,16 @@ Item {
     : unread > 0 ? "alerts" : focusFrac >= 0 ? "focus" : battery >= 0 ? "battery" : "none"
 
   // Capsule: a small gauge (or three rings) on the left, a short label on the right.
-  readonly property real pad: Style.space(10)
-  readonly property real gaugeSize: Style.space(30)
-  implicitWidth: look === "dashboard" ? chips.implicitWidth + Style.space(18)
-    : pad + gaugeSize + (labelText.text !== "" ? Style.space(6) + labelText.implicitWidth : 0) + pad
-  implicitHeight: look === "dashboard" ? Style.space(30) : Style.space(38)
+  // One height for every face, so the capsule only changes width as it morphs.
+  // The gauge sits concentric with the capsule's rounded end: the gap above
+  // and below it equals the gap to its left.
+  readonly property real capsuleHeight: Style.space(38)
+  readonly property real gaugeSize: Style.space(28)
+  readonly property real pad: (capsuleHeight - gaugeSize) / 2
+  readonly property real endPad: Style.space(13)
+  implicitWidth: look === "dashboard" ? chips.implicitWidth + 2 * endPad
+    : pad + gaugeSize + (labelText.text !== "" ? Style.space(7) + labelText.implicitWidth : 0) + endPad
+  implicitHeight: capsuleHeight
   width: implicitWidth
   height: implicitHeight
 
@@ -167,7 +172,7 @@ Item {
     }
     Text {
       id: labelText
-      x: root.pad + root.gaugeSize + Style.space(6)
+      x: root.pad + root.gaugeSize + Style.space(7)
       anchors.verticalCenter: parent.verticalCenter
       textFormat: Text.PlainText
       color: Commons.Color.bar.text
