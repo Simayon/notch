@@ -121,7 +121,7 @@ PanelWindow {
   // instead of widening the notch, and glide back for events.
   readonly property bool corner: island.cfg.cornerMode && hasStrip
   // Docked: resting in the corner. Events splash it out; it splashes back in after.
-  readonly property bool cornerStrip: corner && (mode === "closed" || lyricStrip)
+  readonly property bool cornerStrip: corner && (mode === "closed" || lyricStrip) && statusLoader.implicitWidth > 0
   readonly property bool cornerShow: cornerStrip
   readonly property bool lyricDock: corner && lyricStrip && island.cfg.cornerLyrics === "above"
   readonly property bool sideOpen: corner && mode === "open" && island.openAnchor === "corner"
