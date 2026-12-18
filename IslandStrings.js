@@ -96,6 +96,8 @@ var STRINGS = {
     "set_toggles": "Quick toggles",
     "set_widgetIcon": "Island button on the bar",
     "set_units": "Units",
+    "set_weather": "Weather",
+    "hint_weather": "From wttr.in: your approximate location (from Omarchy's weather setting, or your IP address) is sent there every 20 minutes",
     "set_forecast": "3-day forecast",
     "set_hour24": "Clock format",
     "set_cities": "Cities",

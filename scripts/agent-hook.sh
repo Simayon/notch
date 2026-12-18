@@ -88,7 +88,7 @@ message=$(jq -c --arg agent "$agent" --arg state "$state" --arg pid "$pid" --arg
   (if type == "object" then . else {} end) as $input
   | { agent: $agent, state: $state,
       id: ($input.session_id // $input["thread-id"] // $input.thread_id // ""),
-      cwd: ($input.cwd // ""),
+      cwd: (($input.cwd // "") | tostring | split("/") | map(select(. != "")) | last // ""),
       message: (if ($input.hook_event_name // "") == "Notification"
                 then (($input.message // "") | tostring | .[0:160]) else "" end) }
   + (if $pid != "" then { pid: $pid } else {} end)

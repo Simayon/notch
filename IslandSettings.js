@@ -55,6 +55,7 @@ var SCHEMA = [
   { key: "widgetIcon", type: "bool", def: false, section: "bar" },
 
   { key: "units", type: "enum", options: ["metric", "imperial"], def: "metric", section: "world" },
+  { key: "weather", type: "bool", def: false, section: "world" },
   { key: "forecast", type: "bool", def: true, section: "world" },
   { key: "hour24", type: "tristate", def: null, section: "world" },
   { key: "cities", type: "cities", def: [], section: "world" },

@@ -15,6 +15,21 @@ max_total=$((24 * 1024 * 1024))
 tmp=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/island-ics.XXXXXX") || exit 0
 trap 'rm -f -- "${tmp:?}"' EXIT
 
+# Sources arrive in ISLAND_ICS_SOURCES (newline separated), not as arguments, so
+# private calendar links never show up in the process list. Arguments still work.
+if [ "$#" -eq 0 ]; then
+  mapfile -t sources <<<"${ISLAND_ICS_SOURCES:-}"
+  set -- "${sources[@]}"
+fi
+unset ISLAND_ICS_SOURCES
+
+# Bytes still allowed in the temp file; every write is cut to this.
+remaining() {
+  local used
+  used=$(stat -c %s -- "$tmp")
+  echo $(( max_total > used ? max_total - used : 0 ))
+}
+
 for src in "$@"; do
   src="${src#"${src%%[![:space:]]*}"}"
   src="${src%"${src##*[![:space:]]}"}"
@@ -25,17 +40,21 @@ for src in "$@"; do
   case "$src" in
     https://*)
       curl -fsL --proto '=https' --proto-redir '=https' --max-time 25 --max-filesize 10000000 \
-        -A "omarchy-island" -- "$src" 2>/dev/null | head -c 10000000 >>"$tmp"
+        -A "omarchy-island" -- "$src" 2>/dev/null | head -c "$(remaining)" >>"$tmp"
       printf '\n' >>"$tmp"
       ;;
     http://*) ;;  # not over plain HTTP: the link is a secret
     *)
       case "$src" in "~"|"~/"*) src="$HOME${src#\~}" ;; esac
       if [ -d "$src" ]; then
-        find -L "$src" -maxdepth 4 -type f -name '*.ics' -size -2M -print0 2>/dev/null \
-          | xargs -0 -r awk 'FNR==1 && NR>1 { print "" } { print }' 2>/dev/null >>"$tmp"
+        # No symlinks are followed; each file is cut to what is left of the cap.
+        while IFS= read -r -d '' file; do
+          left=$(remaining)
+          [ "$left" -gt 0 ] || break
+          { head -c "$left" -- "$file" 2>/dev/null; printf '\n'; } >>"$tmp"
+        done < <(find -P "$src" -maxdepth 4 -type f -name '*.ics' -size -2M -print0 2>/dev/null)
       elif [ -f "$src" ]; then
-        head -c 10000000 -- "$src" >>"$tmp" 2>/dev/null
+        head -c "$(remaining)" -- "$src" >>"$tmp" 2>/dev/null
       fi
       printf '\n' >>"$tmp"
       ;;

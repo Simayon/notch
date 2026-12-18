@@ -593,7 +593,7 @@ Item {
   function resetTimer() { focusTimer.reset() }
   function skipTimer() { focusTimer.skip() }
   function announceFocus(finished) {
-    Quickshell.execDetached(["notify-send", "-a", "Island",
+    Quickshell.execDetached(["notify-send", "-a", "Island", "--",
       finished === "focus" ? tr("focusDone") : tr("breakOver"),
       finished === "focus" ? tr("takeBreak", Math.round(timerTotal / 60)) : tr("readyAgain")])
     peek("timer")
@@ -691,9 +691,9 @@ Item {
     ? IslandModel.weatherIcon(weather.code, weather.hour < 6 || weather.hour >= 19) : ""
 
   function refreshWeather() {
-    if (weatherFetch.running) return
+    if (!cfg.weather || weatherFetch.running) return
     weatherLang = lang
-    weatherFetch.command = ["curl", "-fsS", "--max-time", "8",
+    weatherFetch.command = ["curl", "-fsS", "--max-time", "8", "--max-filesize", "200000",
       "https://wttr.in/" + weatherQuery + "?format=j1&lang=" + lang]
     weatherFetch.running = true
   }
@@ -720,6 +720,8 @@ Item {
   // The first fetch can race the settings file; ask again in the right
   // language once it's known.
   onLangChanged: refreshWeather()
+  readonly property bool weatherOn: cfg.weather
+  onWeatherOnChanged: refreshWeather()
 
   Process {
     id: weatherFetch
@@ -902,7 +904,8 @@ Item {
     var lead = ev.remind === null || ev.remind === undefined ? cfg.reminderLead : ev.remind
     var wait = mins - lead
     if (wait < 1) return false
-    Quickshell.execDetached(["omarchy-reminder", String(wait), ev.title])
+    // omarchy-reminder has no "--"; a title that starts with "-" must not read as an option downstream.
+    Quickshell.execDetached(["omarchy-reminder", String(wait), ev.title.charAt(0) === "-" ? "\u2022 " + ev.title : ev.title])
     toggleSettle.restart()
     return true
   }
@@ -922,7 +925,7 @@ Item {
         root._fired[due[i].key] = true
         var ev = due[i].event
         root.agendaNote = { title: ev.title, time: ev.time, minutes: due[i].minutes }
-        Quickshell.execDetached(["notify-send", "-a", "Island", ev.title,
+        Quickshell.execDetached(["notify-send", "-a", "Island", "--", ev.title,
           due[i].minutes > 0 ? root.tr("eventIn", due[i].minutes) + " · " + ev.time : root.tr("eventNow")])
         root.peek("agenda", 8000)
       }
@@ -959,8 +962,10 @@ Item {
   function refreshIcs() {
     if (icsSourceList.length === 0) { icsEvents = []; return }
     if (icsRun.running) { icsRun.again = true; return }
+    // The sources go in the environment, not the arguments: a private link in
+    // argv is readable by every local process.
+    icsRun.environment = { "ISLAND_ICS_SOURCES": icsSourceList.join("\n") }
     icsRun.command = ["bash", decodeURIComponent(String(Qt.resolvedUrl("scripts/ics-fetch.sh")).replace(/^file:\/\//, ""))]
-      .concat(icsSourceList)
     icsRun.running = true
   }
   // Any setting rebuilds the list; only a real change reloads.
