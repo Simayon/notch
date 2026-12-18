@@ -14,6 +14,14 @@ Item {
   property var island
   property string look: "smart"
   property bool focusFinishCheck: false
+  property bool cornerRight: true
+  property bool cornerBottom: false
+  property color faceFill: Commons.Color.bar.background
+  property color faceOutline: Util.alpha(Commons.Color.bar.text, 0.12)
+  property real faceLine: 1
+  readonly property bool triangle: look === "triangle"
+  readonly property bool square: look === "rounded-square"
+  readonly property bool badgeFace: triangle || square
 
   readonly property var sink: Pipewire.defaultAudioSink
   PwObjectTracker { objects: root.sink ? [root.sink] : [] }
@@ -93,11 +101,11 @@ Item {
   readonly property bool rings: look === "rings"
   // Rings carry four arcs and a Wi-Fi glyph, so they get a taller capsule.
   // Whole, even pixels, so the gauge stays centred in the capsule at any size.
-  readonly property real capsuleHeight: 2 * Math.round(px(rings ? 46 : 38) / 2)
+  readonly property real capsuleHeight: 2 * Math.round(px(triangle ? 58 : rings || square ? 46 : 38) / 2)
   readonly property real gaugeSize: 2 * Math.round(px(rings ? 38 : 28) / 2)
   readonly property real pad: (capsuleHeight - gaugeSize) / 2
   readonly property real endPad: labelText.text !== "" ? px(13) : pad
-  implicitWidth: look === "dashboard" ? chips.implicitWidth + 2 * px(13)
+  implicitWidth: badgeFace ? capsuleHeight : look === "dashboard" ? chips.implicitWidth + 2 * px(13)
     : pad + gaugeSize + (labelText.text !== "" ? px(7) + labelText.implicitWidth : 0) + endPad
   implicitHeight: capsuleHeight
   width: implicitWidth
@@ -105,8 +113,7 @@ Item {
 
   // Keeps the position ticking while the progress ring is on screen.
   property bool counted: false
-  readonly property bool wantsPosition: visible && opacity > 0 && look !== "dashboard"
-    && (!rings || cfg.ringActivity === true) && media >= 0
+  readonly property bool wantsPosition: visible && opacity > 0 && (look === "smart" || (rings && cfg.ringActivity === true)) && media >= 0
   onWantsPositionChanged: if (island && counted !== wantsPosition) {
     counted = wantsPosition
     island.positionWanted += wantsPosition ? 1 : -1
@@ -150,7 +157,7 @@ Item {
   Item {
     id: capsule
     anchors.fill: parent
-    visible: root.look !== "dashboard"
+    visible: root.look !== "dashboard" && !root.badgeFace
     Item {
       id: gauge
       x: root.pad
@@ -288,6 +295,56 @@ Item {
       font.pixelSize: root.fs(Style.font.body)
       text: root.look === "smart" ? root.smartLabel : root.ringsLabel
       opacity: root.look === "smart" ? smartFace.opacity : 1
+    }
+  }
+
+  Item {
+    anchors.fill: parent
+    visible: root.badgeFace
+    CornerTriangle {
+      anchors.fill: parent
+      visible: root.triangle
+      mirrorX: root.cornerRight
+      mirrorY: root.cornerBottom
+      fill: root.faceFill
+      outline: root.faceOutline
+      line: root.faceLine
+    }
+    Rectangle {
+      anchors.fill: parent
+      visible: root.square
+      radius: root.px(11)
+      color: root.faceFill
+      border.color: root.faceOutline
+      border.width: root.faceLine
+    }
+    Item {
+      width: root.px(23); height: width
+      x: parent.width * (root.triangle ? (root.cornerRight ? 0.71 : 0.29) : 0.5) - width / 2
+      y: parent.height * (root.triangle ? (root.cornerBottom ? 0.71 : 0.29) : 0.5) - height / 2
+      CornerRingsCenter {
+        id: badge
+        anchors.centerIn: parent
+        island: root.island
+        scaleFactor: root.scale
+        focusFinishCheck: true
+        centreCount: true
+        activityEnabled: false
+      }
+      Rectangle {
+        anchors.centerIn: parent
+        visible: !badge.visible
+        width: root.px(5); height: width; radius: width / 2
+        color: root.island?.agentsWaiting && root.cfg.agentDot
+          ? Commons.Color.warning : Util.alpha(Commons.Color.bar.text, 0.5)
+      }
+      Text {
+        visible: root.silent && badge.face !== "warning"
+        anchors.right: parent.right; anchors.top: parent.top
+        color: Commons.Color.bar.text
+        text: "☾"
+        font.pixelSize: root.fs(Style.font.caption)
+      }
     }
   }
 

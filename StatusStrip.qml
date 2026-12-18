@@ -259,49 +259,15 @@ Grid {
           font.pixelSize: strip.island.unread > 9 ? Style.space(9) : Style.space(11)
         }
       }
-      Rectangle {
-        id: cell
+      StripBattery {
         visible: slot.modelData === "battery"
         anchors.verticalCenter: parent.verticalCenter
-        width: slot.inside ? Style.space(34) : Style.space(23)
-        height: slot.inside ? Style.space(16) : Style.space(12)
-        radius: slot.inside ? Style.space(4) : Style.space(3)
-        color: "transparent"
-        border.color: strip.ink
-        Rectangle {
-          anchors.left: parent.right
-          anchors.verticalCenter: parent.verticalCenter
-          width: Style.space(2); height: Style.space(5); radius: 1
-          color: strip.ink
-        }
-        Rectangle {
-          x: 2; y: 2
-          height: parent.height - 4
-          width: Math.max(0, (parent.width - 4) * strip.level / 100)
-          radius: 1
-          opacity: slot.inside ? 0.38 : 1
-          color: strip.charging ? Commons.Color.accent : strip.level <= 20 ? Commons.Color.urgent : strip.ink
-        }
-        Text {
-          anchors.centerIn: parent
-          visible: slot.inside
-          textFormat: Text.PlainText
-          text: Commons.I18n.formatNumber(strip.level)
-          color: strip.ink
-          font.family: Style.font.family
-          font.bold: true
-          font.pixelSize: Style.space(10)
-        }
-        Text {
-          anchors.centerIn: parent
-          visible: strip.charging && !slot.inside
-          text: "ϟ"
-          font.bold: true
-          font.pixelSize: Style.space(14)
-          color: Commons.Color.bar.background
-          style: Text.Outline
-          styleColor: Commons.Color.accent
-        }
+        upright: strip.vertical
+        inside: slot.inside
+        charging: strip.charging
+        level: strip.level
+        valueText: Commons.I18n.formatNumber(strip.level)
+        ink: strip.ink
       }
       SequentialAnimation on opacity {
         running: strip.motion && ((slot.modelData === "wifi" && strip.joining)

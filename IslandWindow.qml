@@ -23,6 +23,8 @@ PanelWindow {
   function focusLayout() {
     return { screen: screenName, mode: mode, configuredCorner: configuredCorner,
       cornerPosition: island.cfg.cornerPosition, cornerBottom: cornerBottom,
+      effectiveCorner: selectedCorner, dropletStyle: glance.look,
+      triangularMask: lyricPill.triangularMask, list: !!statusLoader.item?.vertical,
       viewport: {width: width, height: height},
       cornerBounds: {x: lyricPill.x, y: lyricPill.y, width: lyricPill.width, height: lyricPill.height},
       panelBounds: {x: body.x, y: body.y, width: body.width, height: body.height},
@@ -88,19 +90,22 @@ PanelWindow {
   readonly property bool configuredCorner: island.cfg.cornerMode && island.cfg.statusStrip
   // A fixed screen corner may be opposite the bar. Give it the full screen
   // as a coordinate space; the input mask still covers only real controls.
-  readonly property bool fixedCorner: configuredCorner && island.cfg.cornerPosition !== "auto"
-  readonly property bool cornerBottom: fixedCorner ? island.cfg.cornerPosition.startsWith("bottom-") : edge === "bottom"
-  readonly property bool cornerLeft: fixedCorner && island.cfg.cornerPosition.endsWith("-left")
+  readonly property bool triangleCorner: configuredCorner && island.cfg.cornerDroplet && island.cfg.cornerStyle === "triangle"
+  readonly property bool fixedCorner: configuredCorner && (triangleCorner || island.cfg.cornerPosition !== "auto")
+  readonly property string selectedCorner: island.cfg.cornerPosition === "auto"
+    ? (edge === "bottom" ? "bottom-right" : "top-right") : island.cfg.cornerPosition
+  readonly property bool cornerBottom: fixedCorner ? selectedCorner.startsWith("bottom-") : edge === "bottom"
+  readonly property bool cornerLeft: fixedCorner && selectedCorner.endsWith("-left")
   readonly property bool cornerBody: fixedCorner && corner
   readonly property bool bodyVertical: vertical && !cornerBody
   readonly property bool bodyBottom: cornerBody ? cornerBottom : edge === "bottom"
-  readonly property real cornerMarginX: Style.space(9) + Style.space(island.cfg.cornerMarginX ?? 0)
-  readonly property real cornerMarginY: Style.space(4) + Style.space(island.cfg.cornerMarginY ?? 0) + gap
+  readonly property real cornerMarginX: (triangleCorner ? 0 : Style.space(9)) + Style.space(island.cfg.cornerMarginX ?? 0)
+  readonly property real cornerMarginY: (triangleCorner ? 0 : Style.space(4) + gap) + Style.space(island.cfg.cornerMarginY ?? 0)
   readonly property real bodyHeightLimit: cornerBody
     ? Math.max(0, Math.min(Style.space(640), height - cornerMarginY * 2 - (vertical ? 0 : barSize)))
     : vertical ? height - Style.space(40) : maxDepth
   function atCorner(w, h, extraY) {
-    return IslandGeometry.cornerBox(island.cfg.cornerPosition, edge, width, height, w, h,
+    return IslandGeometry.cornerBox(selectedCorner, edge, width, height, w, h,
       cornerMarginX, cornerMarginY + (extraY || 0), barSize)
   }
   // Move the standalone badges with the pill unless its Rings face already
@@ -142,7 +147,6 @@ PanelWindow {
     holdTimer.stop(); lyricPill.hoverHold = false
   }
   onEdgeChanged: clearCornerHover()
-  readonly property string selectedCorner: island.cfg.cornerPosition
   onSelectedCornerChanged: clearCornerHover()
   readonly property bool expanded: hovered || island.pinned
   readonly property int gap: island.cfg.floating ? Style.space(7) : 0
@@ -277,7 +281,26 @@ PanelWindow {
     Region { item: worldZone }
     Region { item: weatherZone }
     Region { item: islandZone }
-    Region { item: lyricPill }
+    Region { item: lyricPill.triangularMask ? null : lyricPill }
+    TriangleBand { band: 0 }
+    TriangleBand { band: 1 }
+    TriangleBand { band: 2 }
+    TriangleBand { band: 3 }
+    TriangleBand { band: 4 }
+    TriangleBand { band: 5 }
+  }
+
+  // The compositor mask uses inscribed bands; the transparent diagonal
+  // half of the resting triangle should never swallow clicks.
+  component TriangleBand: Region {
+    required property int band
+    readonly property real step: lyricPill.height / 7
+    readonly property real offset: band * step
+    readonly property int span: Math.max(0, Math.floor(lyricPill.width * (1 - (band + 1) / 7) - 2))
+    x: Math.round(lyricPill.x + (win.cornerLeft ? 1 : lyricPill.width - span - 1))
+    y: Math.round(lyricPill.y + (win.cornerBottom ? lyricPill.height - offset - step : offset))
+    width: lyricPill.triangularMask ? span : 0
+    height: lyricPill.triangularMask ? Math.ceil(step) : 0
   }
 
   Item {
@@ -652,6 +675,7 @@ PanelWindow {
     // Droplet mode: a small circle that swells to the full pill under the pointer.
     property bool hoverHold: false
     readonly property bool small: win.droplet && win.cornerStrip && !hoverHold
+    readonly property bool triangularMask: win.triangleCorner && win.cornerShow && visible && expand < 0.04
     HoverHandler {
       id: pillHover
       onHoveredChanged: {
@@ -698,6 +722,13 @@ PanelWindow {
       anchors.centerIn: parent
       island: win.island
       look: win.island.cfg.cornerStyle
+      cornerRight: !win.cornerLeft
+      cornerBottom: win.cornerBottom
+      faceFill: lyricPill.restSurface
+      faceOutline: win.shellStroke
+      faceLine: win.shellStrokeWidth
+      anchors.horizontalCenterOffset: badgeFace && lyricPill.down
+        ? (win.cornerLeft ? -1 : 1) * (lyricPill.width - implicitWidth) / 2 : 0
       focusFinishCheck: !win.island.cfg.ringActivity || (dockLens.visible && dockLens.finishCheck)
       anchors.verticalCenterOffset: lyricPill.down ? lyricPill.flip * (glance.implicitHeight / 2 - lyricPill.height / 2) : 0
       visible: win.droplet && opacity > 0
@@ -732,7 +763,8 @@ PanelWindow {
     clip: down
     readonly property color restSurface: win.island.cfg.statusSurface === "black" ? "black"
       : win.island.cfg.statusSurface === "glass" ? Qt.rgba(win.shellBg.r, win.shellBg.g, win.shellBg.b, 0.58) : win.shellFillEnd
-    readonly property real baseOpacity: dockLens.engaged ? dockLens.panelMix : 1
+    readonly property real baseOpacity: dockLens.engaged ? dockLens.panelMix
+      : (win.droplet && glance.badgeFace) ? Math.min(1, Math.max(0, expand * 1.8)) : 1
     color: Qt.rgba(restSurface.r, restSurface.g, restSurface.b, restSurface.a * baseOpacity)
     border.color: Qt.rgba(win.shellStroke.r, win.shellStroke.g, win.shellStroke.b, win.shellStroke.a * baseOpacity)
     border.width: win.shellStrokeWidth

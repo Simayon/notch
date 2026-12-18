@@ -728,7 +728,9 @@
         "options": [
           "smart",
           "dashboard",
-          "rings"
+          "rings",
+          "triangle",
+          "rounded-square"
         ],
         "defaultValue": "smart"
       },

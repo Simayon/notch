@@ -13,8 +13,8 @@ Text {
   readonly property bool animate: !!island?.animate
   readonly property var cfg: island?.cfg ?? ({})
   readonly property int unread: island?.unread ?? 0
-  readonly property bool centreCount: cfg.ringCount !== false
-  readonly property bool activityEnabled: cfg.ringActivity === true
+  property bool centreCount: cfg.ringCount !== false
+  property bool activityEnabled: cfg.ringActivity === true
   function clock(seconds) {
     return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0")
   }

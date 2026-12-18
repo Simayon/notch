@@ -605,14 +605,17 @@ Item {
           width: glance.implicitWidth
           height: glance.implicitHeight
           radius: height / 2
-          color: Util.alpha(root.textColor, 0.1)
-          border.width: 1
+          color: glance.badgeFace ? "transparent" : Util.alpha(root.textColor, 0.1)
+          border.width: glance.badgeFace ? 0 : 1
           border.color: Util.alpha(root.textColor, 0.12)
           CornerGlance {
             id: glance
             anchors.centerIn: parent
             island: root.island
             look: root.island.cfg.cornerStyle
+            cornerRight: !preview.choice.endsWith("-left")
+            cornerBottom: preview.choice.startsWith("bottom-")
+            faceFill: Util.alpha(root.textColor, 0.12)
           }
         }
         Text {
