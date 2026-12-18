@@ -47,23 +47,44 @@ Column {
         required property int index
         readonly property var levels: root.island.levels
         readonly property int value: index ? levels.brightness : levels.volume
-        readonly property int shownValue: drag.pressed ? drag.preview : value
+        readonly property real target: drag.pressed || settle.running ? drag.preview : Math.max(0, Math.min(100, value))
+        readonly property int shownValue: Math.round(target)
+        readonly property bool motion: root.island.animate && Style.duration(1) > 0
+        property real fill: 0
+        Component.onCompleted: fill = target
+        // Follow a fast sweep closely, then ease the last few pixels into place.
+        // Only the artwork coasts. The device always stops at the requested level.
+        FrameAnimation {
+          running: root.shown && meter.visible && Math.abs(meter.target - meter.fill) > 0.001
+          onTriggered: {
+            const gap = meter.target - meter.fill
+            const speed = Math.min(1, Math.abs(gap) / 16 + drag.velocity / 900)
+            const tau = drag.pressed ? 0.032 - 0.021 * speed : 0.061 - 0.036 * speed
+            const dt = Math.min(0.05, Math.max(0.001, frameTime))
+            meter.fill = !meter.motion || Math.abs(gap) < 0.04 ? meter.target
+              : meter.fill + gap * (1 - Math.exp(-dt / tau))
+          }
+        }
+        Timer {
+          id: settle
+          interval: 280
+          onTriggered: drag.velocity = 0
+        }
         width: (root.width - Style.spacing.lg) / 2
         height: Style.space(34)
         radius: height / 2
         enabled: value >= 0
         color: Util.alpha(Commons.Color.bar.text, 0.09)
-        scale: drag.pressed ? 0.97 : 1
-        Behavior on scale { NumberAnimation { duration: root.island.animate ? Style.duration(140) : 0; easing.type: Easing.OutCubic } }
+        // Keep the input surface fixed so pressing near an edge never
+        // changes the pointer-to-level mapping.
+        border.width: drag.pressed ? 1 : 0
+        border.color: Util.alpha(Commons.Color.accent, 0.55)
         Rectangle {
-          width: parent.width * Math.max(0, Math.min(1, meter.shownValue / 100))
+          width: parent.width * Math.max(0, Math.min(1, (meter.motion ? meter.fill : meter.target) / 100))
           height: parent.height
           radius: height / 2
-          color: Util.alpha(Commons.Color.accent, 0.42)
-          Behavior on width {
-            enabled: root.island.animate && !drag.pressed
-            NumberAnimation { duration: Style.duration(175); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
-          }
+          color: Util.alpha(Commons.Color.accent, drag.pressed ? 0.56 : 0.42)
+          Behavior on color { ColorAnimation { duration: meter.motion ? Style.duration(105) : 0 } }
         }
         Text {
           anchors.centerIn: parent
@@ -76,21 +97,72 @@ Column {
         }
         MouseArea {
           id: drag
-          property int preview: 0
+          property real preview: 0
+          property real velocity: 0
+          property real lastTime: 0
+          property real lastWheel: 0
+          property int direction: 0
+          property int sent: -1
           anchors.fill: parent
           preventStealing: true
           cursorShape: Qt.PointingHandCursor
-          function adjust(v) {
-            preview = Math.round(Math.max(meter.index ? 5 : 0, Math.min(100, v)))
-            if (meter.index) meter.levels.setBrightness(preview)
+
+          function adjust(next) {
+            preview = Math.max(meter.index ? 5 : 0, Math.min(100, next))
+            const percent = Math.round(preview)
+            if (sent === percent) return
+            sent = percent
+            if (meter.index) meter.levels.setBrightness(percent)
             else if (meter.levels.audio) {
-              meter.levels.audio.volume = preview / 100
-              meter.levels.audio.muted = preview === 0
+              meter.levels.audio.volume = percent / 100
+              meter.levels.audio.muted = percent === 0
             }
           }
-          onPressed: m => adjust(m.x * 100 / width)
-          onPositionChanged: m => { if (pressed) adjust(m.x * 100 / width) }
-          onWheel: w => adjust(meter.value + Math.sign(w.angleDelta.y) * 5)
+
+          onPressed: m => {
+            settle.stop()
+            lastWheel = 0
+            lastTime = Date.now()
+            velocity = 0
+            sent = -1
+            adjust(m.x * 100 / width)
+          }
+          onPositionChanged: m => {
+            if (!pressed) return
+            const now = Date.now()
+            const dt = Math.max(4, now - lastTime)
+            const next = m.x * 100 / width
+            velocity = 0.65 * velocity + 0.35 * Math.abs(next - preview) * 1000 / dt
+            lastTime = now
+            adjust(next)
+          }
+          onReleased: settle.restart()
+          onCanceled: settle.restart()
+          onWheel: w => {
+            // Trackpads supply pixels or fractional detents. Keep the fraction
+            // until it adds up to a hardware step, even during async readback.
+            const pixels = w.pixelDelta.y || w.pixelDelta.x
+            const delta = pixels ? pixels / 10 : (w.angleDelta.y || w.angleDelta.x) / 120
+            if (!delta || pressed) return
+            const now = Date.now()
+            const elapsed = Math.max(4, now - lastWheel)
+            const sign = Math.sign(delta)
+            if (!settle.running) {
+              preview = meter.value
+              sent = meter.value
+            }
+            if (!settle.running || sign !== direction || elapsed > 180) velocity = 0
+            else {
+              const rate = Math.min(40, Math.abs(delta) * 1000 / elapsed)
+              velocity += (rate - velocity) * (1 - Math.exp(-elapsed / 45))
+            }
+            direction = sign
+            lastWheel = now
+            const t = Math.max(0, Math.min(1, (velocity - 3) / 22))
+            const gain = 1 + (pixels ? 1.25 : 3) * t * t * (3 - 2 * t)
+            adjust(preview + delta * gain)
+            settle.restart()
+          }
         }
       }
     }

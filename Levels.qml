@@ -58,7 +58,7 @@ Item {
   }
   Timer {
     id: flush
-    interval: 40
+    interval: 24
     onTriggered: {
       if (writer.running || levels.pending < 0) return
       writer.command = ["brightnessctl", "-q", "-d", levels.device, "set", levels.pending + "%"]
@@ -69,8 +69,8 @@ Item {
   Process {
     id: writer
     onExited: {
-      backlight.reload()
       if (levels.pending >= 0) flush.restart()
+      else { backlight.reload(); backlight.text() }
     }
   }
 }

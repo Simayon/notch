@@ -122,9 +122,10 @@ Row {
     Behavior on animatedLevel {
       enabled: root.osdLevel && root.island.animate && Style.duration(1) > 0
       SmoothedAnimation {
-        duration: Style.duration(230)
-        velocity: 0.7
-        maximumEasingTime: Style.duration(100)
+        duration: Style.duration(155)
+        velocity: 1.45
+        reversingMode: SmoothedAnimation.Immediate
+        maximumEasingTime: Style.duration(55)
       }
     }
 
