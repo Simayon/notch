@@ -81,7 +81,15 @@ Item {
   // ---------------------------------------------------------------- camera
 
   property bool hasCamera: false
+  onHasCameraChanged: if (!hasCamera) {
+    fuserRun.running = false
+    cameraProcs = []
+  }
+  function refreshCameraPresence() {
+    if (!cameraScan.running) cameraScan.running = true
+  }
   Process {
+    id: cameraScan
     running: true
     command: ["sh", "-c", "ls /dev/video* >/dev/null 2>&1 && echo yes"]
     stdout: StdioCollector { onStreamFinished: svc.hasCamera = text.trim() === "yes" }
@@ -92,6 +100,7 @@ Item {
       + '[ -n "$p" ] && printf "%s\\t%s\\n" "$p" "$(cat /proc/$p/comm 2>/dev/null)"; done']
     stdout: StdioCollector {
       onStreamFinished: {
+        if (!svc.hasCamera) return
         var next = Privacy.parseFuser(text)
         if (JSON.stringify(next) !== JSON.stringify(svc.cameraProcs)) svc.cameraProcs = next
       }

@@ -5,6 +5,9 @@ import "UsbStorageModel.js" as Storage
 Item {
   id: root
   property bool watching: false
+  property bool watchVideo: false
+  readonly property bool listening: watching || watchVideo
+  signal videoTopologyChanged()
   property var previous: null
   property bool pending: false
   property var previousInput: null
@@ -30,33 +33,39 @@ Item {
     pendingInput = false
     inputDebounce.stop()
     debounce.stop()
-    retry.stop()
   } else {
-    monitor.running = true
     refresh()
     refreshInput()
+  }
+  onListeningChanged: {
+    if (!listening) retry.stop()
+    monitor.running = listening
   }
 
   Process {
     id: monitor
-    command: ["stdbuf", "-oL", "udevadm", "monitor", "--udev", "--subsystem-match=block", "--subsystem-match=input"]
-    onExited: if (root.watching) retry.restart()
+    command: ["stdbuf", "-oL", "udevadm", "monitor", "--udev", "--subsystem-match=block/disk",
+      "--subsystem-match=input", "--subsystem-match=video4linux"]
+    onExited: if (root.listening) retry.restart()
     stdout: SplitParser {
       onRead: line => {
         if (!line.startsWith("UDEV")) return
-        if (line.endsWith("(block)")) debounce.restart()
-        else if (line.endsWith("(input)") && /\/event\d+\s/.test(line)) inputDebounce.restart()
+        if (root.watchVideo && line.endsWith("(video4linux)")) videoDebounce.restart()
+        else if (root.watching && line.endsWith("(block)")) debounce.restart()
+        else if (root.watching && line.endsWith("(input)") && /\/event\d+\s/.test(line)) inputDebounce.restart()
       }
     }
   }
-  Connections {
-    target: root
-    function onWatchingChanged() { if (!root.watching) monitor.running = false }
+  Timer {
+    id: videoDebounce
+    interval: 220
+    onTriggered: if (root.watchVideo) root.videoTopologyChanged()
   }
   Timer {
     id: retry
     interval: 5000
-    onTriggered: if (root.watching) {
+    onTriggered: if (root.listening) {
+      if (root.watchVideo) root.videoTopologyChanged()
       root.previous = null
       root.previousInput = null
       monitor.running = true

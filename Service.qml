@@ -62,6 +62,8 @@ Item {
   onActiveCueChanged: armCueTimer()
   UsbStorage {
     watching: root.cfg.cornerMode && root.cfg.statusStrip && root.cfg.cornerDroplet
+    watchVideo: root.cfg.privacyDots
+    onVideoTopologyChanged: root.privacyLoaderItem?.refreshCameraPresence()
     onCue: (kind, bytes) => {
       if (root.isOpen) return
       var capacity = kind === "usbAdded" ? UsbStorageModel.capacity(bytes) : ""
@@ -1343,6 +1345,7 @@ Item {
   readonly property bool cameraInUse: cfg.privacyDots && cameraApps.length > 0
   readonly property var privacyNote: PrivacyModel.label({ mic: micInUse ? micApps : [], camera: cameraInUse ? cameraApps : [] })
   readonly property string privacyLabel: privacyNote ? tr(privacyNote.key, privacyNote.arg) : ""
+  readonly property var privacyLoaderItem: privacyLoader.item
   Loader {
     id: privacyLoader
     active: root.cfg.privacyDots
