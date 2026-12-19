@@ -9,12 +9,14 @@ import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import qs.Commons
 import qs.Commons as Commons
+import "StatusPolling.js" as Polling
 
 Grid {
   id: strip
   required property var island
   property string screenName: ""
   required property bool resting
+  required property bool consuming
   readonly property var cfg: island.cfg
   readonly property var configuredOrder: cfg.statusOrder.slice(0, 256).split(/\s+/).filter((s, i, a) =>
     /^(wifi|speed|bluetooth|clock|alerts|volume|caps|battery)$/.test(s) && a.indexOf(s) === i)
@@ -63,18 +65,23 @@ Grid {
 
   // Sample only the selected link. Never compare counters across devices or suspend.
   readonly property string link: (wifi?.connected ? wifi : devices.find(d => d.type === DeviceType.Wired && d.connected))?.name ?? ""
+  readonly property bool speedWanted: Polling.speedWanted(consuming, order, cfg.statusSpeed, nearby, link)
+  readonly property bool capsWanted: Polling.capsWanted(consuming, order)
   property real lastBytes: 0
   property real lastTime: 0
   property real rate: 0
   function resetRate() { rate = 0; lastTime = 0 }
   onLinkChanged: resetRate()
+  onSpeedWantedChanged: if (!speedWanted) resetRate()
+  onCapsWantedChanged: if (!capsWanted) caps.lit = false
   FileView {
     id: counters
-    path: "/proc/net/dev"
+    path: strip.speedWanted ? "/proc/net/dev" : ""
     printErrors: false
-    preload: true
+    preload: false
     blockLoading: false
     onLoaded: {
+      if (!strip.speedWanted) return
       const line = text().split("\n").find(s => s.trim().startsWith(strip.link + ":"))
       if (!line) return strip.resetRate()
       const bytes = Number(line.slice(line.lastIndexOf(":") + 1).trim().split(/\s+/)[0])
@@ -87,34 +94,33 @@ Grid {
     onLoadFailed: strip.resetRate()
   }
   Timer {
-    running: strip.resting && strip.link !== "" && strip.order.includes("speed")
+    running: strip.speedWanted && counters.path !== ""
     interval: 1500
     triggeredOnStart: true
     repeat: true
     onTriggered: counters.reload()
-    onRunningChanged: if (!running) strip.resetRate()
   }
 
   // The kernel exposes one LED per keyboard. No privileged input access.
   FolderListModel {
     id: leds
-    folder: "file:///sys/class/leds"
+    folder: strip.capsWanted ? "file:///sys/class/leds" : ""
     nameFilters: ["*::capslock"]
     showFiles: false
     showDirs: true
   }
   FileView {
     id: caps
-    path: leds.count && strip.order.includes("caps") ? leds.get(0, "filePath") + "/brightness" : ""
+    path: strip.capsWanted && leds.count ? leds.get(0, "filePath") + "/brightness" : ""
     printErrors: false
-    preload: true
+    preload: false
     blockLoading: false
     property bool lit: false
-    onLoaded: lit = text().trim() === "1"
+    onLoaded: lit = strip.capsWanted && text().trim() === "1"
     onLoadFailed: lit = false
   }
   Timer {
-    running: strip.resting && caps.path !== ""
+    running: strip.capsWanted && caps.path !== ""
     interval: 750
     repeat: true
     triggeredOnStart: true

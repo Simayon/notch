@@ -952,6 +952,7 @@ PanelWindow {
         }
         HoverHandler { id: stripHover }
         sourceComponent: StatusStrip {
+          consuming: statusLoader.resting && statusLoader.visible && statusLoader.opacity > 0
           nearby: stripHover.hovered
           screenName: win.screenName
           onChosen: enterTimer.stop()
