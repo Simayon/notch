@@ -943,7 +943,8 @@ PanelWindow {
     Behavior on expand {
       enabled: win.island.animate && win.morph && win.droplet
       NumberAnimation {
-        duration: Style.duration(theme.liquid ? (lyricPill.small ? 175 : 240) : 420)
+        id: expandMotion
+        duration: Style.duration(theme.liquid ? (lyricPill.small ? 115 : 150) : 420)
         easing.type: Easing.Bezier
         easing.bezierCurve: [0.22, 1, 0.36, 1, 1, 1]
       }
@@ -963,7 +964,7 @@ PanelWindow {
     property real volumeMix: win.cornerVolumeOpen ? 1 : 0
     Behavior on volumeMix {
       enabled: win.morph && lyricPill.shown
-      NumberAnimation { duration: Style.duration(245); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+      NumberAnimation { id: volumeMotion; duration: Style.duration(theme.liquid ? 165 : 245); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
     }
     // A stacked slider shares the same centerline and width as its icons.
     readonly property real volumeW: down ? fullW : Math.max(fullW, Style.space(216))
@@ -973,7 +974,7 @@ PanelWindow {
     property real batteryMix: win.cornerBattery ? 1 : 0
     Behavior on batteryMix {
       enabled: win.morph && win.island.animate
-      NumberAnimation { duration: Style.duration(win.cornerBattery ? 180 : 150); easing.type: Easing.OutCubic }
+      NumberAnimation { id: batteryMotion; duration: Style.duration(win.cornerBattery ? 180 : 150); easing.type: Easing.OutCubic }
     }
     readonly property real regularW: glance.implicitWidth + (fullW - glance.implicitWidth) * expand + volumeGrowthX
     width: visible ? regularW + (Math.max(glance.implicitWidth, batteryLabel.implicitWidth + Style.space(20)) - regularW) * batteryMix : 0
@@ -1000,7 +1001,8 @@ PanelWindow {
     // The droplet's face leaves early and the pill's content arrives late, so
     // the two overlap while the shape is still moving.
     readonly property real faceOut: Math.min(1, Math.max(0, expand / 0.35))
-    readonly property real contentIn: Math.min(1, Math.max(0, (expand - (theme.liquid ? 0.34 : 0.45)) / (theme.liquid ? 0.66 : 0.55)))
+    readonly property real contentDelay: theme.liquid ? 0.28 : 0.45
+    readonly property real contentIn: Math.min(1, Math.max(0, (expand - contentDelay) / (1 - contentDelay)))
     Row {
       id: batteryLabel
       anchors.centerIn: parent
@@ -1080,9 +1082,15 @@ PanelWindow {
     border.width: win.shellStrokeWidth
     Loader {
       anchors.fill: parent
-      active: lyricPill.visible && theme.liquid && theme.rim > 0 && lyricPill.baseOpacity > 0
+      active: lyricPill.visible && theme.liquid && theme.rim > 0
       opacity: lyricPill.baseOpacity
-      sourceComponent: GlassRim { radius: lyricPill.radius; intensity: theme.rim }
+      sourceComponent: GlassRim {
+        radius: lyricPill.radius
+        intensity: theme.rim
+        // The native border stays visible while moving. Only rebuild the
+        // decorative gradient geometry for the final size.
+        resizing: expandMotion.running || volumeMotion.running || batteryMotion.running
+      }
     }
     transformOrigin: Item.Center
     opacity: shown ? 1 : 0
@@ -1090,7 +1098,7 @@ PanelWindow {
     Behavior on opacity {
       enabled: win.island.animate
       NumberAnimation {
-        duration: Style.duration(lyricPill.shown ? 320 : 200)
+        duration: Style.duration(theme.liquid ? (lyricPill.shown ? 145 : 110) : (lyricPill.shown ? 320 : 200))
         easing.type: Easing.Bezier
         easing.bezierCurve: Style.easeOut
       }
@@ -1148,12 +1156,14 @@ PanelWindow {
     Axis { id: heightAxis; goal: win.targetHeight }
     readonly property bool closing: win.mode === "closed"
     readonly property bool osdMotion: win.mode === "peek" && win.island.peekReason === "osd"
-    readonly property real rate: (osdMotion ? 43 : closing ? 39 : win.mode === "peek" ? 36 : theme.liquid ? 40 : 33) * (win.soft ? 0.9 : 1)
+    readonly property real rate: (osdMotion ? 43 : theme.liquid ? (closing ? 49 : 46)
+      : closing ? 39 : win.mode === "peek" ? 36 : 33) * (win.soft ? 0.9 : 1)
+    readonly property bool resizing: animated && (horizontal.moving || heightAxis.moving)
     readonly property bool animated: win.morph
     onAnimatedChanged: if (horizontal && heightAxis) { horizontal.settle(); heightAxis.settle() }
     Component.onCompleted: { horizontal.settle(); heightAxis.settle() }
     FrameAnimation {
-      running: body.animated && (horizontal.moving || heightAxis.moving)
+      running: body.resizing
       onTriggered: {
         const dt = Math.min(0.08, frameTime > 0 ? frameTime : 1 / 120)
         horizontal.step(dt, body.rate * 1.08)
@@ -1184,6 +1194,7 @@ PanelWindow {
         sourceComponent: GlassRim {
           radius: Math.min(width / 2, height / 2, win.radius)
           intensity: theme.rim
+          resizing: body.resizing
         }
       }
     }

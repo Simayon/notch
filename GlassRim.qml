@@ -7,8 +7,9 @@ Shape {
   id: rim
   required property real radius
   required property real intensity
+  property bool resizing: false
   preferredRendererType: Shape.CurveRenderer
-  visible: width >= 4 && height >= 4 && intensity > 0
+  visible: !resizing && width >= 4 && height >= 4 && intensity > 0
 
   function roundedPath(inset) {
     const x = inset, y = inset, w = width - 2 * inset, h = height - 2 * inset
