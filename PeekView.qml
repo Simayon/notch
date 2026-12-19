@@ -24,12 +24,13 @@ Row {
   readonly property var presentation: displayedCue || lastDisplayedCue
   readonly property string reason: presentation?.reason ?? ""
   readonly property var osd: reason === "osd" ? presentation.payload : null
+  readonly property var agentNote: reason === "agent" || reason === "agentWaiting" ? presentation.payload : null
 
   // "notification" | "osd" | "agent" | "battery" | "download" | ...
   readonly property var note: reason === "notification" && island.notify ? island.notify.current : null
   readonly property string kind: note ? "notification"
     : reason === "osd" && osd ? "osd"
-    : (reason === "agent" || reason === "agentWaiting") && island.agentNote ? "agent"
+    : agentNote ? "agent"
     : reason === "agenda" && island.agendaNote ? "agenda"
     : reason === "privacy" && island.privacyNote ? "privacy"
     : (reason === "battery" || reason === "batteryCritical") && island.hasBattery ? "battery"
@@ -116,11 +117,11 @@ Row {
         : root.kind === "battery" ? IslandModel.batteryIcon(root.island.batteryLevel, root.island.charging)
         : root.kind === "agenda" ? "󰃰"
         : root.kind === "privacy" ? (root.island.cameraInUse ? "󰄀" : "󰍬")
-        : root.kind === "agent" ? AgentModel.glyph(root.island.agentNote.state)
+        : root.kind === "agent" ? AgentModel.glyph(root.agentNote.state)
         : root.showTimer ? "󰔛" : "󰝚"
       color: root.kind === "download" ? Commons.Color.pick("island.success", Commons.Color.accent)
-        : root.kind === "agent" && root.island.agentNote.state === "waiting" ? Commons.Color.warning
-        : root.batteryLow || (root.kind === "agent" && root.island.agentNote.state !== "done") ? Commons.Color.urgent
+        : root.kind === "agent" && root.agentNote.state === "waiting" ? Commons.Color.warning
+        : root.batteryLow || (root.kind === "agent" && root.agentNote.state !== "done") ? Commons.Color.urgent
         : root.kind === "privacy" ? (root.island.cameraInUse
           ? Commons.Color.composed("island.camera", "island.camera-alpha", Commons.Color.accent, 1)
           : Commons.Color.composed("island.mic", "island.mic-alpha", Commons.Color.warning, 1))
@@ -189,7 +190,8 @@ Row {
       : root.kind === "osd" ? (root.osd?.hasProgress ? (root.osd?.label ?? "") : (root.osd?.message ?? ""))
       : root.kind === "battery" ? root.island.tr(root.island.batteryNote) + "  " + root.island.batteryLevel + "%"
       : root.kind === "privacy" ? root.island.privacyLabel
-      : root.kind === "agent" ? root.island.agentLabel
+      : root.kind === "agent" ? root.island.tr(root.agentNote.key, root.agentNote.arg)
+        + (root.agentNote.label ? " · " + root.agentNote.label : "")
       : root.kind === "agenda" ? root.island.agendaNote.title + "  ·  " + (root.island.agendaNote.minutes > 0
         ? root.island.tr("eventIn", root.island.agendaNote.minutes) : root.island.tr("eventNow"))
       : root.kind === "lyrics" ? (root.island.lyricLine !== "" ? root.island.lyricLine : "• • •")

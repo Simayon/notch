@@ -805,6 +805,14 @@ Item {
   // The live server owns DND. A delayed toggleState reply must not undo a press.
   property bool externalDnd: false
   readonly property bool doNotDisturb: notify ? notify.doNotDisturb : externalDnd
+  FileView {
+    path: Quickshell.env("HOME") + "/.local/state/omarchy/notifications/quiet.json"
+    printErrors: false
+    watchChanges: true
+    onFileChanged: reload()
+    onLoaded: { try { root.externalDnd = JSON.parse(text())?.dnd === true } catch (_) { root.externalDnd = false } }
+    onLoadFailed: root.externalDnd = false
+  }
   // Focus work, including a paused focus phase, is quiet time. Breaks remain
   // interruptible unless Do Not Disturb is also enabled.
   readonly property bool cueQuiet: doNotDisturb || (timerActive && timerPhase === "focus")
@@ -848,18 +856,17 @@ Item {
   // them. pgrep prints a count and exits 1 when nothing matches.
   Process {
     id: toggleState
-    command: ["bash", "-c", "omarchy-shell nightlight status; omarchy-shell notifications isDnd; "
+    command: ["bash", "-c", "omarchy-shell nightlight status; "
       + "omarchy-shell idle status; pgrep -c -f '^gpu-screen-recorder'; omarchy-reminder show --json"]
     stdout: StdioCollector {
       onStreamFinished: {
         var lines = text.split("\n")
         function json(i) { try { return JSON.parse(lines[i]) } catch (e) { return {} } }
         root.nightLight = json(0).enabled === true
-        root.externalDnd = String(lines[1]).trim() === "on"
-        root.stayAwake = json(2).stayAwake === true
-        root.recording = Number(lines[3]) > 0
-        root.reminderCount = Number(json(4).count || 0)
-        root.omarchyReminders = AgendaModel.parseOmarchyReminders(json(4))
+        root.stayAwake = json(1).stayAwake === true
+        root.recording = Number(lines[2]) > 0
+        root.reminderCount = Number(json(3).count || 0)
+        root.omarchyReminders = AgendaModel.parseOmarchyReminders(json(3))
       }
     }
   }
@@ -883,7 +890,8 @@ Item {
   // Current conditions from wttr.in, at the place Omarchy's weather widget
   // was set to (weather.json) or by IP. Refreshed every 20 minutes and kept
   // on failure so the island never flashes an empty pill.
-  property var weather: null
+  property var cachedWeather: null
+  readonly property var weather: weatherOn ? cachedWeather : null
   property string weatherQuery: ""
   property bool weatherLocationLoaded: false
   readonly property string weatherRequestKey: JSON.stringify([weatherQuery, lang])
@@ -943,7 +951,7 @@ Item {
     var report = IslandModel.parseWeather(raw, lang, imperial)
     if (!report) return false
     report.hour = new Date().getHours()
-    weather = report
+    cachedWeather = report
     return true
   }
   onImperialChanged: if (weatherOn) applyWeatherText(_weatherRaw)
@@ -1349,14 +1357,17 @@ Item {
   // (AgentModel). Nothing is polled: a single timer waits for the next
   // session to expire and is stopped while there are none.
   property var agentSessions: []
-  property var agentNote: null
+  readonly property var agentNote: activeCue?.reason === "agent" || activeCue?.reason === "agentWaiting"
+    ? activeCue.payload : null
   readonly property var agentSummary: AgentModel.summary(agentSessions)
   readonly property bool agentsWaiting: cfg.agents && agentSummary.waiting > 0
-  readonly property string agentLabel: agentNote
-    ? tr(agentNote.key, agentNote.arg) + (agentNote.label ? " · " + agentNote.label : "") : ""
   readonly property bool agentsOn: cfg.agents
   readonly property int agentStaleMs: cfg.agentStale * 60000
-  onAgentsOnChanged: if (!agentsOn) { agentSessions = []; agentNote = null; agentSchedule() }
+  onAgentsOnChanged: if (!agentsOn) {
+    agentSessions = []
+    if (agentNote) dismissPeek()
+    agentSchedule()
+  }
   onAgentStaleMsChanged: agentSchedule()
 
   Timer {
@@ -1426,12 +1437,12 @@ Item {
     agentSessions = AgentModel.prune(r.list, now, agentStaleMs)
     if (r.session && cfg.agentPeek && !isOpen && AgentModel.shouldPeek(r.prev, r.session)
         && !(peeking && peekReason === "osd")) {
-      agentNote = AgentModel.peekNote(r.session)
+      var note = AgentModel.peekNote(r.session)
       agentSessions = AgentModel.markPeeked(agentSessions, r.session.key, r.session.state)
       if (r.session.state === "waiting")
-        peek("agentWaiting", cfg.agentPeekDuration, r.session.key + ":waiting:" + r.session.updated)
+        peek("agentWaiting", cfg.agentPeekDuration, r.session.key + ":waiting:" + r.session.updated, note)
       else
-        peek("agent", cfg.agentPeekDuration)
+        peek("agent", cfg.agentPeekDuration, "", note)
     }
     agentSchedule()
     return "ok"
