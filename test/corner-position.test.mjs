@@ -66,13 +66,18 @@ test("corner lyrics leave room for the droplet while the card grows in place", (
   const g = load("IslandGeometry.js")
   for (const corner of ["top-left", "top-right", "bottom-left", "bottom-right"]) {
     const left = corner.endsWith("left"), bottom = corner.startsWith("bottom")
-    const pill = g.cornerBox(corner, "top", 1920, 1080, 110, 144, 9, 12, 35)
     for (const stack of [false,true]) {
+      const pill = g.cornerBox(corner, "top", 1920, 1080, 110, 144, 9, 12 + (stack ? 335 : 0), 35)
       const small = g.lyricsNextToCorner(pill,1920,1080,220,44,10,left,bottom,stack,420)
       const large = g.lyricsNextToCorner(pill,1920,1080,420,325,10,left,bottom,stack,420)
       for (const [r,w,h] of [[small,220,44],[large,420,325]]) {
         const overlaps = r.x < pill.x+pill.width && r.x+w > pill.x && r.y < pill.y+pill.height && r.y+h > pill.y
         assert.equal(overlaps, false)
+        assert.ok(r.y >= 0 && r.y+h <= 1080)
+        if (stack) {
+          assert.equal(bottom ? r.y - (pill.y + pill.height) : pill.y - (r.y + h), 10)
+          assert.equal(left ? r.x : r.x+w, left ? pill.x : pill.x+pill.width)
+        }
       }
       assert.ok(small.x >= large.x && small.x+220 <= large.x+420)
       assert.ok(small.y >= large.y && small.y+44 <= large.y+325)

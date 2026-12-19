@@ -67,13 +67,16 @@ function panelAtCorner(fixedCorner, mode, openAnchor) {
   return fixedCorner && (mode === "peek" || (mode === "open" && openAnchor === "corner"))
 }
 
-// Reserve the same side for collapsed lyrics and for the fully open card.
+// Keep the lyrics and player attached to the same edge of the droplet.
 function lyricsNextToCorner(pill, areaW, areaH, w, h, gap, left, bottom, stack, grownWidth) {
   var sideRoom = left ? areaW - (pill.x + pill.width) : pill.x
   var stacked = stack || sideRoom < grownWidth + 2 * gap
   var x = stacked ? (left ? pill.x : pill.x + pill.width - w)
     : left ? pill.x + pill.width + gap : pill.x - w - gap
-  var y = stacked ? (bottom ? pill.y - gap - h : pill.y + pill.height + gap)
+  // An explicitly stacked rail reserves room on the screen-edge side.
+  // A narrow-screen fallback with no reserved rail still grows inward.
+  var y = stack ? (bottom ? pill.y + pill.height + gap : pill.y - gap - h)
+    : stacked ? (bottom ? pill.y - gap - h : pill.y + pill.height + gap)
     : bottom ? pill.y + pill.height - h : pill.y
   return { x: Math.max(0, Math.min(areaW - w, x)), y: Math.max(0, Math.min(areaH - h, y)) }
 }
