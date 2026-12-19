@@ -263,19 +263,18 @@ Item {
   // Back to defaults; the OSD and the notifications are Omarchy's by
   // default, so give back whichever the island had.
   function resetSettings() {
+    if (takeoverBusy()) return
+    var previous = settings
+    var defaults = IslandSettings.withoutOwnKeys(previous, pluginId)
+    if (JSON.stringify(previous) === JSON.stringify(defaults)) return
     var hadOsd = osdEnabled
     var hadNotifications = notificationsEnabled
-    writeEntry(IslandSettings.withoutOwnKeys(settings, pluginId))
+    if (!writeEntry(defaults)) { settings = previous; return }
     var giveBack = []
-    if (hadOsd) giveBack.push("omarchy.osd")
-    if (hadNotifications) giveBack.push("omarchy.notifications")
+    if (hadOsd) giveBack.push("osd")
+    if (hadNotifications) giveBack.push("notifications")
     function next() {
-      if (giveBack.length === 0) return
-      var id = giveBack.shift()
-      root.runThen(["omarchy", "plugin", "enable", id], function() {
-        if (id === "omarchy.notifications") root.writeMarker(false)
-        next()
-      })
+      if (giveBack.length > 0) root.restoreStock(giveBack.shift(), next)
     }
     if (giveBack.length > 0) settleThen(next)
   }
@@ -288,52 +287,100 @@ Item {
     }
   }
 
-  // Settings that need Omarchy to change too. Each command runs to the end
-  // before the island writes its own entry, so two writers never race on
-  // shell.json.
+  // Serialize host commands and shell.json settling; failed commands may
+  // have partially applied, so the handoff also gets a failure continuation.
   property var _afterCommand: null
+  property string takeoverError: ""
   Process {
     id: commandRunner
-    onExited: {
-      var next = root._afterCommand
-      root._afterCommand = null
-      if (next) root.settleThen(next)
-    }
+    onExited: (code, status) => root.commandFinished(code === 0 && Number(status) === 0)
   }
+  function commandFinished(ok) {
+    var next = _afterCommand
+    _afterCommand = null
+    if (next) settleThen(function() { next(ok) })
+  }
+  function takeoverBusy() { return commandRunner.running || settle.running }
   function runThen(command, next) {
-    if (commandRunner.running) return false
+    if (takeoverBusy()) return false
     _afterCommand = next || null
-    commandRunner.command = command
+    commandRunner.command = ["timeout", "--kill-after=2s", "10s"].concat(command)
     commandRunner.running = true
     return true
   }
-  // The island as the OSD: Omarchy's has to step aside first, since only
-  // one plugin can own the "osd" IPC target. And back.
-  function setOsd(on) {
-    if (on) runThen(["omarchy", "plugin", "disable", "omarchy.osd"], function() { root.saveSetting("osd", true) })
-    else {
-      saveSetting("osd", false)
-      settleThen(function() { root.runThen(["omarchy", "plugin", "enable", "omarchy.osd"]) })
-    }
+  function takeoverProblem(key, stage) {
+    takeoverError = key
+    console.warn("island: " + key + " handoff could not " + stage)
   }
-  // The island as the notification server. Omarchy's plugin goes first
-  // (only then does the island load its own, see notificationsLive), and on
-  // the way back the island lets go before Omarchy's comes back.
-  function setNotifications(mode) {
-    if (mode === "island") {
+  function saveTakeoverSetting(key, value, done) {
+    if (cfg[key] === value) { done(true); return }
+    var previous = settings
+    var entry = IslandSettings.withValue(previous, key, value, pluginId)
+    if (caps.persist) {
+      var saved = writeEntry(entry)
+      if (!saved) settings = previous
+      settleThen(function() { done(saved) })
+      return
+    }
+    var stored = entry[key] === undefined ? IslandSettings.spec(key).def : entry[key]
+    runThen(["omarchy", "bar", "set", pluginId, key, JSON.stringify(stored), "--json"], function(ok) {
+      if (ok) root.settings = entry
+      done(ok)
+    })
+  }
+  function restoreStock(key, done, retried) {
+    runThen(["omarchy", "plugin", "enable", "omarchy." + key], function(ok) {
+      if (!ok && !retried) { root.restoreStock(key, done, true); return }
+      if (!ok) root.takeoverProblem(key, "restore Omarchy's plugin")
+      if (ok && key === "notifications") {
+        root.writeMarker(false, function() { if (done) done(true) })
+      } else if (done) done(ok)
+    })
+  }
+  function setTakeover(key, on) {
+    if (takeoverBusy()) return false
+    takeoverError = ""
+    var notification = key === "notifications"
+    var value = notification ? (on ? "island" : "off") : on
+    if (!on) {
+      saveTakeoverSetting(key, value, function(saved) {
+        if (!saved) root.takeoverProblem(key, "save the handback setting")
+        // A failed notification probe cannot serve anyone; recover stock
+        // even if the Notch preference cannot be saved off.
+        if (saved || (notification && root.notifyFailed)) root.restoreStock(key)
+      })
+      return true
+    }
+    if (notification) {
+      if (notificationsLive) return true
       notifyFailed = false
       _probeTries = 0
-      runThen(["omarchy", "plugin", "disable", "omarchy.notifications"], function() {
-        root.writeMarker(true)
-        root.saveSetting("notifications", "island")
-      })
-    } else {
-      saveSetting("notifications", "off")
-      settleThen(function() {
-        root.runThen(["omarchy", "plugin", "enable", "omarchy.notifications"], function() { root.writeMarker(false) })
+    } else if (osdEnabled) return true
+    function disableStock() {
+      root.runThen(["omarchy", "plugin", "disable", "omarchy." + key], function(ok) {
+        if (!ok) {
+          root.takeoverProblem(key, "disable Omarchy's plugin")
+          root.restoreStock(key)
+          return
+        }
+        root.saveTakeoverSetting(key, value, function(saved) {
+          if (!saved) {
+            root.takeoverProblem(key, "save the takeover setting")
+            root.restoreStock(key)
+          }
+        })
       })
     }
+    // Record a recovery hint before stopping the stock notification server.
+    if (notification) writeMarker(true, function(ok) {
+      if (ok) disableStock()
+      else root.takeoverProblem(key, "record a recovery marker")
+    })
+    else disableStock()
+    return true
   }
+  function setOsd(on) { return setTakeover("osd", on) }
+  function setNotifications(mode) { return setTakeover("notifications", mode === "island") }
   function placeByClock() {
     runThen(["omarchy", "bar", isOnBar(pluginId) ? "move" : "put", pluginId, "--after", "omarchy.clock"])
   }
@@ -343,7 +390,16 @@ Item {
   }
   // shell.json is re-read after each write; give that a moment before the
   // next writer goes.
-  Timer { id: settle; interval: 600; property var next: null; onTriggered: if (next) next() }
+  Timer {
+    id: settle
+    interval: 600
+    property var next: null
+    onTriggered: {
+      var fn = next
+      next = null
+      if (fn) fn()
+    }
+  }
   function settleThen(fn) { settle.next = fn; settle.restart() }
 
   // Tested against Omarchy 4.x; another major gets a quiet note in Settings.
@@ -1441,16 +1497,21 @@ Item {
     console.warn("island: the notification server did not answer; giving notifications back to Omarchy")
     _probeTries = 0
     notifyFailed = true
-    setNotifications("off")
+    notificationRecovery.restart()
   }
 
   // A marker for "the island took Omarchy's notifications". If it's there
   // but the setting isn't (reset by hand, reinstall), Omarchy gets them
   // back at startup.
-  function writeMarker(on) {
-    Quickshell.execDetached(on
+  Timer {
+    id: notificationRecovery
+    interval: 100
+    onTriggered: if (!root.setNotifications("off")) restart()
+  }
+  function writeMarker(on, done) {
+    return runThen(on
       ? ["sh", "-c", 'mkdir -p "$1" && : > "$1/notifications.takeover"', "sh", agendaDir]
-      : ["rm", "-f", agendaDir + "/notifications.takeover"])
+      : ["rm", "-f", agendaDir + "/notifications.takeover"], done)
   }
   // Disabling or removing the island (omarchy plugin disable/remove, bar
   // reset) drops its entry from shell.json, and with it the settings that
@@ -1466,8 +1527,11 @@ Item {
     kept=$(jq --arg id "$id" \'[.plugins[]?, (.bar.layout // {} | .[]? | arrays | .[])]
       | any(if type == "object" then .id == $id else . == $id end)\' "$cfg" 2>/dev/null) || exit 0
     [ "$kept" = false ] || exit 0
-    for p; do omarchy plugin enable "$p" >/dev/null 2>&1; done
-    rm -f "$state/notifications.takeover"
+    for p; do
+      if omarchy plugin enable "$p" >/dev/null 2>&1 && [ "$p" = omarchy.notifications ]; then
+        rm -f "$state/notifications.takeover"
+      fi
+    done
   '
   Component.onDestruction: {
     var giveBack = []
@@ -1483,7 +1547,7 @@ Item {
       if (code !== 0 || root.notificationsEnabled) return
       if (!root.omarchyNotificationsDisabled) { root.writeMarker(false); return }
       console.warn("island: notifications were left with the island; giving them back to Omarchy")
-      root.runThen(["omarchy", "plugin", "enable", "omarchy.notifications"], function() { root.writeMarker(false) })
+      notificationRecovery.restart()
     }
   }
 
@@ -1885,8 +1949,7 @@ Item {
     // the same as the switch in Settings › System.
     function notifications(mode: string): string {
       if (mode !== "island" && mode !== "off") return "invalid"
-      root.setNotifications(mode)
-      return "ok"
+      return root.setNotifications(mode) ? "ok" : "busy"
     }
     // Where to hang from on a screen, along the bar, for bars that can't
     // reach the service directly. A length of 0 forgets it.
