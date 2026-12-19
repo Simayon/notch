@@ -9,6 +9,10 @@ Item {
   id: root
 
   required property var island
+  FocusDisplayDemand {
+    island: root.island
+    wanted: root.visible && root.opacity > 0 && root.island.timerActive
+  }
 
   readonly property color dimColor: Util.alpha(Commons.Color.bar.text, 0.72)
   readonly property real progress: island.timerTotal > 0

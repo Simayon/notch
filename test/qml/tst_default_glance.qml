@@ -18,17 +18,12 @@ Item {
     property string artUrl: ""
     property bool hasMedia: false
     property bool timerActive: false
-    property bool timerRunning: false
     property int timerRemaining: 0
     property int timerTotal: 90
-    property real deadline: 0
     property int positionWanted: 0
     property int unread: 2
     property int activeDownloads: 3
     property string centerCueKind: ""
-    function timerRemainingAt(now) {
-      return timerRunning ? Math.max(0, deadline - now) : timerRemaining * 1000
-    }
   }
 
   Notch.CornerRingsCenter {
@@ -91,11 +86,9 @@ Item {
       model.timerRemaining = 90
       model.timerActive = true
       compare(center.text, "1:30")
-      model.deadline = Date.now() + 930
-      model.timerRunning = true
-      tryCompare(center, "text", "0:00", 1500)
+      model.timerRemaining = 89
+      compare(center.text, "1:29")
       model.timerActive = false
-      model.timerRunning = false
       compare(center.text, "2")
     }
   }

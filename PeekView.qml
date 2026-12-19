@@ -30,6 +30,10 @@ Row {
   // Media and the lyrics glance both carry the cover and the equalizer.
   readonly property bool hasCover: kind === "media" || kind === "lyrics"
   readonly property bool showTimer: kind === "timer"
+  FocusDisplayDemand {
+    island: root.island
+    wanted: root.visible && root.opacity > 0 && root.showTimer && root.island.timerActive
+  }
   readonly property bool indicator: kind === "osd" || kind === "battery" || kind === "download" || kind === "agenda" || kind === "privacy" || kind === "agent"
   readonly property bool osdLevel: kind === "osd" && island.osd.hasProgress
   readonly property bool showBar: osdLevel || kind === "battery"

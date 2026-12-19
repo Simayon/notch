@@ -685,11 +685,14 @@ Item {
   readonly property bool timerActive: focusTimer.active
   property var focusFinish: null
   function timerRemainingAt(time) { return focusTimer.remainingAt(time) }
+  property int focusDisplayConsumers: 0
+  function adjustFocusDisplayConsumers(delta) {
+    focusDisplayConsumers = Math.max(0, focusDisplayConsumers + delta)
+  }
   FocusTimer {
     id: focusTimer
     configuration: root.cfg
-    displayActive: root.isOpen || (root.peeking && root.peekReason === "timer")
-      || (root.cfg.floating && root.timerActive)
+    displayActive: root.focusDisplayConsumers > 0
     onPhaseEnded: (finished, completed, rounds, deadline, totalMs) =>
       root.announceFocus(finished, completed, rounds, deadline, totalMs)
   }

@@ -43,6 +43,10 @@ Item {
   readonly property bool timerRunning: island.timerRunning
   readonly property bool lensVisible: docked && showCornerActivity && (timerActive || finishing)
   readonly property real remainingSeconds: island.timerRemaining
+  FocusDisplayDemand {
+    island: root.island
+    wanted: root.visible && root.opacity > 0 && root.timerActive && (!root.docked || (root.lensVisible && !root.finishing))
+  }
   readonly property real fill: timerActive && island.timerTotal > 0
     ? Motion.unit(1 - remainingSeconds / island.timerTotal) : 0
   readonly property bool finishing: (!docked || showCornerActivity) && !!island.focusFinish && island.centerCueKind === "focusComplete" && island.animate

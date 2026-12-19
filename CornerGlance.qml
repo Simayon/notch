@@ -82,6 +82,11 @@ Item {
     if (ringWifi || ringBluetooth) k.push("link")
     return k
   }
+  FocusDisplayDemand {
+    island: root.island
+    wanted: root.visible && root.opacity > 0 && !!root.island?.timerActive
+      && (root.rings ? root.cfg.ringActivity === true : root.look === "smart" && root.shownPrimary === "focus")
+  }
   function ringValue(kind) {
     return kind === "battery" ? Math.max(0, battery) : kind === "volume" ? Math.max(0, volume)
       : (focusFrac >= 0 ? focusFrac : Math.max(0, media))
