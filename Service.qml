@@ -227,20 +227,28 @@ Item {
   // they are not saved from here, and the page says how to set them.
   readonly property var privateKeys: ["icsSources"]
   property bool privateBlocked: false
+  property bool settingsWriteFailed: false
   function saveSetting(key, value) {
+    var spec = IslandSettings.spec(key)
+    if (!spec) return false
     var entry = IslandSettings.withValue(settings, key, value, pluginId)
+    if (JSON.stringify(settings) === JSON.stringify(entry)) return true
     if (caps.persist) {
       privateBlocked = false
-      writeEntry(entry)
-      return
+      settingsWriteFailed = !writeEntry(entry)
+      return !settingsWriteFailed
     }
     if (privateKeys.indexOf(key) >= 0) {
       privateBlocked = true
-      return
+      return false
     }
-    settings = entry
-    var stored = entry[key] === undefined ? IslandSettings.spec(key).def : entry[key]
-    Quickshell.execDetached(["omarchy", "bar", "set", pluginId, key, JSON.stringify(stored), "--json"])
+    var stored = entry[key] === undefined ? spec.def : entry[key]
+    var accepted = runThen(["omarchy", "bar", "set", pluginId, key, JSON.stringify(stored), "--json"], function(ok) {
+      root.settingsWriteFailed = !ok
+      if (ok) root.settings = IslandSettings.withValue(root.settings, key, value, root.pluginId)
+    })
+    if (!accepted) settingsWriteFailed = true
+    return accepted
   }
   property var layoutUndo: null
   readonly property bool canApplyLayout: caps.persist && hasEntry
@@ -289,9 +297,12 @@ Item {
     if (giveBack.length > 0) settleThen(next)
   }
   function writeEntry(entry) {
-    settings = entry
     if (!caps.persist) return false
-    try { return shell.updateEntryInline(pluginId, entry) } catch (e) {
+    try {
+      if (!shell.updateEntryInline(pluginId, entry)) return false
+      settings = entry
+      return true
+    } catch (e) {
       console.warn("island: could not save settings:", e)
       return false
     }

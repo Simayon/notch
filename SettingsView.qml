@@ -97,7 +97,9 @@ Item {
       : ((section === "system" || section === "notify") && island.takeoverError
         ? tr(island.takeoverError === "osd" ? "note_osdHandoffFailed" : "note_notifyHandoffFailed")
       : ((section === "system" || section === "notify") && island.notifyFailed ? tr("note_notifyFailed")
-      : ((section === "system" || section === "notify") && island.notificationsStandby ? tr("note_notifyStandby") : "")))))
+      : ((section === "system" || section === "notify") && island.notificationsStandby ? tr("note_notifyStandby")
+      : (section === "system" && island.osdEnabled && !island.osdLive ? tr("note_osdStandby")
+      : (island.settingsWriteFailed ? tr("note_settingsWriteFailed") : "")))))))
 
   onSectionChanged: { flick.contentY = 0; pageIn.restart() }
   onQueryChanged: { flick.contentY = 0; pageIn.restart() }
