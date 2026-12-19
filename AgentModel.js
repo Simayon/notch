@@ -180,6 +180,33 @@ function update(list, fields, now) {
            removed: false, invalid: false }
 }
 
+// The Omarchy Codex terminal exposes this state in its window title. Only
+// keep the state marker and an opaque window key, not the title or project.
+function codexWaitAddress(initialClass, title, address) {
+  if (initialClass !== "org.omarchy.codex" || typeof title !== "string" || title.length > 512
+      || !/^\[[^\]]{0,6}\] Action Required \| .+ \| [^|/]+$/.test(title)) return ""
+  var raw = str(address).toLowerCase()
+  return cleanAddress(raw.indexOf("0x") === 0 ? raw : "0x" + raw)
+}
+
+function codexWaitSession(address, now) {
+  var id = "window:" + address
+  return { key: sessionKey("codex", id), agent: "codex", id: id, state: "waiting", label: "", message: "",
+           pid: 0, address: "", observedWindow: address, since: now, updated: now, peeked: "" }
+}
+
+function codexHookWaiting(list, address) {
+  return (list || []).some(function(s) {
+    return s.agent === "codex" && s.state === "waiting" && s.address.toLowerCase() === address
+  })
+}
+
+function withCodexWaits(list, observed) {
+  return (list || []).concat((observed || []).filter(function(row) {
+    return !codexHookWaiting(list, row.observedWindow)
+  }))
+}
+
 function remove(list, key) {
   return (list || []).filter(function(s) { return s.key !== key })
 }

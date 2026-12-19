@@ -1398,7 +1398,9 @@ Item {
   // What AI coding agents are doing, as their hooks tell it over IPC
   // (AgentModel). Nothing is polled: a single timer waits for the next
   // session to expire and is stopped while there are none.
-  property var agentSessions: []
+  property var agentHookSessions: []
+  property var codexWindowWaits: []
+  readonly property var agentSessions: AgentModel.withCodexWaits(agentHookSessions, codexWindowWaits)
   readonly property var agentNote: activeCue?.reason === "agent" || activeCue?.reason === "agentWaiting"
     ? activeCue.payload : null
   readonly property var agentSummary: AgentModel.summary(agentSessions)
@@ -1406,7 +1408,8 @@ Item {
   readonly property bool agentsOn: cfg.agents
   readonly property int agentStaleMs: cfg.agentStale * 60000
   onAgentsOnChanged: if (!agentsOn) {
-    agentSessions = []
+    agentHookSessions = []
+    codexWindowWaits = []
     if (agentNote) dismissPeek()
     agentSchedule()
   }
@@ -1415,16 +1418,59 @@ Item {
   Timer {
     id: agentTimer
     onTriggered: {
-      root.agentSessions = AgentModel.prune(root.agentSessions, Date.now(), root.agentStaleMs)
+      root.agentHookSessions = AgentModel.prune(root.agentHookSessions, Date.now(), root.agentStaleMs)
       root.agentSchedule()
     }
   }
   function agentSchedule() {
-    var ms = AgentModel.nextPruneDelay(agentSessions, Date.now(), agentStaleMs)
+    var ms = AgentModel.nextPruneDelay(agentHookSessions, Date.now(), agentStaleMs)
     if (ms <= 0) { agentTimer.stop(); return }
     agentTimer.interval = Math.min(ms, 2147483000)
     agentTimer.restart()
   }
+  // Observe the recognized Codex terminal's waiting marker without touching
+  // conversation logs or changing hook configuration.
+  Instantiator {
+    model: root.agentsOn ? Hyprland.toplevels : null
+    delegate: QtObject {
+      required property var modelData
+      property string published: ""
+      readonly property string waitingWindow: AgentModel.codexWaitAddress(
+        modelData?.lastIpcObject?.initialClass ?? "", modelData?.title ?? "", modelData?.address ?? "")
+      onWaitingWindowChanged: sync()
+      function sync() {
+        if (published === waitingWindow) return
+        if (published) root.setCodexWindowWait(published, false)
+        published = waitingWindow
+        if (published) root.setCodexWindowWait(published, true)
+      }
+      Component.onCompleted: sync()
+      Component.onDestruction: if (root && published) root.setCodexWindowWait(published, false)
+    }
+  }
+
+  function setCodexWindowWait(address, waiting) {
+    if (!cfg.agents) return
+    const found = codexWindowWaits.find(session => session.observedWindow === address)
+    if (waiting === !!found) return
+    if (!waiting) {
+      codexWindowWaits = AgentModel.remove(codexWindowWaits, found.key)
+      if (activeCue?.id === found.key + ":waiting:" + found.updated) dismissPeek("agentWaiting")
+      return
+    }
+    const session = AgentModel.codexWaitSession(address, Date.now())
+    codexWindowWaits = [session].concat(codexWindowWaits)
+    if (!AgentModel.codexHookWaiting(agentHookSessions, address)) offerAgentPeek(session)
+  }
+
+  function offerAgentPeek(session) {
+    if (!cfg.agentPeek || isOpen || (peeking && peekReason === "osd")) return
+    const note = AgentModel.peekNote(session)
+    if (session.state === "waiting")
+      peek("agentWaiting", cfg.agentPeekDuration, session.key + ":waiting:" + session.updated, note)
+    else peek("agent", cfg.agentPeekDuration, "", note)
+  }
+
   // One event from an agent: "ok", "invalid" or "off".
   Component {
     id: agentFileReader
@@ -1470,21 +1516,18 @@ Item {
 
   function agentUpdate(fields) {
     if (!cfg.agents) {
-      if (agentSessions.length > 0) agentSessions = []
+      if (agentHookSessions.length > 0) agentHookSessions = []
       return "off"
     }
     var now = Date.now()
-    var r = AgentModel.update(agentSessions, fields, now)
+    var r = AgentModel.update(agentHookSessions, fields, now)
     if (r.invalid) return "invalid"
-    agentSessions = AgentModel.prune(r.list, now, agentStaleMs)
-    if (r.session && cfg.agentPeek && !isOpen && AgentModel.shouldPeek(r.prev, r.session)
-        && !(peeking && peekReason === "osd")) {
-      var note = AgentModel.peekNote(r.session)
-      agentSessions = AgentModel.markPeeked(agentSessions, r.session.key, r.session.state)
-      if (r.session.state === "waiting")
-        peek("agentWaiting", cfg.agentPeekDuration, r.session.key + ":waiting:" + r.session.updated, note)
-      else
-        peek("agent", cfg.agentPeekDuration, "", note)
+    agentHookSessions = AgentModel.prune(r.list, now, agentStaleMs)
+    if (r.session && cfg.agentPeek && !isOpen && !(peeking && peekReason === "osd") && AgentModel.shouldPeek(r.prev, r.session)) {
+      agentHookSessions = AgentModel.markPeeked(agentHookSessions, r.session.key, r.session.state)
+      const observed = r.session.agent === "codex" && r.session.state === "waiting"
+        && codexWindowWaits.some(session => session.observedWindow === r.session.address.toLowerCase())
+      if (!observed) offerAgentPeek(r.session)
     }
     agentSchedule()
     return "ok"
@@ -1493,9 +1536,9 @@ Item {
     if (!cfg.agents) return "off"
     var n = AgentModel.cleanName(name)
     if (String(name || "") !== "" && n === "") return "invalid"
-    if (n === "") agentSessions = []
-    else if (String(id || "") === "") agentSessions = AgentModel.removeAgent(agentSessions, n)
-    else agentSessions = AgentModel.remove(agentSessions, AgentModel.sessionKey(n, AgentModel.cleanId(id)))
+    if (n === "") agentHookSessions = []
+    else if (String(id || "") === "") agentHookSessions = AgentModel.removeAgent(agentHookSessions, n)
+    else agentHookSessions = AgentModel.remove(agentHookSessions, AgentModel.sessionKey(n, AgentModel.cleanId(id)))
     agentSchedule()
     return "ok"
   }
@@ -1503,9 +1546,9 @@ Item {
     if (!cfg.agents) return "off"
     var n = AgentModel.cleanName(name)
     if (n === "") return "invalid"
-    var r = AgentModel.setWindow(agentSessions, AgentModel.sessionKey(n, AgentModel.cleanId(id)), pid, address)
+    var r = AgentModel.setWindow(agentHookSessions, AgentModel.sessionKey(n, AgentModel.cleanId(id)), pid, address)
     if (!r.found) return "invalid"
-    agentSessions = r.list
+    agentHookSessions = r.list
     return "ok"
   }
 
@@ -2006,7 +2049,7 @@ Item {
     function ping(): string { return "ok" }
     function focusLayout(): string {
       return JSON.stringify({ source: String(Qt.resolvedUrl("Service.qml")),
-        revision: "settings-redesign-2", timerActive: root.timerActive,
+        revision: "codex-window-wait-1", timerActive: root.timerActive,
         cornerActivity: root.cfg.ringActivity,
         monitor: root.cfg.monitor, monitorNames: root.monitorNames,
         monitorTargets: root.monitorTargets, panelScreen: root.panelScreen,
