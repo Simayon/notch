@@ -23,8 +23,8 @@ Rectangle {
   // Its own action or command, else (also for earlier ones) the sender's
   // window, site or link.
   readonly property bool clickable: (row.live && (!!row.execArgv || row.hasDefault)) || NM.mayHaveTarget(row)
-  readonly property color textColor: Commons.Color.bar.text
-  readonly property color dimColor: Util.alpha(Commons.Color.bar.text, 0.72)
+  readonly property color textColor: palette.windowText
+  readonly property color dimColor: Util.alpha(palette.windowText, 0.72)
   readonly property var codes: row.codes || []
   // The code just copied, shown with a tick for a moment.
   property string copied: ""

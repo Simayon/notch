@@ -28,7 +28,7 @@ Item {
     anchors.fill: parent
     radius: height / 2
     color: root.checked ? Util.alpha(Commons.Color.accent, mouse.containsMouse ? 0.95 : 0.85)
-      : Util.alpha(Commons.Color.bar.text, mouse.containsMouse ? 0.22 : 0.16)
+      : Util.alpha(palette.windowText, mouse.containsMouse ? 0.22 : 0.16)
     Behavior on color { ColorAnimation { duration: Style.duration(160) } }
 
     Rectangle {
@@ -37,7 +37,7 @@ Item {
       radius: width / 2
       anchors.verticalCenter: parent.verticalCenter
       x: root.checked ? parent.width - width - Style.space(3) : Style.space(3)
-      color: root.checked ? Commons.Color.bar.background : Commons.Color.bar.text
+      color: root.checked ? palette.window : palette.windowText
       opacity: root.checked ? 1 : 0.7
       Behavior on x { NumberAnimation { duration: Style.duration(200); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut } }
     }

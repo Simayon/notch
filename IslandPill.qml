@@ -13,7 +13,7 @@ Rectangle {
   property bool compact: false
   signal clicked()
 
-  readonly property color textColor: on ? Commons.Color.accent : Commons.Color.bar.text
+  readonly property color textColor: on ? Commons.Color.accent : palette.windowText
 
   implicitWidth: row.implicitWidth + 2 * (compact ? Style.spacing.lg : Style.spacing.xl)
   implicitHeight: Style.space(compact ? 22 : 26)
@@ -26,7 +26,7 @@ Rectangle {
   Accessible.onPressAction: pill.clicked()
   radius: Style.space(compact ? 7 : 8)
   color: on ? Util.alpha(Commons.Color.accent, mouse.containsMouse ? 0.3 : 0.2)
-    : Util.alpha(Commons.Color.bar.text, mouse.containsMouse ? 0.13 : 0.07)
+    : Util.alpha(palette.windowText, mouse.containsMouse ? 0.13 : 0.07)
   scale: mouse.pressed ? 0.95 : 1
   Behavior on color { ColorAnimation { duration: Style.duration(120) } }
   Behavior on scale { NumberAnimation { duration: Style.duration(140) } }

@@ -83,7 +83,7 @@ Row {
     width: root.thumbSize
     height: root.thumbSize
     radius: Style.space(6)
-    color: root.indicator ? "transparent" : Util.alpha(Commons.Color.bar.text, 0.08)
+    color: root.indicator ? "transparent" : Util.alpha(palette.windowText, 0.08)
     clip: true
     visible: root.kind !== "notification" && root.kind !== "idle"
 
@@ -140,7 +140,7 @@ Row {
     Rectangle {
       anchors.fill: parent
       radius: height / 2
-      color: Util.alpha(Commons.Color.bar.text, 0.15)
+      color: Util.alpha(palette.windowText, 0.15)
     }
     Rectangle {
       height: parent.height
@@ -186,7 +186,7 @@ Row {
       : MediaModel.songLine(root.island.title, root.island.artist, root.island.cfg.songText)
     horizontalAlignment: root.osdLevel ? Text.AlignRight
       : (root.hasCover && root.island.cfg.textAlign === "center" ? Text.AlignHCenter : Text.AlignLeft)
-    color: Commons.Color.bar.text
+    color: palette.windowText
     font.family: Style.font.family
     font.pixelSize: Style.font.body
     font.bold: true

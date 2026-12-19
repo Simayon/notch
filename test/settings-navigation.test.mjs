@@ -31,3 +31,11 @@ test("search includes choice labels and setup actions, without duplicate control
   assert.ok(plain(settings.searchGroups("clock notch", describe)).flatMap(g => g.keys).includes("@layoutSetup"))
   assert.deepEqual(plain(settings.searchGroups("unmatched query", describe)), [])
 })
+
+test("theme remains available with the status strip off", () => {
+  assert.equal(settings.spec("statusSurface").def, "bar")
+  assert.deepEqual(plain(settings.spec("statusSurface").options), ["bar", "black", "glass"])
+  assert.ok(!settings.needOf("statusSurface"))
+  assert.ok(settings.GROUPS.look.find(g => g.id === "island").keys.includes("statusSurface"))
+  assert.equal(t("opt_followSystem"), "Follow System")
+})

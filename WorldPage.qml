@@ -11,9 +11,9 @@ Column {
 
   required property var island
 
-  readonly property color textColor: Commons.Color.bar.text
-  readonly property color dimColor: Util.alpha(Commons.Color.bar.text, 0.72)
-  readonly property color lineColor: Util.alpha(Commons.Color.bar.text, 0.2)
+  readonly property color textColor: palette.windowText
+  readonly property color dimColor: Util.alpha(palette.windowText, 0.72)
+  readonly property color lineColor: Util.alpha(palette.windowText, 0.2)
   readonly property var weather: island.weather
 
   function tr(key, arg) { return island.tr(key, arg) }

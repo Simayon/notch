@@ -15,7 +15,7 @@ Column {
   signal foldToggled()
 
   readonly property int count: group ? group.rows.length : 0
-  readonly property color textColor: Commons.Color.bar.text
+  readonly property color textColor: palette.windowText
 
   function recordVisible(top, height) {
     for (let i = 0; i < cards.count; i++) {

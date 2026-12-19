@@ -21,8 +21,8 @@ Column {
   property var cities: []
   signal accepted(var cities)
 
-  readonly property color textColor: Commons.Color.bar.text
-  readonly property color dimColor: Util.alpha(Commons.Color.bar.text, 0.72)
+  readonly property color textColor: palette.windowText
+  readonly property color dimColor: Util.alpha(palette.windowText, 0.72)
 
   spacing: Style.spacing.sm
 

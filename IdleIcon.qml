@@ -21,7 +21,7 @@ Item {
   // file:// URL of the user's icon.
   property string source: ""
   property bool tinted: true
-  property color tint: Commons.Color.bar.text
+  property color tint: palette.windowText
   // The colour of a built-in's small moving part when it has its own (the
   // glasses' dot); the theme's palette has no second hue, so the owner
   // passes the accent here too.

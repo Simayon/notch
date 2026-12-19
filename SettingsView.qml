@@ -26,8 +26,8 @@ Item {
     section = next
   }
 
-  readonly property color textColor: Commons.Color.bar.text
-  readonly property color dimColor: Util.alpha(Commons.Color.bar.text, 0.78)
+  readonly property color textColor: palette.windowText
+  readonly property color dimColor: Util.alpha(palette.windowText, 0.78)
   // A proportional sans for reading; glyph icons keep the shell's icon font.
   readonly property string uiFont: {
     var have = Qt.fontFamilies()
@@ -54,6 +54,7 @@ Item {
       return [{ value: null, label: tr("opt_auto") }, { value: 1, label: tr("opt_mon") },
         { value: 6, label: tr("opt_sat") }, { value: 7, label: tr("opt_sun") }]
     return s.options.map(function(o) {
+      if (s.key === "statusSurface" && o === "bar") return { value: o, label: tr("opt_followSystem") }
       if (s.key === "cornerLyrics" && o === "center") return { value: o, label: tr("settings_lyrics_beside") }
       if (s.key === "cornerPosition" && o === "auto") return { value: o, label: tr("corner_followBar") }
       if (s.key === "language") return { value: o, label: o === "" ? tr("opt_auto") : (o === "pt" ? "Português" : (o === "es" ? "Español" : "English")) }
@@ -590,7 +591,7 @@ Item {
                 id: sample
                 width: parent.width; height: Style.space(57)
                 radius: Style.space(7)
-                color: Commons.Color.bar.background
+                color: palette.window
                 Rectangle {
                   x: Style.space(7); y: Style.space(7)
                   width: parent.width - 2*x; height: Style.space(11); radius: height/2
@@ -735,7 +736,7 @@ Item {
         x: Style.space(16); y: Style.space(14)
         width: parent.width - 2 * x; height: parent.height - 2 * y
         radius: Style.space(10)
-        color: Util.alpha(Commons.Color.bar.background, 0.9)
+        color: Util.alpha(palette.window, 0.9)
         border.width: 1
         border.color: Util.alpha(root.textColor, 0.1)
         clip: true

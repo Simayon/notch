@@ -31,7 +31,7 @@ Item {
     anchors.fill: parent
     preferredRendererType: Shape.CurveRenderer
     ShapePath {
-      strokeColor: Util.alpha(Commons.Color.bar.text, 0.16)
+      strokeColor: Util.alpha(palette.windowText, 0.16)
       strokeWidth: root.lineWidth
       fillColor: "transparent"
       PathAngleArc {

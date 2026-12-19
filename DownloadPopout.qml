@@ -13,7 +13,7 @@ Rectangle {
   property string displayedText: ""
   onTextChanged: if (text !== "") displayedText = text
   Component.onCompleted: if (text !== "") displayedText = text
-  property color fill: Commons.Color.bar.background
+  property color fill: palette.window
   property color outline: "transparent"
   readonly property real pad: Style.space(9)
 
@@ -44,6 +44,6 @@ Rectangle {
     textFormat: Text.PlainText
     font.family: Style.font.family
     font.pixelSize: Style.font.caption
-    color: Commons.Color.bar.text
+    color: palette.windowText
   }
 }

@@ -25,7 +25,7 @@ Grid {
   readonly property var order: !droplet ? configuredOrder
     : configuredOrder.filter(s => s !== "battery" && s !== "alerts")
       .concat(configuredOrder.includes("battery") ? ["battery"] : [], configuredOrder.includes("alerts") ? ["alerts"] : [])
-  readonly property color ink: cfg.statusSurface === "black" ? "white" : Commons.Color.bar.text
+  readonly property color ink: palette.windowText
   readonly property var devices: Networking.devices?.values ?? []
   readonly property var wifi: devices.find(d => d.type === DeviceType.Wifi && d.connected)
     ?? devices.find(d => d.type === DeviceType.Wifi) ?? null
@@ -277,7 +277,7 @@ Grid {
           anchors.centerIn: parent
           textFormat: Text.PlainText
           text: strip.island.unread > 99 ? "99+" : String(strip.island.unread)
-          color: Commons.Color.bar.background
+          color: palette.window
           font.family: Style.font.family
           font.bold: true
           font.pixelSize: strip.island.unread > 9 ? Style.space(9) : Style.space(11)

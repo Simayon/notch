@@ -14,7 +14,7 @@ Item {
     wanted: root.visible && root.opacity > 0 && root.island.timerActive
   }
 
-  readonly property color dimColor: Util.alpha(Commons.Color.bar.text, 0.72)
+  readonly property color dimColor: Util.alpha(palette.windowText, 0.72)
   readonly property real progress: island.timerTotal > 0
     ? 1 - island.timerRemaining / island.timerTotal : 0
 
@@ -38,7 +38,7 @@ Item {
     Text {
       anchors.verticalCenter: parent.verticalCenter
       text: IslandModel.clock(root.island.timerRemaining)
-      color: Commons.Color.bar.text
+      color: palette.windowText
       font.family: Style.font.family
       font.pixelSize: Style.font.display
       font.bold: true
@@ -47,7 +47,7 @@ Item {
       anchors.verticalCenter: parent.verticalCenter
       Text {
         text: root.island.tr(root.island.timerPhase)
-        color: Commons.Color.bar.text
+        color: palette.windowText
         font.family: Style.font.family
         font.pixelSize: Style.font.body
         font.bold: true
@@ -99,7 +99,7 @@ Item {
     anchors.bottom: parent.bottom
     height: Style.space(3)
     radius: height / 2
-    color: Util.alpha(Commons.Color.bar.text, 0.2)
+    color: Util.alpha(palette.windowText, 0.2)
     Rectangle {
       height: parent.height
       radius: height / 2

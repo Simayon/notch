@@ -39,7 +39,7 @@ Row {
       height: Style.space(22)
       radius: Style.space(7)
       color: active ? Util.alpha(Commons.Color.accent, 0.2)
-        : Util.alpha(Commons.Color.bar.text, mouse.containsMouse ? 0.1 : 0)
+        : Util.alpha(palette.windowText, mouse.containsMouse ? 0.1 : 0)
       Behavior on color { ColorAnimation { duration: Style.duration(140) } }
       activeFocusOnTab: active
       Keys.onLeftPressed: root.go(-1)
@@ -53,7 +53,7 @@ Row {
       Glyph {
         anchors.centerIn: parent
         text: root.glyphs[tab.modelData] || "?"
-        color: tab.active ? Commons.Color.accent : Commons.Color.bar.text
+        color: tab.active ? Commons.Color.accent : palette.windowText
         opacity: tab.active || mouse.containsMouse ? 1 : 0.72
         font.family: Style.font.family
         font.pixelSize: Style.font.body + Style.space(1)

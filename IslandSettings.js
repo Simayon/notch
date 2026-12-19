@@ -147,9 +147,9 @@ var GROUPS = {
   ],
   look: [
     { id: "layout", keys: ["@layoutSetup", "@monitorSetup"] },
-    { id: "island", keys: ["openWidth", "floating", "defaultGlance", "blur", "animations", "motionStyle"] },
+    { id: "island", keys: ["statusSurface", "openWidth", "floating", "defaultGlance", "blur", "animations", "motionStyle"] },
     { id: "idle", keys: ["idleNotch", "idleIcon", "idleIconTint", "idleMotion"] },
-    { id: "strip", keys: ["statusStrip", "statusSurface", "statusOrder", "statusSpeed", "statusBattery", "statusAlerts", "statusFullscreen"] }
+    { id: "strip", keys: ["statusStrip", "statusOrder", "statusSpeed", "statusBattery", "statusAlerts", "statusFullscreen"] }
   ],
   corner: [
     { id: "cplace", keys: ["@cornerEntry", "cornerMode", "cornerPosition", "cornerLyrics", "cornerMarginX", "cornerMarginY"] },
@@ -212,7 +212,7 @@ function searchGroups(query, describe) {
 var NEEDS = {
   mediaPreset: { key: "showMedia" }, songText: { key: "showMedia" }, textAlign: { key: "showMedia" },
   lyrics: { key: "showMedia" }, lyricsPeek: { key: "showMedia" }, openLyrics: { key: "showMedia" },
-  statusSurface: { key: "statusStrip" }, statusOrder: { key: "statusStrip" },
+  statusOrder: { key: "statusStrip" },
   statusSpeed: { key: "statusStrip" }, statusFullscreen: { key: "statusStrip" },
   lyricsSide: { key: "statusStrip" }, cornerMode: { key: "statusStrip" },
   cornerPosition: { key: "cornerMode" }, cornerLyrics: { key: "cornerMode" }, cornerDroplet: { key: "cornerMode" },

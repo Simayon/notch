@@ -23,7 +23,7 @@ Text {
   Accessible.name: description
   font.family: Style.font.family
   font.pixelSize: Style.font.body
-  color: Commons.Color.bar.text
+  color: palette.windowText
 
   onCueChanged: {
     enter.stop()

@@ -24,7 +24,7 @@ Item {
   }
   readonly property string displayName: AgentModel.displayName(agent)
   readonly property string kind: AgentModel.hatKind(agent, styleChoice)
-  readonly property color ink: muted ? Commons.Color.bar.text : Commons.Color.warning
+  readonly property color ink: muted ? palette.windowText : Commons.Color.warning
   width: size
   height: size
   Accessible.role: Accessible.Graphic
@@ -47,7 +47,7 @@ Item {
     }
     antialiasing: true
     ShapePath {
-      strokeColor: Commons.Color.bar.background
+      strokeColor: palette.window
       strokeWidth: 1.15
       joinStyle: ShapePath.RoundJoin
       fillColor: root.ink
@@ -73,7 +73,7 @@ Item {
       }
     }
     ShapePath {
-      strokeColor: Commons.Color.bar.background
+      strokeColor: palette.window
       strokeWidth: 1.2
       capStyle: ShapePath.RoundCap
       fillColor: "transparent"
@@ -95,7 +95,7 @@ Item {
     antialiasing: true
     ShapePath {
       fillColor: "transparent"
-      strokeColor: Commons.Color.bar.background
+      strokeColor: palette.window
       strokeWidth: 3.6
       PathSvg { path: "M1.8 10 A8.2 3.4 0 1 0 18.2 10 A8.2 3.4 0 1 0 1.8 10" }
     }

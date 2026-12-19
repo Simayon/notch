@@ -88,7 +88,7 @@ Item {
       textFormat: Text.PlainText
       text: (panel.more ? panel.island.tr("nt_more", panel.more) + "  " : "")
         + (panel.details && panel.entry?.summary || panel.entry?.app || "")
-      color: panel.critical || panel.lowBattery ? Commons.Color.urgent : Commons.Color.bar.text
+      color: panel.critical || panel.lowBattery ? Commons.Color.urgent : palette.windowText
       font.family: Style.font.family
       font.pixelSize: Style.font.body
       font.bold: true
@@ -101,7 +101,7 @@ Item {
       visible: text !== ""
       textFormat: Text.PlainText
       text: panel.details && panel.island.cfg.notifyBody ? panel.entry?.body || "" : ""
-      color: Util.alpha(Commons.Color.bar.text, 0.78)
+      color: Util.alpha(palette.windowText, 0.78)
       font.family: Style.font.family
       font.pixelSize: Style.font.bodySmall
       wrapMode: Text.Wrap

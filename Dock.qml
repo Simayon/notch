@@ -12,8 +12,8 @@ Item {
 
   readonly property bool showToggles: island.togglesMode !== "bar"
   readonly property int buttonSize: Style.space(32)
-  readonly property color textColor: Commons.Color.bar.text
-  readonly property color dimColor: Util.alpha(Commons.Color.bar.text, 0.72)
+  readonly property color textColor: palette.windowText
+  readonly property color dimColor: Util.alpha(palette.windowText, 0.72)
   property string hint: ""
 
   implicitHeight: buttonSize

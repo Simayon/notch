@@ -32,7 +32,7 @@ Item {
     anchors.fill: parent
     radius: width / 2
     color: root.filled ? Commons.Color.accent
-      : Util.alpha(Commons.Color.bar.text, mouse.containsMouse ? 0.1 : 0)
+      : Util.alpha(palette.windowText, mouse.containsMouse ? 0.1 : 0)
     scale: mouse.pressed ? 0.96 : (mouse.containsMouse && root.filled ? 1.06 : 1)
     Behavior on color { ColorAnimation { duration: Style.duration(120) } }
     Behavior on scale { NumberAnimation { duration: Style.duration(180); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut } }
@@ -44,8 +44,8 @@ Item {
     // A play triangle looks centered on its centroid, not its box.
     anchors.horizontalCenterOffset: root.glyph === "󰐊" ? Math.round(width * 0.1) : 0
     text: root.glyph
-    color: root.filled ? Commons.Color.bar.background
-      : (root.accent ? Commons.Color.accent : Commons.Color.bar.text)
+    color: root.filled ? palette.window
+      : (root.accent ? Commons.Color.accent : palette.windowText)
     opacity: root.filled || mouse.containsMouse || root.activeFocus ? 1 : 0.75
     font.family: Style.font.family
     font.pixelSize: root.glyphSize

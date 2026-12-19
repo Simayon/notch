@@ -29,9 +29,9 @@ Flow {
       width: root.sideBySide ? Math.floor((root.available - root.spacing) / 2) : root.available
       height: label.height + sample.implicitHeight + Style.space(32)
       radius: Style.space(10)
-      color: Commons.Color.bar.background
+      color: palette.window
       border.width: 1
-      border.color: selected ? Commons.Color.accent : Util.alpha(Commons.Color.bar.text, 0.18)
+      border.color: selected ? Commons.Color.accent : Util.alpha(palette.windowText, 0.18)
 
       Text {
         id: label
@@ -42,7 +42,7 @@ Flow {
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
         font.bold: true
-        color: preview.selected ? Commons.Color.accent : Commons.Color.bar.text
+        color: preview.selected ? Commons.Color.accent : palette.windowText
       }
       QtObject {
         id: samplePlayer

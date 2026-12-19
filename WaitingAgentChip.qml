@@ -8,7 +8,7 @@ Rectangle {
   required property var island
   property bool available: false
   property bool animate: true
-  property color fill: Commons.Color.bar.background
+  property color fill: palette.window
   property color outline: "transparent"
   readonly property var waiting: island.waitingAgents
   readonly property var single: waiting.length === 1 ? waiting[0] : null
@@ -59,7 +59,7 @@ Rectangle {
     font.family: Style.font.family
     font.pixelSize: Style.font.caption
     font.weight: Font.DemiBold
-    color: Commons.Color.bar.text
+    color: palette.windowText
   }
   Text {
     id: arrow

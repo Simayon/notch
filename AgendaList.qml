@@ -13,8 +13,8 @@ Column {
   required property var island
   property string day: AgendaModel.isoDate(new Date())
 
-  readonly property color textColor: Commons.Color.bar.text
-  readonly property color dimColor: Util.alpha(Commons.Color.bar.text, 0.72)
+  readonly property color textColor: palette.windowText
+  readonly property color dimColor: Util.alpha(palette.windowText, 0.72)
   readonly property bool isToday: day === AgendaModel.isoDate(new Date())
   readonly property var dayEvents: AgendaModel.eventsOn(island.allEvents, day)
   readonly property var next: {

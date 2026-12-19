@@ -67,7 +67,7 @@ Item {
       width: Math.max(implicitWidth, Style.space(58))
       horizontalAlignment: Text.AlignHCenter
       text: root.text !== "" ? root.text : root.value + root.suffix
-      color: Commons.Color.bar.text
+      color: palette.windowText
       font.family: root.uiFamily
       font.pixelSize: Style.font.bodySmall
       font.bold: true

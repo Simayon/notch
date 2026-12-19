@@ -16,11 +16,11 @@ Item {
   property bool inverted: false
   property real ringSize: Style.space(52)
   property real crown: docked ? Style.space(8) : 0
-  property color surface: Commons.Color.bar.background
-  property color outline: Commons.Color.bar.text
+  property color surface: palette.window
+  property color outline: palette.windowText
   property real outlineWidth: 1
   property color liquid: Commons.Color.accent
-  property color countColor: Commons.Color.bar.text
+  property color countColor: palette.windowText
   readonly property bool silent: island.doNotDisturb
   property real restore: 1
   onSilentChanged: {

@@ -23,6 +23,8 @@ PanelWindow {
 
   function focusLayout() {
     return { screen: screenName, mode: mode, configuredCorner: configuredCorner,
+      theme: { mode: theme.mode, panel: String(theme.panel), panelAlpha: theme.panel.a, pillAlpha: theme.pill.a, ink: String(palette.windowText),
+        faceInk: String(glance.palette.windowText), menuInk: String(statusLoader.item?.ink ?? "") },
       cornerPosition: island.cfg.cornerPosition, cornerBottom: cornerBottom,
       effectiveCorner: selectedCorner, dropletStyle: glance.look,
       triangularMask: lyricPill.triangularMask, list: !!statusLoader.item?.vertical,
@@ -77,22 +79,20 @@ PanelWindow {
   readonly property int radius: Math.max(Style.cornerRadius, Style.space(18))
   readonly property int ear: Style.space(10)
 
-  // The island's look, shared by the open body and the closed notch. Same
-  // tint as the bar where they meet: Omarchy's glassy bar draws its background
-  // at 35% at most and lets Hyprland blur the rest.
-  readonly property color surface: !compact || island.cfg.statusSurface === "bar" ? shellFillEnd
-    : island.cfg.statusSurface === "black" ? "black" : Qt.rgba(shellBg.r, shellBg.g, shellBg.b, 0.58)
-  // The Surface setting as a colour for the closed notch; "bar" keeps the bar's own fill.
-  readonly property var statusFill: island.cfg.statusSurface === "black" ? "black"
-    : island.cfg.statusSurface === "glass" ? Qt.rgba(shellBg.r, shellBg.g, shellBg.b, 0.58) : "bar"
-  readonly property color shellBg: Commons.Color.bar.background
-  readonly property color shellFill: island.glassy ? Qt.rgba(shellBg.r, shellBg.g, shellBg.b, Math.min(shellBg.a, 0.35)) : shellBg
-  readonly property color shellFillEnd: island.glassy ? Qt.rgba(shellBg.r, shellBg.g, shellBg.b, Math.min(shellBg.a, 0.88)) : shellBg
-  // Very subtle, and a bit stronger on light bars, where the island would
-  // otherwise vanish into the wallpaper. Themes can set it in shell.toml:
-  // [island] border = "<color>", border-alpha = 0..1, border-width = px.
+  NotchSurface {
+    id: theme
+    mode: win.island.cfg.statusSurface
+    systemGlassy: win.island.glassy
+    systemBase: Commons.Color.bar.background
+    systemInk: Commons.Color.bar.text
+  }
+  // One palette follows the visual tree of the layer window, including loaders
+  // reparented between the bar and the floating corner pill.
+  palette.windowText: theme.ink
+  palette.window: theme.base
+  readonly property color surface: compact ? theme.pill : theme.panel
   readonly property color shellStroke: Commons.Color.composed("island.border", "island.border-alpha",
-    Commons.Color.bar.text, Commons.Color.bar.background.hslLightness > 0.5 ? 0.16 : 0.08)
+    theme.ink, theme.base.hslLightness > 0.5 ? 0.16 : 0.08)
   readonly property real shellStrokeWidth: Number(Commons.Color.pick("island.border-width", "1"))
   readonly property int openWidth: MediaModel.fitWidth(island.openWidth,
     screen ? screen.width - (vertical ? barSize : 0) : 1920, Style.space(100) / 100,
@@ -706,8 +706,8 @@ PanelWindow {
       bodyHeight: win.notchDepth
       radius: win.iconLook ? Style.space(6) : win.notchEar
       ear: win.notchEar
-      fillColor: win.statusFill !== "bar" ? win.statusFill : win.shellFill
-      fillColorEnd: win.statusFill !== "bar" ? win.statusFill : win.shellFillEnd
+      fillColor: theme.glass ? theme.pill : theme.edge
+      fillColorEnd: theme.pill
       fadeLength: win.notchDepth
       strokeColor: win.shellStroke
       strokeWidth: win.shellStrokeWidth
@@ -995,7 +995,7 @@ PanelWindow {
         id: batteryPercent
         anchors.verticalCenter: parent.verticalCenter
         text: Math.max(0, win.island.batteryLevel) + "%"
-        color: Commons.Color.bar.text
+        color: palette.windowText
         font.family: Style.font.family
         font.pixelSize: Style.font.body
         font.weight: Font.DemiBold
@@ -1046,8 +1046,7 @@ PanelWindow {
       + Math.min(width / 2, Style.space(14)) * expand : Math.min(width, height) / 2
     radius: listRadius + (Math.min(width, height) / 2 - listRadius) * Math.max(volumeMix, batteryMix)
     clip: down || volumeMix > 0
-    readonly property color restSurface: win.island.cfg.statusSurface === "black" ? "black"
-      : win.island.cfg.statusSurface === "glass" ? Qt.rgba(win.shellBg.r, win.shellBg.g, win.shellBg.b, 0.58) : win.shellFillEnd
+    readonly property color restSurface: theme.pill
     readonly property real baseOpacity: Math.max(batteryMix, dockLens.engaged ? dockLens.panelMix
       : (win.droplet && glance.badgeFace) ? Math.min(1, Math.max(0, expand * 1.8)) : 1)
     color: Qt.rgba(restSurface.r, restSurface.g, restSurface.b, restSurface.a * baseOpacity)
@@ -1157,7 +1156,7 @@ PanelWindow {
       bodyHeight: body.across
       radius: win.radius
       ear: win.ear
-      fillColor: win.compact ? win.surface : win.shellFill
+      fillColor: win.compact ? win.surface : theme.edge
       fillColorEnd: win.surface
       fadeLength: Math.max(win.barSize, Style.space(26))
       strokeColor: win.shellStroke
@@ -1173,7 +1172,7 @@ PanelWindow {
       outline: win.shellStroke
       outlineWidth: win.shellStrokeWidth
       liquid: Commons.Color.accent
-      countColor: Commons.Color.bar.text
+      countColor: palette.windowText
     }
 
     Item {

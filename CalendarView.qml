@@ -12,8 +12,8 @@ Column {
   required property var island
 
   readonly property var locale: island.locale
-  readonly property color textColor: Commons.Color.bar.text
-  readonly property color dimColor: Util.alpha(Commons.Color.bar.text, 0.72)
+  readonly property color textColor: palette.windowText
+  readonly property color dimColor: Util.alpha(palette.windowText, 0.72)
   readonly property int cell: Math.floor(width / 7)
   // The calendar page's version: taller rows and a day you can pick. On the
   // home page a click on a day opens that page on it.
@@ -150,7 +150,7 @@ Column {
           radius: width / 2
           color: dayCell.modelData.isToday ? Commons.Color.accent
             : (dayCell.isSelected ? Util.alpha(Commons.Color.accent, 0.2)
-              : Util.alpha(Commons.Color.bar.text, dayMouse.containsMouse ? 0.08 : 0))
+              : Util.alpha(palette.windowText, dayMouse.containsMouse ? 0.08 : 0))
         }
         // One dot under a day with events.
         Rectangle {
@@ -161,7 +161,7 @@ Column {
           height: width
           radius: width / 2
           visible: !!root.dots[dayCell.modelData.iso]
-          color: dayCell.modelData.isToday ? Commons.Color.bar.background : Commons.Color.accent
+          color: dayCell.modelData.isToday ? palette.window : Commons.Color.accent
           z: 1
         }
         MouseArea {
@@ -174,8 +174,8 @@ Column {
         Text {
           anchors.centerIn: parent
           text: modelData.day
-          color: modelData.isToday ? Commons.Color.bar.background
-            : (!modelData.inMonth ? Util.alpha(Commons.Color.bar.text, 0.45)
+          color: modelData.isToday ? palette.window
+            : (!modelData.inMonth ? Util.alpha(palette.windowText, 0.45)
               : (modelData.weekend ? root.dimColor : root.textColor))
           font.family: Style.font.family
           font.pixelSize: Style.font.bodySmall

@@ -39,6 +39,8 @@ install -Dm644 ~/.config/omarchy/plugins/simayon.notch/island-settings.desktop ~
 
 ## Layout and Focus
 
+In **Notch Settings → Layout & Style → Theme**, choose **Follow System**, **Black**, or **Glass**. The clock notch, expanded panel, corner pill, and lyrics use that choice immediately. Glass is translucent and uses compositor blur when Notch's Blur option is enabled.
+
 In **Settings → Look**, preview **Clock Notch** and **Corner Pill**, then select one to apply its settings together. **Undo layout change** restores the previous layout settings without touching other preferences. Use **Corner → Screen corner** to put the pill, its panel and its alerts in any corner. Bottom corners expand upward; left and right corners expand away from the nearest side. **Follow the bar** keeps the original placement. Pin Notch to a display by connector name, or keep **All displays**. If the selected display disconnects, Notch uses the first available connector by name and returns to the selected one when it reconnects.
 
 **Default glance** chooses what the Rings face shows between alerts. Turn on **Corner → Timer and music ring** to show song and timer cues in Rings; turning it off leaves unread counts and alerts visible. **Now Playing style** previews Album Sleeve and Compact without controlling playback. Turn off **Now playing** in **General** to hide media and lyrics across Notch without stopping playback. In **Focus**, drag or scroll the ruler to choose the duration.

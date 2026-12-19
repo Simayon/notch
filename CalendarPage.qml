@@ -9,7 +9,7 @@ Row {
 
   required property var island
 
-  readonly property color lineColor: Util.alpha(Commons.Color.bar.text, 0.2)
+  readonly property color lineColor: Util.alpha(palette.windowText, 0.2)
 
   spacing: Style.spacing.xxl
   height: Math.max(calendar.height, agenda.height)

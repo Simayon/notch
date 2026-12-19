@@ -16,8 +16,8 @@ Item {
   property bool focusFinishCheck: false
   property bool cornerRight: true
   property bool cornerBottom: false
-  property color faceFill: Commons.Color.bar.background
-  property color faceOutline: Util.alpha(Commons.Color.bar.text, 0.12)
+  property color faceFill: palette.window
+  property color faceOutline: Util.alpha(palette.windowText, 0.12)
   property real faceLine: 1
   readonly property bool triangle: look === "triangle"
   readonly property bool square: look === "rounded-square"
@@ -98,7 +98,7 @@ Item {
       : (focusFrac >= 0 ? focusFrac : Math.max(0, media))
   }
   function ringColor(kind) {
-    return kind === "battery" ? batteryColor : kind === "volume" ? Commons.Color.bar.text
+    return kind === "battery" ? batteryColor : kind === "volume" ? palette.windowText
       : (focusFrac >= 0 ? Commons.Color.warning : Commons.Color.accent)
   }
 
@@ -221,7 +221,7 @@ Item {
           visible: root.shownPrimary !== "media" || cover.status !== Image.Ready
           anchors.centerIn: parent
           textFormat: Text.PlainText
-          color: root.shownPrimary === "battery" ? root.batteryColor : Commons.Color.bar.text
+          color: root.shownPrimary === "battery" ? root.batteryColor : palette.windowText
           font.family: Style.font.family
           font.pixelSize: root.fs(Style.font.body)
           text: root.shownPrimary === "media" ? "󰝚"
@@ -259,7 +259,7 @@ Item {
             lineWidth: ringSlot.line
             sweep: 160; startAngle: 190
             fraction: root.wifiOn ? 1 : 0
-            color: Commons.Color.bar.text
+            color: palette.windowText
             colorReveal: root.restore
           }
           // Bluetooth: the bottom half, blue while a device is connected.
@@ -281,7 +281,7 @@ Item {
         anchors.top: parent.top
         text: "☾"
         opacity: 1 - root.restore
-        color: Commons.Color.bar.text
+        color: palette.windowText
         font.family: Style.font.family
         font.pixelSize: root.fs(Style.font.caption)
       }
@@ -300,7 +300,7 @@ Item {
       x: root.pad + root.gaugeSize + root.px(7)
       anchors.verticalCenter: parent.verticalCenter
       textFormat: Text.PlainText
-      color: Commons.Color.bar.text
+      color: palette.windowText
       font.family: Style.font.family
       font.bold: true
       font.pixelSize: root.fs(Style.font.body)
@@ -347,12 +347,12 @@ Item {
         anchors.centerIn: parent
         visible: !root.usb && !badge.visible
         width: root.px(5); height: width; radius: width / 2
-        color: Util.alpha(Commons.Color.bar.text, 0.5)
+        color: Util.alpha(palette.windowText, 0.5)
       }
       Text {
         visible: root.silent && badge.face !== "warning"
         anchors.right: parent.right; anchors.top: parent.top
-        color: Commons.Color.bar.text
+        color: palette.windowText
         text: "☾"
         font.pixelSize: root.fs(Style.font.caption)
       }
@@ -392,7 +392,7 @@ Item {
           anchors.verticalCenter: parent.verticalCenter
           textFormat: Text.PlainText
           text: modelData.glyph
-          color: modelData.hot ? (root.low ? Commons.Color.urgent : Commons.Color.accent) : Commons.Color.bar.text
+          color: modelData.hot ? (root.low ? Commons.Color.urgent : Commons.Color.accent) : palette.windowText
           font.family: Style.font.family
           font.pixelSize: root.fs(Style.font.body)
         }
@@ -400,7 +400,7 @@ Item {
           anchors.verticalCenter: parent.verticalCenter
           textFormat: Text.PlainText
           text: modelData.value
-          color: Commons.Color.bar.text
+          color: palette.windowText
           font.family: Style.font.family
           font.bold: true
           font.pixelSize: Style.font.body

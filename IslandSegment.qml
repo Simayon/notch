@@ -44,7 +44,7 @@ Rectangle {
   implicitWidth: Math.min(maxWidth, naturalWidth)
   implicitHeight: row.implicitHeight + 2 * Style.space(2)
   radius: Style.space(8)
-  color: Util.alpha(Commons.Color.bar.text, 0.07)
+  color: Util.alpha(palette.windowText, 0.07)
 
   Flow {
     id: row
@@ -68,7 +68,7 @@ Rectangle {
         height: root.chipHeight
         radius: Style.space(6)
         color: active ? Util.alpha(Commons.Color.accent, 0.22)
-          : Util.alpha(Commons.Color.bar.text, mouse.containsMouse ? 0.08 : 0)
+          : Util.alpha(palette.windowText, mouse.containsMouse ? 0.08 : 0)
         Behavior on color { ColorAnimation { duration: Style.duration(140) } }
         Accessible.role: Accessible.PageTab
         Accessible.name: modelData.label
@@ -83,7 +83,7 @@ Rectangle {
           width: Math.max(0, chip.width - 2 * Style.spacing.lg)
           horizontalAlignment: Text.AlignHCenter
           elide: Text.ElideRight
-          color: chip.active ? Commons.Color.accent : Commons.Color.bar.text
+          color: chip.active ? Commons.Color.accent : palette.windowText
           opacity: chip.active || mouse.containsMouse ? 1 : 0.78
           font.family: root.uiFamily
           font.pixelSize: root.textSize

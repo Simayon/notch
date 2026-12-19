@@ -14,8 +14,8 @@ Column {
   // Room the island has for this view; taller pages scroll.
   property real maxHeight: 10000
 
-  readonly property color textColor: Commons.Color.bar.text
-  readonly property color dimColor: Util.alpha(Commons.Color.bar.text, 0.72)
+  readonly property color textColor: palette.windowText
+  readonly property color dimColor: Util.alpha(palette.windowText, 0.72)
   readonly property var sources: ({
     focus: "FocusPage.qml",
     calendar: "CalendarPage.qml",

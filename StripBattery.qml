@@ -10,7 +10,7 @@ Rectangle {
   property bool charging: false
   property int level: 0
   property string valueText: String(level)
-  property color ink: Commons.Color.bar.text
+  property color ink: palette.windowText
   readonly property real charge: Math.max(0, Math.min(level, 100)) / 100
   readonly property real inset: Style.space(2)
   implicitWidth: Style.space(upright ? (inside ? (compact ? 15 : 17) : 12)
@@ -55,7 +55,7 @@ Rectangle {
     text: "ϟ"
     font.bold: true
     font.pixelSize: Style.space(root.compact ? 11 : 14)
-    color: Commons.Color.bar.background
+    color: palette.window
     style: Text.Outline
     styleColor: Commons.Color.accent
   }

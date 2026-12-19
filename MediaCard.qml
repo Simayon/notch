@@ -12,8 +12,8 @@ Column {
   property bool inlineLyrics: true
   property bool hoverPlayer: false
 
-  readonly property color textColor: Commons.Color.bar.text
-  readonly property color dimColor: Util.alpha(Commons.Color.bar.text, 0.72)
+  readonly property color textColor: palette.windowText
+  readonly property color dimColor: Util.alpha(palette.windowText, 0.72)
   readonly property bool compactPreset: !hoverPlayer && island.cfg.mediaPreset === "compact"
   readonly property int artSize: Math.min(width * (compactPreset ? 0.16 : 0.3),
     Style.space(hoverPlayer ? 72 : compactPreset || island.cfg.motionStyle === "minimal" ? 42 : 76))

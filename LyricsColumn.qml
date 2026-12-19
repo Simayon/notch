@@ -62,7 +62,7 @@ Item {
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
 
-        color: Commons.Color.bar.text
+        color: palette.windowText
         opacity: MediaModel.lyricAlpha(modelData.distance)
         font.family: Style.font.family
         font.pixelSize: Style.font.body

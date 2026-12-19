@@ -17,7 +17,7 @@ Column {
 
   readonly property var cfg: island.cfg
   readonly property int calendarWidth: Style.space(196)
-  readonly property color lineColor: Util.alpha(Commons.Color.bar.text, 0.2)
+  readonly property color lineColor: Util.alpha(palette.windowText, 0.2)
   readonly property int rise: cfg.motionStyle === "minimal" ? 0 : Style.space(6)
   readonly property real lyricsWidth: MediaModel.lyricsWidth(width, Style.spacing.xxl,
     Style.space(180), Style.space(160))
@@ -108,7 +108,7 @@ Column {
         textFormat: Text.PlainText
         wrapMode: Text.WordWrap
         horizontalAlignment: Text.AlignHCenter
-        color: Util.alpha(Commons.Color.bar.text, 0.5)
+        color: Util.alpha(palette.windowText, 0.5)
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
       }
@@ -142,7 +142,7 @@ Column {
         width: recent.width
         height: Style.space(30)
         radius: Style.space(8)
-        color: Util.alpha(Commons.Color.bar.text, noteMouse.containsMouse ? 0.1 : 0.05)
+        color: Util.alpha(palette.windowText, noteMouse.containsMouse ? 0.1 : 0.05)
         Behavior on color { ColorAnimation { duration: Style.duration(120) } }
         Row {
           anchors.left: parent.left
@@ -162,7 +162,7 @@ Column {
             elide: Text.ElideRight
             textFormat: Text.PlainText
             text: (note.modelData.app ? note.modelData.app + "  ·  " : "") + (note.modelData.summary || note.modelData.body)
-            color: note.modelData.urgency === 2 ? Commons.Color.urgent : Commons.Color.bar.text
+            color: note.modelData.urgency === 2 ? Commons.Color.urgent : palette.windowText
             font.family: Style.font.family
             font.pixelSize: Style.font.bodySmall
             font.bold: !note.modelData.read
@@ -173,7 +173,7 @@ Column {
             visible: note.index === 0 && recent.rows.length > 2
             width: visible ? implicitWidth : 0
             text: root.island.tr("nt_more", recent.rows.length - 2)
-            color: Util.alpha(Commons.Color.bar.text, 0.6)
+            color: Util.alpha(palette.windowText, 0.6)
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
             font.bold: true
@@ -215,7 +215,7 @@ Column {
         width: agents.width
         height: Style.space(30)
         radius: Style.space(8)
-        color: Util.alpha(Commons.Color.bar.text, agentMouse.containsMouse ? 0.1 : 0.05)
+        color: Util.alpha(palette.windowText, agentMouse.containsMouse ? 0.1 : 0.05)
         Behavior on color { ColorAnimation { duration: Style.duration(120) } }
         Accessible.role: Accessible.Button
         Accessible.name: root.island.tr("a11y_agentRow", agent.title + ", " + agent.status)
@@ -245,7 +245,7 @@ Column {
             elide: Text.ElideRight
             textFormat: Text.PlainText
             text: agent.title
-            color: agent.waiting ? Commons.Color.urgent : Commons.Color.bar.text
+            color: agent.waiting ? Commons.Color.urgent : palette.windowText
             font.family: Style.font.family
             font.pixelSize: Style.font.bodySmall
             font.bold: agent.waiting
@@ -255,7 +255,7 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             textFormat: Text.PlainText
             text: agent.status
-            color: Util.alpha(Commons.Color.bar.text, 0.6)
+            color: Util.alpha(palette.windowText, 0.6)
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
             font.bold: agent.waiting
@@ -266,7 +266,7 @@ Column {
             visible: agent.index === 0 && agents.rows.length > 2
             width: visible ? implicitWidth : 0
             text: root.island.tr("nt_more", agents.rows.length - 2)
-            color: Util.alpha(Commons.Color.bar.text, 0.6)
+            color: Util.alpha(palette.windowText, 0.6)
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
             font.bold: true

@@ -446,7 +446,7 @@ Item {
   readonly property bool glassy: barLook === "glassy"
 
   // The only Hyprland call the island makes; off with "blur": false.
-  readonly property bool wantsBlur: cfg.blur && (glassy || (cfg.statusStrip && cfg.statusSurface === "glass"))
+  readonly property bool wantsBlur: cfg.blur && (cfg.statusSurface === "glass" || (cfg.statusSurface === "bar" && glassy))
   property bool _blurApplied: false
   function syncBlur() {
     if (!wantsBlur && !_blurApplied) return
@@ -1321,6 +1321,8 @@ Item {
       implicitHeight: 660
       minimumSize: Qt.size(680, 440)
       color: IslandCommons.Color.bar.background
+      palette.windowText: IslandCommons.Color.bar.text
+      palette.window: IslandCommons.Color.bar.background
       onVisibleChanged: if (!visible) Qt.callLater(() => preferences.active = false)
       property alias form: settingsForm
       SettingsView {
@@ -2037,7 +2039,7 @@ Item {
     function ping(): string { return "ok" }
     function focusLayout(): string {
       return JSON.stringify({ source: String(Qt.resolvedUrl("Service.qml")),
-        revision: "compact-battery-morph-1", timerActive: root.timerActive,
+        revision: "notch-surface-theme-1", timerActive: root.timerActive,
         cornerActivity: root.cfg.ringActivity,
         monitor: root.cfg.monitor, monitorNames: root.monitorNames,
         monitorTargets: root.monitorTargets, panelScreen: root.panelScreen,

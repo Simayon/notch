@@ -39,7 +39,7 @@ Text {
     : face === "timer" ? root.clock(root.island.timerRemaining)
     : face === "media" ? "󰝚" : root.unread > 99 ? "99+" : String(root.unread)
   color: face === "warning" ? (cue === "batteryCritical" ? Commons.Color.urgent : Commons.Color.warning)
-    : face === "done" ? Commons.Color.pick("island.success", "#48b97e") : Commons.Color.bar.text
+    : face === "done" ? Commons.Color.pick("island.success", "#48b97e") : palette.windowText
   font.family: Style.font.family
   font.bold: true
   font.pixelSize: Math.round((face === "timer" || root.unread > 9 ? Style.font.caption : Style.font.body) * root.scaleFactor)

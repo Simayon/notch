@@ -13,7 +13,7 @@ Column {
     text: root.island.tr(root.island.timerPhase)
     textFormat: Text.PlainText
     horizontalAlignment: Text.AlignHCenter
-    color: Commons.Color.bar.text
+    color: palette.windowText
     font.family: Style.font.family
     font.pixelSize: Style.font.heading
     font.bold: true
@@ -24,7 +24,7 @@ Column {
       + " / " + root.island.cfg.longBreakEvery
     textFormat: Text.PlainText
     horizontalAlignment: Text.AlignHCenter
-    color: Util.alpha(Commons.Color.bar.text, 0.6)
+    color: Util.alpha(palette.windowText, 0.6)
     font.family: Style.font.family
     font.pixelSize: Style.font.caption
   }
@@ -50,7 +50,7 @@ Column {
         width: Style.space(8)
         height: width
         radius: width / 2
-        color: index < root.island.timerRounds ? Commons.Color.accent : Util.alpha(Commons.Color.bar.text, 0.2)
+        color: index < root.island.timerRounds ? Commons.Color.accent : Util.alpha(palette.windowText, 0.2)
       }
     }
   }

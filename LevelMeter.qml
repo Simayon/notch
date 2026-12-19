@@ -40,7 +40,7 @@ Controls.Slider {
   background: Rectangle {
     anchors.fill: parent
     radius: height / 2
-    color: Util.alpha(Commons.Color.bar.text, 0.09)
+    color: Util.alpha(palette.windowText, 0.09)
     border.width: root.activeFocus ? 1 : 0
     border.color: Commons.Color.accent
     clip: true
@@ -76,7 +76,7 @@ Controls.Slider {
       textFormat: Text.PlainText
       horizontalAlignment: Text.AlignHCenter
       text: root.glyph + (root.upright ? "\n" : "  ") + (root.enabled ? Math.round(root.value) + "%" : "—")
-      color: Commons.Color.bar.text
+      color: palette.windowText
       font.family: Style.font.family
       font.pixelSize: Style.font.body
       font.bold: true

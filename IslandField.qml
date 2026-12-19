@@ -27,7 +27,7 @@ Rectangle {
   implicitWidth: Style.space(220)
   implicitHeight: Style.space(26)
   radius: Style.space(8)
-  color: Util.alpha(Commons.Color.bar.text, editing ? 0.1 : (mouse.containsMouse ? 0.09 : 0.06))
+  color: Util.alpha(palette.windowText, editing ? 0.1 : (mouse.containsMouse ? 0.09 : 0.06))
   border.width: editing ? 1 : 0
   border.color: Util.alpha(Commons.Color.accent, 0.7)
 
@@ -68,9 +68,9 @@ Rectangle {
     anchors.rightMargin: Style.spacing.lg
     verticalAlignment: TextInput.AlignVCenter
     clip: true
-    color: Commons.Color.bar.text
+    color: palette.windowText
     selectionColor: Util.alpha(Commons.Color.accent, 0.4)
-    selectedTextColor: Commons.Color.bar.text
+    selectedTextColor: palette.windowText
     font.family: root.uiFamily
     font.pixelSize: Style.font.bodySmall
     selectByMouse: true
@@ -102,7 +102,7 @@ Rectangle {
       anchors.verticalCenter: parent.verticalCenter
       visible: input.text === "" && !input.activeFocus
       text: root.placeholder
-      color: Util.alpha(Commons.Color.bar.text, 0.5)
+      color: Util.alpha(palette.windowText, 0.5)
       font: input.font
       elide: Text.ElideRight
       width: parent.width

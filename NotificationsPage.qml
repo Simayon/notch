@@ -15,8 +15,8 @@ Column {
   readonly property var live: notify ? notify.liveRows : []
   readonly property var earlier: notify ? notify.historyRows : []
   readonly property var groups: NM.groupByApp(notify ? notify.rows : [])
-  readonly property color textColor: Commons.Color.bar.text
-  readonly property color dimColor: Util.alpha(Commons.Color.bar.text, 0.72)
+  readonly property color textColor: palette.windowText
+  readonly property color dimColor: Util.alpha(palette.windowText, 0.72)
   // Groups folded by hand; big groups start folded.
   property var folds: ({})
   property real now: Date.now()
