@@ -1734,15 +1734,13 @@ Item {
 
   // ------------------------------------------------------------- battery
 
-  // Plugging in, unplugging and running low each get a peek. Desktops
-  // without a battery never see one.
+  // Power changes update the resting gauge; only critical battery opens a peek.
   readonly property var battery: UPower.displayDevice
   readonly property bool hasBattery: batteryEnabled && !!battery && battery.isPresent && battery.isLaptopBattery
   readonly property int batteryLevel: hasBattery ? Math.round(battery.percentage * 100) : -1
   readonly property bool charging: hasBattery && !UPower.onBattery
-  readonly property bool batteryFull: hasBattery && battery.state === UPowerDeviceState.FullyCharged
   property string batteryNote: ""
-  property int _lowWarned: 100
+  property bool _lowWarned: false
   readonly property int criticalBatteryPercent: cfg.criticalBatteryPercent
   property bool _criticalWarned: false
   property int _batteryCycle: 0
@@ -1758,38 +1756,26 @@ Item {
     if (!hasBattery) return
     if (charging) {
       if (centerCueKind === "batteryCritical" || centerCueKind === "batteryLow") dismissCue()
-      _lowWarned = 100
+      _lowWarned = false
       _criticalWarned = false
       _batteryCycle++
     }
-    if (!_batteryReady) return
-    batteryNote = charging ? "charging" : "onBattery"
-    if (charging || batteryLevel > 20) peek("battery")
-    else checkBatteryWarnings()
+    if (!charging) checkBatteryWarnings()
   }
-  onBatteryFullChanged: if (batteryFull && _batteryReady) { batteryNote = "fullyCharged"; peek("battery") }
-  // Give one quiet warning at 20%, then one interrupting warning at 15%.
+  // A single in-place low warning, then a peek at the critical threshold.
   onBatteryLevelChanged: checkBatteryWarnings()
   onCriticalBatteryPercentChanged: checkBatteryWarnings()
-  Timer {
-    interval: 45000
-    repeat: true
-    running: root._batteryReady && root.hasBattery && !root.charging
-      && root.batteryLevel <= 20 && !root.cueQuiet && root.cfg.floating
-    onTriggered: if (!root.isOpen && !root.peeking && !root.centerCueKind)
-      root.showCenterCue("batteryLow", 1200)
-  }
   function checkBatteryWarnings() {
-    if (!hasBattery || charging) return
-    if (batteryLevel <= criticalBatteryPercent && !_criticalWarned && _batteryReady) {
+    if (!_batteryReady || !hasBattery || charging || batteryLevel < 0) return
+    if (batteryLevel <= criticalBatteryPercent) {
+      if (_criticalWarned) return
       _criticalWarned = true
-      _lowWarned = 20
+      _lowWarned = true
       batteryNote = "batteryLow"
       peek("batteryCritical", 2600, "battery:" + _batteryCycle)
-    } else if (batteryLevel <= 20 && _lowWarned > 20 && _batteryReady) {
-      _lowWarned = 20
-      batteryNote = "batteryLow"
-      if (cfg.floating) showCenterCue("batteryLow", 1200)
+    } else if (batteryLevel <= 20 && !_lowWarned) {
+      _lowWarned = true
+      if (cfg.floating) showCenterCue("batteryLow", 1000)
     }
   }
 
@@ -2051,7 +2037,7 @@ Item {
     function ping(): string { return "ok" }
     function focusLayout(): string {
       return JSON.stringify({ source: String(Qt.resolvedUrl("Service.qml")),
-        revision: "agent-angel-ring-1", timerActive: root.timerActive,
+        revision: "quiet-battery-1", timerActive: root.timerActive,
         cornerActivity: root.cfg.ringActivity,
         monitor: root.cfg.monitor, monitorNames: root.monitorNames,
         monitorTargets: root.monitorTargets, panelScreen: root.panelScreen,

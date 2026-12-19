@@ -33,7 +33,13 @@ Item {
   readonly property real focusFrac: island && island.timerActive && island.timerTotal > 0 ? island.timerRemaining / island.timerTotal : -1
   readonly property int unread: island ? island.unread : 0
   readonly property bool low: battery >= 0 && battery <= 0.2 && !charging
-  readonly property color batteryColor: low ? Commons.Color.urgent : Commons.Color.accent
+  property color batteryColor: battery >= 0 && !charging && island.batteryLevel <= (island.criticalBatteryPercent ?? 15)
+    ? Commons.Color.urgent : low ? Commons.Color.warning
+    : charging ? Commons.Color.pick("island.success", "#48b97e") : Commons.Color.accent
+  Behavior on batteryColor {
+    enabled: root.animate && !root.silent
+    ColorAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic }
+  }
   readonly property bool animate: !!island && island.animate
   readonly property bool silent: !!island && island.doNotDisturb
   property real restore: 1
