@@ -494,6 +494,15 @@ PanelWindow {
     return event.text.length === 1 ? event.text : ""
   }
 
+  function openHoveredPeek() {
+    // Claiming a display opens the panel and can synchronously dismiss a peek.
+    const reason = island.peekReason
+    if (!requestHover()) return
+    if (reason === "notification" && island.pages.includes("notifications"))
+      island.page = "notifications"
+    else if (reason === "agent" || reason === "agentWaiting") island.page = "home"
+  }
+
   HoverHandler {
     id: hover
     onHoveredChanged: {
@@ -508,12 +517,7 @@ PanelWindow {
         win.island.refreshAnchors()
         if (win.peeking && win.peekView?.interactiveNote) return
         if (win.peeking) {
-          if (!win.requestHover()) return
-          // Reaching for a notification's glance opens its page.
-          if (win.island.peekReason === "notification" && win.island.pages.indexOf("notifications") >= 0)
-            win.island.page = "notifications"
-          // Reaching for an agent's glance opens Home, where its row is.
-          else if (win.island.peekReason === "agent" || win.island.peekReason === "agentWaiting") win.island.page = "home"
+          win.openHoveredPeek()
         } else if (!win.compact || win.island.hoverOpen) enterTimer.restart()
       } else {
         enterTimer.stop()
