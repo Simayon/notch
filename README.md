@@ -2,9 +2,9 @@
 
 Notch puts playback, laptop controls and notifications under the Omarchy clock. Hover to expand the panel, adjust the volume or brightness, and move away to return to the compact strip.
 
-![Notch showing a two-line track title](preview.png)
+![Notch for Omarchy feature gallery: corner controls, Now Playing with album art, the Focus timer ruler, synced lyrics, a Pomodoro countdown, and a quiet download-complete alert.](notch-feature-gallery.png)
 
-[Watch the walkthrough (2:13)](demo.mp4) · [MIT license](LICENSE)
+[MIT license](LICENSE)
 
 ## Install
 
