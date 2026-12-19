@@ -199,6 +199,7 @@ function weatherIcon(code, night) {
 function osdState(payloadJson) {
   var p
   try { p = JSON.parse(String(payloadJson || "{}")) } catch (e) { return null }
+  if (!p || typeof p !== "object" || Array.isArray(p)) return null
   var max = Math.max(1, parseInt(p.max || "100", 10) || 100)
   var raw = p.value === undefined || p.value === null ? "" : String(p.value)
   var value = parseInt(raw, 10)
@@ -212,7 +213,7 @@ function osdState(payloadJson) {
     hasProgress: hasProgress,
     progress: hasProgress ? percent / 100 : 0,
     label: hasProgress ? String(p.progressText || percent + "%") : "",
-    duration: isNaN(duration) ? 1200 : Math.max(0, duration)
+    duration: !Number.isFinite(duration) || duration < 0 ? 1200 : Math.min(duration, 30000)
   }
 }
 

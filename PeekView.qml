@@ -103,16 +103,17 @@ Row {
     visible: root.kind !== "notification" && root.kind !== "idle"
 
     Image {
+      id: cover
       anchors.fill: parent
       visible: root.hasCover && status === Image.Ready
-      source: root.hasCover ? root.island.artUrl : ""
+      source: root.visible && root.hasCover ? root.island.artUrl : ""
       sourceSize: Qt.size(64, 64)
       fillMode: Image.PreserveAspectCrop
       asynchronous: true
     }
     Glyph {
       anchors.centerIn: parent
-      visible: !root.hasCover || root.island.artUrl === ""
+      visible: !root.hasCover || cover.status !== Image.Ready
       text: root.kind === "download" ? "󰄬"
         : root.kind === "osd" ? (root.osd?.icon ?? "")
         : root.kind === "battery" ? IslandModel.batteryIcon(root.island.batteryLevel, root.island.charging)

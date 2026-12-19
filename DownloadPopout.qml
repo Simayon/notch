@@ -8,7 +8,11 @@ Rectangle {
   property string cue: ""
   property string expectedCue: "downloadComplete"
   property bool animate: false
-  property alias text: label.text
+  property string text: ""
+  // A cleared USB capacity should not collapse the width mid-fade.
+  property string displayedText: ""
+  onTextChanged: if (text !== "") displayedText = text
+  Component.onCompleted: if (text !== "") displayedText = text
   property color fill: Commons.Color.bar.background
   property color outline: "transparent"
   readonly property real pad: Style.space(9)
@@ -36,6 +40,7 @@ Rectangle {
     anchors.rightMargin: root.pad
     verticalAlignment: Text.AlignVCenter
     elide: Text.ElideRight
+    text: root.displayedText
     textFormat: Text.PlainText
     font.family: Style.font.family
     font.pixelSize: Style.font.caption

@@ -15,6 +15,18 @@ Item {
     property string artist: "The Quiet Hours"
     property string source: "Sample track"
     property string artUrl: ""
+    property bool canGoPrevious: true
+    property bool canGoNext: false
+    property bool canTogglePlaying: true
+    property bool canSeek: false
+    property int previousCalls: 0
+    property int nextCalls: 0
+    property int toggleCalls: 0
+    property real lastSeek: -1
+    function previous() { previousCalls++ }
+    function next() { nextCalls++ }
+    function togglePlaying() { toggleCalls++ }
+    function seekTo(fraction) { lastSeek = fraction }
     readonly property bool animate: false
     readonly property bool playing: true
     readonly property bool hasMedia: true
@@ -71,6 +83,36 @@ Item {
       verify(cards[0].y === cards[1].y)
       preview.width = 320
       tryVerify(() => cards[1].y > cards[0].y)
+    }
+
+    function test_controls_follow_player_capabilities() {
+      const transport = card.children.find(item => item.children.some(child => child.label === "a11y_next"))
+      verify(transport)
+      const previous = transport.children.find(button => button.label === "a11y_prev")
+      const next = transport.children.find(button => button.label === "a11y_next")
+      const play = transport.children.find(button => button.label === "a11y_pause")
+      verify(previous.enabled)
+      verify(!next.enabled)
+      verify(play.enabled)
+      mouseClick(previous)
+      mouseClick(next)
+      compare(player.previousCalls, 1)
+      compare(player.nextCalls, 0)
+      player.canGoNext = true
+      mouseClick(next)
+      compare(player.nextCalls, 1)
+
+      const timeline = card.children.find(item => item.progress !== undefined)
+      const track = timeline.children.find(item => item.shown !== undefined)
+      const seek = track.children.find(item => item.fractionAt !== undefined)
+      verify(seek)
+      verify(timeline.visible)
+      verify(!seek.enabled)
+      mouseClick(seek)
+      compare(player.lastSeek, -1)
+      player.canSeek = true
+      mouseClick(seek)
+      verify(player.lastSeek >= 0 && player.lastSeek <= 1)
     }
 
     function test_long_and_missing_metadata_keep_the_card_height() {

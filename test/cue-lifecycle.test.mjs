@@ -89,3 +89,13 @@ test("battery center cue consumes a pending notification advance without replay"
   assert.equal(policy.notificationTransition(battery.active, ended.active, false), "consume")
   assert.equal(offer(ended, "notification", 1011).result, "accepted")
 })
+
+test("OSD accepts objects only and caps finite timeout values", () => {
+  const model = load("IslandModel.js")
+  for (const value of [null, false, 42, [], "message"]) {
+    assert.equal(model.osdState(JSON.stringify(value)), null)
+  }
+  assert.equal(model.osdState('{"duration":30001}').duration, 30000)
+  assert.equal(model.osdState('{"duration":-1}').duration, 1200)
+  assert.equal(model.osdState('{"duration":0}').duration, 0)
+})

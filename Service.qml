@@ -678,11 +678,16 @@ Item {
   readonly property real position: player && player.positionSupported ? player.position : 0
   readonly property real length: player && player.lengthSupported ? player.length : 0
 
-  function togglePlaying() { if (player && player.canTogglePlaying) player.togglePlaying() }
-  function next() { if (player && player.canGoNext) player.next() }
-  function previous() { if (player && player.canGoPrevious) player.previous() }
+  readonly property bool canTogglePlaying: !!player && player.canTogglePlaying
+  readonly property bool canGoNext: !!player && player.canGoNext
+  readonly property bool canGoPrevious: !!player && player.canGoPrevious
+  readonly property bool canSeek: !!player && player.canSeek && length > 0
+
+  function togglePlaying() { if (canTogglePlaying) player.togglePlaying() }
+  function next() { if (canGoNext) player.next() }
+  function previous() { if (canGoPrevious) player.previous() }
   function seekTo(fraction) {
-    if (!player || !player.canSeek || length <= 0) return
+    if (!canSeek || !Number.isFinite(fraction)) return
     player.position = Math.max(0, Math.min(1, fraction)) * length
   }
 

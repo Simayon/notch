@@ -47,7 +47,7 @@ Column {
       Image {
         id: cover
         anchors.fill: parent
-        source: root.island.artUrl
+        source: root.visible && art.width > 0 ? root.island.artUrl : ""
         sourceSize: Qt.size(root.artSize * 2, root.artSize * 2)
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
@@ -193,7 +193,7 @@ Column {
     height: Style.space(16)
     visible: root.island.hasMedia && root.island.length > 0
 
-    readonly property real progress: Math.min(1, root.island.position / Math.max(1, root.island.length))
+    readonly property real progress: Math.max(0, Math.min(1, root.island.position / Math.max(1, root.island.length)))
     // The position only updates once a second; gliding between ticks keeps
     // the bar moving instead of stepping. Off while dragging, so it sticks
     // to the pointer.
@@ -259,7 +259,8 @@ Column {
         anchors.fill: parent
         anchors.topMargin: -Style.space(root.compactPreset ? 6 : 10)
         anchors.bottomMargin: -Style.space(root.compactPreset ? 6 : 10)
-        hoverEnabled: true
+        enabled: root.island.canSeek === true && track.width > 0
+        hoverEnabled: enabled
         cursorShape: Qt.PointingHandCursor
         function fractionAt(x) { return Math.max(0, Math.min(1, x / track.width)) }
         onPressed: (mouse) => dragFraction = fractionAt(mouse.x)
@@ -287,15 +288,29 @@ Column {
     anchors.horizontalCenter: parent.horizontalCenter
     spacing: root.compactPreset ? Style.spacing.md : Style.spacing.xl
     visible: root.island.hasMedia
-    IslandButton { anchors.verticalCenter: parent.verticalCenter; glyph: "󰒮"; label: root.island.tr("a11y_prev"); onClicked: root.island.previous() }
+    IslandButton {
+      anchors.verticalCenter: parent.verticalCenter
+      glyph: "󰒮"; label: root.island.tr("a11y_prev")
+      enabled: root.island.canGoPrevious === true
+      opacity: enabled || !root.enabled ? 1 : 0.35
+      onClicked: if (enabled) root.island.previous()
+    }
     IslandButton {
       anchors.verticalCenter: parent.verticalCenter
       glyph: root.island.playing ? "󰏤" : "󰐊"
       label: root.island.tr(root.island.playing ? "a11y_pause" : "a11y_play")
       filled: true
+      enabled: root.island.canTogglePlaying === true
+      opacity: enabled || !root.enabled ? 1 : 0.35
       size: Style.space(root.compactPreset ? 30 : 34)
-      onClicked: root.island.togglePlaying()
+      onClicked: if (enabled) root.island.togglePlaying()
     }
-    IslandButton { anchors.verticalCenter: parent.verticalCenter; glyph: "󰒭"; label: root.island.tr("a11y_next"); onClicked: root.island.next() }
+    IslandButton {
+      anchors.verticalCenter: parent.verticalCenter
+      glyph: "󰒭"; label: root.island.tr("a11y_next")
+      enabled: root.island.canGoNext === true
+      opacity: enabled || !root.enabled ? 1 : 0.35
+      onClicked: if (enabled) root.island.next()
+    }
   }
 }

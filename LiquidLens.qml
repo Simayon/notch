@@ -643,7 +643,7 @@ Item {
     y: Math.max(0, (root.island.timerActive ? Style.space(52) : parent.height) / 2 - height / 2)
     width: Style.space(36)
     height: width
-    source: root.showArtwork ? root.island.artUrl : ""
+    source: root.visible && !root.docked && root.showArtwork ? root.island.artUrl : ""
     sourceSize: Qt.size(72, 72)
     fillMode: Image.PreserveAspectCrop
     asynchronous: true

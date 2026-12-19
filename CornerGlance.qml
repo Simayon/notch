@@ -192,7 +192,7 @@ Item {
           Image {
             id: cover
             anchors.fill: parent
-            source: root.shownPrimary === "media" ? root.island.artUrl : ""
+            source: art.visible ? root.island.artUrl : ""
             sourceSize: Qt.size(width * 2, height * 2)
             fillMode: Image.PreserveAspectCrop
             visible: false
@@ -205,16 +205,21 @@ Item {
             visible: false
             Rectangle { anchors.fill: parent; radius: width / 2 }
           }
-          MultiEffect { anchors.fill: parent; source: cover; maskEnabled: true; maskSource: artMask }
+          MultiEffect {
+            anchors.fill: parent
+            visible: cover.status === Image.Ready
+            source: cover; maskEnabled: true; maskSource: artMask
+          }
         }
         Text {
-          visible: root.shownPrimary !== "media"
+          visible: root.shownPrimary !== "media" || cover.status !== Image.Ready
           anchors.centerIn: parent
           textFormat: Text.PlainText
           color: root.shownPrimary === "battery" ? root.batteryColor : Commons.Color.bar.text
           font.family: Style.font.family
           font.pixelSize: root.fs(Style.font.body)
-          text: root.shownPrimary === "alerts" ? "󰂚" : root.shownPrimary === "focus" ? "󰔛"
+          text: root.shownPrimary === "media" ? "󰝚"
+            : root.shownPrimary === "alerts" ? "󰂚" : root.shownPrimary === "focus" ? "󰔛"
             : root.shownPrimary === "battery" ? (root.charging ? "󰂄" : "󰁹") : "\u2022"
         }
       }
