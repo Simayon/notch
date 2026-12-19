@@ -15,17 +15,27 @@ Row {
   property string screenName: ""
   property real availableWidth: Style.space(380)
 
+  // A closing view keeps its own presentation for the fade only. It can't
+  // affect which cue is active or how long it stays.
+  readonly property var displayedCue: island.activeCue?.channel === "peek" ? island.activeCue : null
+  property var lastDisplayedCue: null
+  onDisplayedCueChanged: if (displayedCue) lastDisplayedCue = displayedCue
+  Component.onCompleted: if (displayedCue) lastDisplayedCue = displayedCue
+  readonly property var presentation: displayedCue || lastDisplayedCue
+  readonly property string reason: presentation?.reason ?? ""
+  readonly property var osd: reason === "osd" ? presentation.payload : null
+
   // "notification" | "osd" | "agent" | "battery" | "download" | ...
-  readonly property var note: island.peekReason === "notification" && island.notify ? island.notify.current : null
+  readonly property var note: reason === "notification" && island.notify ? island.notify.current : null
   readonly property string kind: note ? "notification"
-    : island.peekReason === "osd" && island.osd ? "osd"
-    : (island.peekReason === "agent" || island.peekReason === "agentWaiting") && island.agentNote ? "agent"
-    : island.peekReason === "agenda" && island.agendaNote ? "agenda"
-    : island.peekReason === "privacy" && island.privacyNote ? "privacy"
-    : (island.peekReason === "battery" || island.peekReason === "batteryCritical") && island.hasBattery ? "battery"
-    : island.peekReason === "downloadComplete" ? "download"
-    : island.peekReason === "lyrics" && island.lyricsState === "synced" ? "lyrics"
-    : island.peekReason === "timer" || (!island.hasMedia && island.timerActive) ? "timer"
+    : reason === "osd" && osd ? "osd"
+    : (reason === "agent" || reason === "agentWaiting") && island.agentNote ? "agent"
+    : reason === "agenda" && island.agendaNote ? "agenda"
+    : reason === "privacy" && island.privacyNote ? "privacy"
+    : (reason === "battery" || reason === "batteryCritical") && island.hasBattery ? "battery"
+    : reason === "downloadComplete" ? "download"
+    : reason === "lyrics" && island.lyricsState === "synced" ? "lyrics"
+    : reason === "timer" || (!island.hasMedia && island.timerActive) ? "timer"
     : island.hasMedia ? "media" : "idle"
   // Media and the lyrics glance both carry the cover and the equalizer.
   readonly property bool hasCover: kind === "media" || kind === "lyrics"
@@ -35,9 +45,9 @@ Row {
     wanted: root.visible && root.opacity > 0 && root.showTimer && root.island.timerActive
   }
   readonly property bool indicator: kind === "osd" || kind === "battery" || kind === "download" || kind === "agenda" || kind === "privacy" || kind === "agent"
-  readonly property bool osdLevel: kind === "osd" && island.osd.hasProgress
+  readonly property bool osdLevel: kind === "osd" && root.osd?.hasProgress
   readonly property bool showBar: osdLevel || kind === "battery"
-  readonly property real level: kind === "osd" ? island.osd.progress
+  readonly property real level: kind === "osd" ? root.osd?.progress ?? 0
     : kind === "battery" ? island.batteryLevel / 100 : 0
   readonly property bool batteryLow: (kind === "battery" && island.batteryNote === "batteryLow")
     || (kind === "notification" && note.urgency === 2)
@@ -102,7 +112,7 @@ Row {
       anchors.centerIn: parent
       visible: !root.hasCover || root.island.artUrl === ""
       text: root.kind === "download" ? "󰄬"
-        : root.kind === "osd" ? root.island.osd.icon
+        : root.kind === "osd" ? (root.osd?.icon ?? "")
         : root.kind === "battery" ? IslandModel.batteryIcon(root.island.batteryLevel, root.island.charging)
         : root.kind === "agenda" ? "󰃰"
         : root.kind === "privacy" ? (root.island.cameraInUse ? "󰄀" : "󰍬")
@@ -176,7 +186,7 @@ Row {
     elide: root.hasCover ? Text.ElideNone : Text.ElideRight
     textFormat: Text.PlainText
     text: root.kind === "download" ? root.island.tr("downloadComplete")
-      : root.kind === "osd" ? (root.island.osd.hasProgress ? root.island.osd.label : root.island.osd.message)
+      : root.kind === "osd" ? (root.osd?.hasProgress ? (root.osd?.label ?? "") : (root.osd?.message ?? ""))
       : root.kind === "battery" ? root.island.tr(root.island.batteryNote) + "  " + root.island.batteryLevel + "%"
       : root.kind === "privacy" ? root.island.privacyLabel
       : root.kind === "agent" ? root.island.agentLabel

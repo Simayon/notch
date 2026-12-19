@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications
 import "NotificationModel.js" as NM
+import "CuePolicy.js" as CuePolicy
 
 // The island as the desktop's notification server. Only loaded while the
 // "notifications" setting is "island" *and* Omarchy's own notifications
@@ -221,7 +222,7 @@ Item {
     dropUpdate(key)
     delete refs[key]
     queue = queue.filter(k => k !== key)
-    if (current && current.key === key && island.peekReason === "notification") island.peeking = false
+    if (current && current.key === key) island.dismissPeek("notification")
     var r = rowFor(key)
     if (!r) return
     patch(key, { progress: lastUpdate?.progress ?? r.progress, body: lastUpdate?.body ?? r.body, live: false, actions: [], hasDefault: false, execArgv: null, reply: false,
@@ -397,8 +398,7 @@ Item {
   onDoNotDisturbChanged: {
     if (!doNotDisturb) return
     queue = []
-    if (current && island.peekReason === "notification")
-      island.peeking = false
+    if (current) island.dismissPeek("notification")
   }
 
   function enqueue(row) {
@@ -445,54 +445,36 @@ Item {
   }
   Timer { id: nextTimer; interval: 260; onTriggered: if (!svc.island.isOpen) svc.showNext() }
 
+  property var observedCue: null
   Connections {
     target: svc.island
-    function onPeekingChanged() {
-      if (svc.island.peeking) return
-      svc.current = null
-      if (svc.queue.length > 0) nextTimer.restart()
-    }
-    // Another glance (a track, the OSD) took over: this one goes back in line.
-    function onPeekReasonChanged() {
-      if (svc.island.peekReason === "batteryCritical" || svc.island.peekReason === "agentWaiting"
-          || svc.island.peekReason === "downloadComplete" || svc.island.peekReason === "focusComplete") {
-        // The underlying notification stays unread in history, but a cue that
-        // preempts it does not put its animation back in the glance queue.
+    function onActiveCueChanged() {
+      var next = svc.island.activeCue
+      var action = CuePolicy.notificationTransition(svc.observedCue, next, svc.island.cueQuiet)
+      svc.observedCue = next
+      if (action === "keep") return
+      if (action === "consume") {
         svc.queue = []
         nextTimer.stop()
-        svc.current = null
-        return
+      } else if (action === "return" && svc.current) {
+        svc.queue = [svc.current.key].concat(svc.queue.filter(key => key !== svc.current.key))
       }
-      if (svc.island.peekReason === "notification" || !svc.current) return
-      svc.queue = [svc.current.key].concat(svc.queue)
       svc.current = null
-    }
-    function onCenterCueSerialChanged() {
-      if (!svc.island.centerCueKind) {
-        svc.queue = []
-        nextTimer.stop()
-        svc.current = null
-        return
-      }
-      if (svc.island.centerCueKind === "routine" || svc.island.centerCueKind === "batteryLow") return
-      svc.queue = []
-      nextTimer.stop()
-      svc.current = null
-      if (svc.island.peeking && svc.island.peekReason === "notification") svc.island.peeking = false
+      if (action === "advance" && svc.queue.length > 0) nextTimer.restart()
     }
     // Opening the island shows everything there; nothing waits to glance.
     function onIsOpenChanged() {
       if (!svc.island.isOpen) return
       svc.queue = []
       svc.current = null
-      if (svc.island.peekReason === "notification") svc.island.peeking = false
+      svc.island.dismissPeek("notification")
     }
     function onCueQuietChanged() {
       if (!svc.island.cueQuiet) return
       svc.queue = []
       if (svc.current && svc.island.peekReason === "notification") {
         svc.current = null
-        svc.island.peeking = false
+        svc.island.dismissPeek("notification")
       }
     }
   }

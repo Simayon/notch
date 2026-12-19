@@ -23,6 +23,10 @@ function priority(kind) {
   return Object.prototype.hasOwnProperty.call(PRIORITY, kind) ? PRIORITY[kind] : PRIORITY.routine
 }
 
+function kindForReason(reason) {
+  return reason === "batteryLow" || Object.prototype.hasOwnProperty.call(PRIORITY, reason) ? reason : "routine"
+}
+
 function remember(seen, id) {
   if (!id || seen.indexOf(id) !== -1) return seen
   var next = seen.concat([id])
@@ -45,11 +49,16 @@ function offer(state, cue, now) {
   var nextSeen = remember(seen, id)
   if (cue.quiet && String(cue.kind) !== "batteryCritical")
     return { state: { active: active, seen: nextSeen }, result: "quiet" }
+  var duration = Math.max(0, Number(cue.duration) || 0)
   var incoming = {
     id: id,
     kind: String(cue.kind),
+    channel: cue.channel === "center" ? "center" : "peek",
+    reason: String(cue.reason ?? cue.kind),
+    payload: cue.payload ?? null,
     priority: priority(String(cue.kind)),
-    until: Number(cue.duration) > 0 ? now + Number(cue.duration) : Infinity
+    duration: duration,
+    until: duration > 0 ? now + duration : Infinity
   }
 
   if (active && active.kind === incoming.kind && !id) {
@@ -74,4 +83,27 @@ function clear(state, id) {
 function current(state, now) {
   var active = state && state.active
   return active && active.until > now ? active : null
+}
+
+
+// An action hover extends the actual policy deadline as well as the visual;
+// the held notification still yields to higher-priority cues during the hold.
+function expire(state, now, actionHeld) {
+  var active = state && state.active
+  if (!active || active.until > now) return state
+  if (actionHeld && active.channel === "peek" && active.reason === "notification" && active.duration > 0)
+    return { active: Object.assign({}, active, { until: now + active.duration }), seen: state.seen || [] }
+  return clear(state)
+}
+
+// Notification history survives an interruption, but queued glances never
+// replay after a prioritized cue or the end of a center cue.
+function notificationTransition(previous, next, quiet) {
+  if (quiet) return "consume"
+  if (!next) return previous?.channel === "center" ? "consume" : "advance"
+  if (next.channel === "center")
+    return next.kind === "routine" || next.kind === "batteryLow" ? "keep" : "consume"
+  if (next.reason === "notification") return "keep"
+  if (next.priority > PRIORITY.usbAdded) return "consume"
+  return "return"
 }

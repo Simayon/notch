@@ -1001,7 +1001,7 @@ PanelWindow {
                 }
               }
               opacity: presence
-              visible: presence > 0 && !(win.island.peekReason === "notification" && !note)
+              visible: presence > 0 && !(peekItem.reason === "notification" && !note)
               transformOrigin: win.cornerBody
                 ? (win.cornerLeft ? (win.cornerBottom ? Item.BottomLeft : Item.TopLeft)
                   : (win.cornerBottom ? Item.BottomRight : Item.TopRight))

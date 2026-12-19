@@ -34,7 +34,6 @@ Item {
   // "peek" is the short glance after something changes (new song, timer
   // done); "pinned" keeps the island open until toggled again (IPC or a
   // click on the clock).
-  property bool peeking: false
   property alias pinned: ownership.pinned
   readonly property alias panelScreen: ownership.owner
   PanelOwnership {
@@ -51,22 +50,24 @@ Item {
       ownership.pinAt(screen)
     }
   }
-  property string peekReason: ""
   property var cueState: CuePolicy.empty()
-  property int centerCueSerial: 0
-  readonly property string centerCueKind: cueState.active ? cueState.active.kind : ""
-  property bool centerActive: false
-  property string usbCapacity: ""
+  readonly property var activeCue: cueState.active
+  readonly property bool peeking: activeCue?.channel === "peek"
+  readonly property string peekReason: activeCue?.channel === "peek" ? activeCue.reason : ""
+  // The face and notification service also inspect a high-priority peek.
+  readonly property string centerCueKind: activeCue?.kind ?? ""
+  readonly property bool centerActive: activeCue?.channel === "center"
+  readonly property string usbCapacity: activeCue?.channel === "center" && activeCue.kind === "usbAdded"
+    ? activeCue.payload?.capacity ?? "" : ""
+  onActiveCueChanged: armCueTimer()
   UsbStorage {
     watching: root.cfg.cornerMode && root.cfg.statusStrip && root.cfg.cornerDroplet
     onCue: (kind, bytes) => {
       if (root.isOpen) return
       var capacity = kind === "usbAdded" ? UsbStorageModel.capacity(bytes) : ""
-      if (root.showCenterCue(kind, capacity ? 1900 : kind.endsWith("Added") ? 850 : 550))
-        root.usbCapacity = capacity
+      root.showCenterCue(kind, capacity ? 1900 : kind.endsWith("Added") ? 850 : 550, "", { capacity: capacity })
     }
   }
-  onPeekingChanged: if (!peeking && !centerActive) cueState = CuePolicy.clear(cueState)
 
 
   // ------------------------------------------------------------- settings
@@ -573,7 +574,7 @@ Item {
     return true
   }
   function islandClosed() {
-    if (peekReason === "notification" || peekReason === "agent" || peekReason === "agentWaiting") peeking = false
+    if (peekReason === "notification" || peekReason === "agent" || peekReason === "agentWaiting") dismissPeek()
     calendarDay = ""
     tabHint = ""
     openAnchor = "clock"
@@ -625,10 +626,7 @@ Item {
     if (mediaEnabled) return
     trackSettle.stop()
     _lastTrackKey = ""
-    if (peeking && (peekReason === "track" || peekReason === "lyrics")) {
-      peekTimer.stop()
-      peeking = false
-    }
+    if (peekReason === "track" || peekReason === "lyrics") dismissPeek()
   }
   onTitleChanged: trackSettle.restart()
   onArtistChanged: trackSettle.restart()
@@ -683,7 +681,8 @@ Item {
   readonly property int timerRemaining: focusTimer.remaining
   readonly property int timerTotal: focusTimer.total
   readonly property bool timerActive: focusTimer.active
-  property var focusFinish: null
+  readonly property var focusFinish: activeCue?.channel === "center" && activeCue.kind === "focusComplete"
+    ? activeCue.payload : null
   function timerRemainingAt(time) { return focusTimer.remainingAt(time) }
   property int focusDisplayConsumers: 0
   function adjustFocusDisplayConsumers(delta) {
@@ -710,13 +709,7 @@ Item {
     return true
   }
   function clearFocusFinish() {
-    if (!focusFinish && centerCueKind !== "focusComplete") return
-    focusFinish = null
-    if (centerCueKind === "focusComplete") {
-      cueState = CuePolicy.clear(cueState)
-      centerCueTimer.stop()
-      centerCueSerial++
-    }
+    if (centerCueKind === "focusComplete") dismissCue()
   }
   function resetTimer() { clearFocusFinish(); focusTimer.reset() }
   function skipTimer() { clearFocusFinish(); focusTimer.skip() }
@@ -728,9 +721,10 @@ Item {
       if (shouldShowLensFinish) {
         var cornerRings = cfg.cornerMode && cfg.statusStrip && cfg.cornerDroplet && cfg.cornerStyle === "rings"
         var animateFinish = animate && (!cornerRings || cfg.ringActivity)
-        if (animateFinish) focusFinish = { id: id, phase: finished, rounds: rounds,
-          totalMs: totalMs, at: Date.now(), style: cfg.focusFinish }
-        if (!showCenterCue("focusComplete", animateFinish ? FocusMotion.finishTime(cfg.focusFinish) + FocusMotion.checkMs : FocusMotion.checkMs, id)) focusFinish = null
+        var finish = animateFinish ? { id: id, phase: finished, rounds: rounds,
+          totalMs: totalMs, at: Date.now(), style: cfg.focusFinish } : null
+        showCenterCue("focusComplete",
+          animateFinish ? FocusMotion.finishTime(cfg.focusFinish) + FocusMotion.checkMs : FocusMotion.checkMs, id, finish)
       }
       if (!cueQuiet && !shouldShowLensFinish && !centerCueKind)
         Quickshell.execDetached(["notify-send", "-a", "Island", "--", tr("focusDone"),
@@ -760,11 +754,7 @@ Item {
   readonly property bool cueQuiet: doNotDisturb || (timerActive && timerPhase === "focus")
   onCueQuietChanged: {
     if (!cueQuiet || !cueState.active || cueState.active.kind === "batteryCritical") return
-    cueState = CuePolicy.clear(cueState)
-    centerActive = false
-    centerCueTimer.stop()
-    focusFinish = null
-    if (peeking) peeking = false
+    dismissCue()
   }
   property bool stayAwake: false
   property bool recording: false
@@ -1221,15 +1211,13 @@ Item {
   }
 
   readonly property Levels levels: Levels { island: root }
-  property var osd: null
 
   function showOsd(payloadJson) {
     var next = IslandModel.osdState(payloadJson)
     if (!next) return false
-    osd = next
     // The island needs a moment to grow, so short OSDs get a little longer;
     // a zero duration stays up until "osd close".
-    peek("osd", next.duration > 0 ? Math.max(1600, next.duration) : 0)
+    peek("osd", next.duration > 0 ? Math.max(1600, next.duration) : 0, "", next)
     return true
   }
 
@@ -1237,7 +1225,7 @@ Item {
     target: "osd"
     enabled: root.osdEnabled
     function show(payloadJson: string): string { return root.showOsd(payloadJson) ? "ok" : "invalid" }
-    function close(): string { if (root.peekReason === "osd") root.peeking = false; return "ok" }
+    function close(): string { root.dismissPeek("osd"); return "ok" }
     function state(): string { return root.peeking && root.peekReason === "osd" ? "open" : "closed" }
     function ping(): string { return "ok" }
   }
@@ -1575,12 +1563,7 @@ Item {
   onChargingChanged: {
     if (!hasBattery) return
     if (charging) {
-      if (centerCueKind === "batteryCritical" || centerCueKind === "batteryLow") {
-        centerCueTimer.stop()
-        centerActive = false
-        cueState = CuePolicy.clear(cueState)
-        peeking = false
-      }
+      if (centerCueKind === "batteryCritical" || centerCueKind === "batteryLow") dismissCue()
       _lowWarned = 100
       _criticalWarned = false
       _batteryCycle++
@@ -1787,72 +1770,46 @@ Item {
   }
   onAgentsWaitingChanged: if (agentsWaiting) nudge()
 
-  // ms overrides how long the peek stays; 0 keeps it until closed.
+  // All transient UI is owned by one record; 0 stays until its owner closes it.
   property int actionHovers: 0
-  function offerCue(reason, ms, eventId) {
-    var kind = reason === "batteryCritical" || reason === "batteryLow" || reason === "agentWaiting"
-      || reason === "downloadComplete" || reason === "focusComplete"
-      || reason === "usbAdded" || reason === "usbRemoved"
-      || reason === "mouseAdded" || reason === "mouseRemoved"
-      || reason === "keyboardAdded" || reason === "keyboardRemoved"
-      ? reason : "routine"
-    var offer = CuePolicy.offer(cueState, { kind: kind, id: eventId || "",
-      duration: ms === undefined ? peekDuration : ms, quiet: cueQuiet }, Date.now())
+  function offerCue(channel, reason, ms, eventId, payload) {
+    var offer = CuePolicy.offer(cueState, {
+      channel: channel, reason: reason || "", kind: CuePolicy.kindForReason(reason),
+      id: eventId || "", payload: payload ?? null,
+      duration: ms === undefined ? peekDuration : ms, quiet: cueQuiet
+    }, Date.now())
+    var shown = offer.result === "accepted" || offer.result === "refreshed"
+    if (shown && channel === "peek" && !peeking) refreshAnchors()
     cueState = offer.state
-    if (offer.result !== "accepted" && offer.result !== "refreshed") return false
-    if (focusFinish && (reason === "batteryCritical" || reason === "agentWaiting" || reason === "downloadComplete"))
-      focusFinish = null
+    if (!shown) return false
     pendingGlance.stop()
     _nudgePending = false
     return true
   }
-  function peek(reason, ms, eventId) {
+  function peek(reason, ms, eventId, payload) {
     if (!mediaEnabled && (reason === "track" || reason === "lyrics" || (reason === "ipc" && !timerActive))) return false
-    if (!offerCue(reason, ms, eventId)) return false
-    centerActive = false
-    centerCueTimer.stop()
-    if (!peeking) refreshAnchors()
-    peekReason = reason || ""
-    peeking = true
-    peekTimer.interval = ms === undefined ? peekDuration : ms
-    if (peekTimer.interval > 0) peekTimer.restart()
-    else peekTimer.stop()
-    return true
+    return offerCue("peek", reason, ms, eventId, payload)
   }
-  function showCenterCue(reason, ms, eventId) {
-    if (!offerCue(reason, ms, eventId)) return false
-    centerActive = true
-    centerCueSerial++
-    if (ms > 0) {
-      centerCueTimer.interval = ms
-      centerCueTimer.restart()
-    } else centerCueTimer.stop()
-    if (peeking) peeking = false
-    return true
+  function showCenterCue(reason, ms, eventId, payload) {
+    return offerCue("center", reason, ms, eventId, payload)
+  }
+  function dismissCue() { cueState = CuePolicy.clear(cueState) }
+  function dismissPeek(reason) {
+    if (activeCue?.channel === "peek" && (!reason || activeCue.reason === reason)) dismissCue()
+  }
+  function armCueTimer() {
+    cueTimer.stop()
+    if (!activeCue || activeCue.until === Infinity) return
+    cueTimer.interval = Math.max(1, Math.ceil(activeCue.until - Date.now()))
+    cueTimer.restart()
   }
 
   Timer {
-    id: peekTimer
-    interval: root.peekDuration
+    id: cueTimer
     onTriggered: {
-      if (root.peekReason === "notification" && root.actionHovers > 0) restart()
-      else root.peeking = false
-    }
-  }
-  Timer {
-    id: centerCueTimer
-    onTriggered: {
-      var active = CuePolicy.current(root.cueState, Date.now())
-      if (!active) {
-        root.centerActive = false
-        root.cueState = CuePolicy.clear(root.cueState)
-        if (root.focusFinish) root.focusFinish = null
-        root.centerCueSerial++
-        return
-      }
-      if (active.until === Infinity) return
-      interval = Math.max(1, active.until - Date.now())
-      restart()
+      var next = CuePolicy.expire(root.cueState, Date.now(), root.actionHovers > 0)
+      if (next === root.cueState) root.armCueTimer()
+      else root.cueState = next
     }
   }
 
@@ -1860,7 +1817,7 @@ Item {
     target: "island"
     function toggle(): string { root.pinned = !root.pinned; return root.pinned ? "open" : "closed" }
     function open(): string { root.pinned = true; return "ok" }
-    function close(): string { root.pinned = false; root.peeking = false; return "ok" }
+    function close(): string { root.pinned = false; root.dismissPeek(); return "ok" }
     function peek(): string { root.peek("ipc"); return "ok" }
     // Opens the island and takes the keyboard to walk it with Tab; again
     // (or Esc) lets go and closes it. "off" when the setting is off.

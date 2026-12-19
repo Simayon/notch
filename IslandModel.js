@@ -205,7 +205,7 @@ function osdState(payloadJson) {
   var message = String(p.message || "")
   var hasProgress = raw !== "" && !isNaN(value) && message === ""
   var percent = hasProgress ? Math.round(Math.max(0, Math.min(max, value)) * 100 / max) : -1
-  var duration = parseInt(p.duration || "1200", 10)
+  var duration = parseInt(p.duration ?? "1200", 10)
   return {
     icon: osdIcon(p.icon, percent),
     message: message,

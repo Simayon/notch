@@ -166,7 +166,7 @@ Item {
   }
   // Only ever lets go of its own glance, never someone else's.
   function releaseGlance() {
-    if (island.peeking && island.peekReason === "lyrics") island.peeking = false
+    island.dismissPeek("lyrics")
   }
   onGlanceChanged: glanceSync.restart()
 
