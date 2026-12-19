@@ -57,6 +57,13 @@ Grid {
   readonly property real badgeSize: Style.space(17)
   readonly property real inlinePad: Style.space(15)
   readonly property real crossPad: Style.space(7)
+  readonly property alias wifiInk: wifiMetrics
+  TextMetrics {
+    id: wifiMetrics
+    font.family: Style.font.family
+    font.pixelSize: strip.iconSize
+    text: strip.droplet && strip.order.includes("wifi") ? strip.label("wifi") : ""
+  }
 
   required property bool nearby
   signal chosen()
@@ -251,13 +258,25 @@ Grid {
         font.features: { "tnum": 1 }
         horizontalAlignment: Text.AlignHCenter
         opacity: slot.reveal
-        transform: Scale {
-          origin.x: labelText.width / 2
-          origin.y: labelText.height / 2
-          // Squeeze horizontally, then settle as the neighbours separate.
-          xScale: slot.radio ? 0.50 + 0.50 * slot.reveal : 1
-          yScale: slot.radio ? 1 + 0.08 * Math.sin(Math.PI * slot.reveal) : 1
-        }
+        // Nerd Font Wi-Fi variants have uneven bearings and a low baseline.
+        // Center the visible mark without changing the icon cell or hit target.
+        readonly property bool centerWifiInk: strip.droplet && slot.modelData === "wifi"
+          && wifiMetrics.tightBoundingRect.width > 0
+        transform: [
+          Translate {
+            x: labelText.centerWifiInk ? Math.round(wifiMetrics.advanceWidth / 2
+              - wifiMetrics.tightBoundingRect.x - wifiMetrics.tightBoundingRect.width / 2) : 0
+            y: labelText.centerWifiInk ? Math.round(labelText.height / 2 - labelText.baselineOffset
+              - wifiMetrics.tightBoundingRect.y - wifiMetrics.tightBoundingRect.height / 2) : 0
+          },
+          Scale {
+            origin.x: labelText.width / 2
+            origin.y: labelText.height / 2
+            // Squeeze horizontally, then settle as the neighbours separate.
+            xScale: slot.radio ? 0.50 + 0.50 * slot.reveal : 1
+            yScale: slot.radio ? 1 + 0.08 * Math.sin(Math.PI * slot.reveal) : 1
+          }
+        ]
         color: slot.modelData === "alerts" && strip.island.doNotDisturb
           ? (strip.cfg.statusSurface === "black" ? Commons.Color.warning : Commons.Color.accent) : strip.ink
         font.family: Style.font.family

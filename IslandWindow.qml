@@ -35,7 +35,7 @@ PanelWindow {
         width: statusLoader.width, height: statusLoader.height},
       faceOpacity: glance.visible ? glance.opacity : 0, menuOpacity: statusLoader.visible ? statusLoader.opacity : 0,
       stripMetrics: { cell: statusLoader.item?.cell ?? 0, gap: statusLoader.item?.iconGap ?? 0,
-        icon: statusLoader.item?.iconSize ?? 0, gridWidth: statusLoader.implicitWidth, gridHeight: statusLoader.implicitHeight,
+        icon: statusLoader.item?.iconSize ?? 0, wifiInk: statusLoader.item?.wifiInk.tightBoundingRect ?? null, gridWidth: statusLoader.implicitWidth, gridHeight: statusLoader.implicitHeight,
         inwardGrowth: lyricPill.inwardGrowth, fullWidth: lyricPill.fullW, fullHeight: lyricPill.fullH },
       viewport: {width: width, height: height},
       cornerBounds: {x: lyricPill.x, y: lyricPill.y, width: lyricPill.width, height: lyricPill.height},
@@ -942,7 +942,11 @@ PanelWindow {
     property real expand: small ? 0 : 1
     Behavior on expand {
       enabled: win.island.animate && win.morph && win.droplet
-      NumberAnimation { duration: Style.duration(420); easing.type: Easing.Bezier; easing.bezierCurve: [0.22, 1, 0.36, 1, 1, 1] }
+      NumberAnimation {
+        duration: Style.duration(theme.liquid ? (lyricPill.small ? 175 : 240) : 420)
+        easing.type: Easing.Bezier
+        easing.bezierCurve: [0.22, 1, 0.36, 1, 1, 1]
+      }
     }
     // Every layout replaces the face with controls. Dropdowns also grow
     // inward on the vertical axis; the face is never a permanent header.
@@ -996,7 +1000,7 @@ PanelWindow {
     // The droplet's face leaves early and the pill's content arrives late, so
     // the two overlap while the shape is still moving.
     readonly property real faceOut: Math.min(1, Math.max(0, expand / 0.35))
-    readonly property real contentIn: Math.min(1, Math.max(0, (expand - 0.45) / 0.55))
+    readonly property real contentIn: Math.min(1, Math.max(0, (expand - (theme.liquid ? 0.34 : 0.45)) / (theme.liquid ? 0.66 : 0.55)))
     Row {
       id: batteryLabel
       anchors.centerIn: parent
@@ -1144,7 +1148,7 @@ PanelWindow {
     Axis { id: heightAxis; goal: win.targetHeight }
     readonly property bool closing: win.mode === "closed"
     readonly property bool osdMotion: win.mode === "peek" && win.island.peekReason === "osd"
-    readonly property real rate: (osdMotion ? 43 : closing ? 39 : win.mode === "peek" ? 36 : 33) * (win.soft ? 0.9 : 1)
+    readonly property real rate: (osdMotion ? 43 : closing ? 39 : win.mode === "peek" ? 36 : theme.liquid ? 40 : 33) * (win.soft ? 0.9 : 1)
     readonly property bool animated: win.morph
     onAnimatedChanged: if (horizontal && heightAxis) { horizontal.settle(); heightAxis.settle() }
     Component.onCompleted: { horizontal.settle(); heightAxis.settle() }
@@ -1232,8 +1236,10 @@ PanelWindow {
           * (1 - Math.min(1, lyricPill.volumeMix / 0.64)) : 0
         visible: opacity > 0
         Behavior on opacity {
-          // The volume morph already times this fade; a second animation lags behind it.
+          // Let the Liquid Glass morph drive the fade directly rather than
+          // retargeting a second animation for every frame of its progress.
           enabled: win.island.animate && lyricPill.volumeMix === 0 && !win.cornerVolumeOpen
+            && !(theme.liquid && win.droplet)
           NumberAnimation { duration: Style.duration(statusLoader.resting ? 135 : 65); easing.type: Easing.OutCubic }
         }
         HoverHandler { id: stripHover }

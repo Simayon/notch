@@ -2067,7 +2067,7 @@ Item {
     function ping(): string { return "ok" }
     function focusLayout(): string {
       return JSON.stringify({ source: String(Qt.resolvedUrl("Service.qml")),
-        revision: "liquid-glass-setup-layout-2", liquidBackend: root.liquidBackend,
+        revision: "liquid-glass-responsive-1", liquidBackend: root.liquidBackend,
         refractionOptIn: root.wantsRefraction, refractionChecked: root.liquidBackendChecked,
         refractionGuide: preferences.item?.form.refractionGuideVisible ?? false, timerActive: root.timerActive,
         cornerActivity: root.cfg.ringActivity,

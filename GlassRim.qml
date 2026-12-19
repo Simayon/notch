@@ -1,30 +1,36 @@
 import QtQuick
+import QtQuick.Shapes
 
-// A static specular rim, not a desktop capture or a refraction shader.
-Canvas {
+// The scene graph draws the rim directly. No Canvas texture to repaint and
+// upload while the pill changes size, and no capture of the desktop.
+Shape {
   id: rim
   required property real radius
   required property real intensity
-  onWidthChanged: requestPaint()
-  onHeightChanged: requestPaint()
-  onRadiusChanged: requestPaint()
-  onIntensityChanged: requestPaint()
-  onAvailableChanged: if (available) requestPaint()
+  preferredRendererType: Shape.CurveRenderer
+  visible: width >= 4 && height >= 4 && intensity > 0
 
-  onPaint: {
-    const c = getContext("2d")
-    c.clearRect(0, 0, width, height)
-    if (width < 3 || height < 3 || intensity <= 0) return
-    const gradient = c.createLinearGradient(0, 0, width * 0.45, height)
-    gradient.addColorStop(0, Qt.rgba(1, 1, 1, 0.82 * intensity))
-    gradient.addColorStop(0.32, Qt.rgba(1, 1, 1, 0.13 * intensity))
-    gradient.addColorStop(0.68, Qt.rgba(0, 0, 0, 0.22 * intensity))
-    gradient.addColorStop(1, Qt.rgba(1, 1, 1, 0.46 * intensity))
-    const r = Math.max(0, Math.min(radius - 0.7, (height - 2) / 2, (width - 2) / 2))
-    c.beginPath()
-    c.roundedRect(0.8, 0.8, width - 1.6, height - 1.6, r, r)
-    c.lineWidth = 1.2
-    c.strokeStyle = gradient
-    c.stroke()
+  function roundedPath(inset) {
+    const x = inset, y = inset, w = width - 2 * inset, h = height - 2 * inset
+    const r = Math.max(0, Math.min(radius - inset, w / 2, h / 2))
+    return "M " + (x + r) + " " + y
+      + " H " + (x + w - r) + " A " + r + " " + r + " 0 0 1 " + (x + w) + " " + (y + r)
+      + " V " + (y + h - r) + " A " + r + " " + r + " 0 0 1 " + (x + w - r) + " " + (y + h)
+      + " H " + (x + r) + " A " + r + " " + r + " 0 0 1 " + x + " " + (y + h - r)
+      + " V " + (y + r) + " A " + r + " " + r + " 0 0 1 " + (x + r) + " " + y + " Z"
+  }
+
+  ShapePath {
+    strokeWidth: -1
+    fillRule: ShapePath.OddEvenFill
+    fillGradient: LinearGradient {
+      x1: 0; y1: 0
+      x2: rim.width * 0.45; y2: rim.height
+      GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.82 * rim.intensity) }
+      GradientStop { position: 0.32; color: Qt.rgba(1, 1, 1, 0.13 * rim.intensity) }
+      GradientStop { position: 0.68; color: Qt.rgba(0, 0, 0, 0.22 * rim.intensity) }
+      GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0.46 * rim.intensity) }
+    }
+    PathSvg { path: rim.visible ? rim.roundedPath(0.35) + " " + rim.roundedPath(1.55) : "" }
   }
 }
