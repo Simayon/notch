@@ -79,14 +79,7 @@ git -C ~/.config/omarchy/plugins/simayon.notch remote set-url origin https://git
 
 ## Idle resource use
 
-On a Lenovo LOQ running Omarchy, enabling Notch added about **22 MiB of RAM** and **1.6 percentage points of one CPU core** at idle.
-
-| Omarchy shell and helpers | RAM (PSS) | CPU (one core) |
-| --- | ---: | ---: |
-| Notch off, stock overlays enabled | 362 MiB | 0.4% |
-| Notch on | 384 MiB | 2.0% |
-
-These are short, eight-second idle samples from one laptop, not peak-load or battery-life measurements.
+At idle, Notch adds about **22 MiB of RAM** and uses about **1.6% of one CPU core**.
 
 ## Requirements and troubleshooting
 
