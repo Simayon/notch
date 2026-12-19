@@ -36,6 +36,7 @@ Item {
     island: model
   }
 
+
   TestCase {
     name: "CornerRingsGlance"
     when: windowShown
@@ -67,7 +68,15 @@ Item {
     function test_live_center_switches_and_restores_pinned_glance() {
       const center = glance
       compare(center.face, "downloads")
-      compare(center.text, "↓3")
+      compare(center.text, "\u{F01DA}3")
+      model.activeDownloads = 2
+      model.centerCueKind = "downloadComplete"
+      compare(center.text, "✓")
+      model.centerCueKind = ""
+      compare(center.text, "\u{F01DA}2")
+      model.activeDownloads = 0
+      compare(center.text, "2")
+      model.activeDownloads = 3
       select("now-playing")
       compare(center.text, "2")
       model.hasMedia = true

@@ -46,6 +46,7 @@ var SCHEMA = [
   { key: "ringBattery", type: "bool", def: true, section: "corner" },
   { key: "ringActivity", type: "bool", def: false, section: "corner" },
   { key: "ringVolume", type: "bool", def: false, section: "corner" },
+  { key: "downloadPopout", type: "bool", def: false, section: "corner" },
   { key: "ringCount", type: "bool", def: true, section: "corner" },
   { key: "ringBluetooth", type: "bool", def: true, section: "corner" },
   { key: "ringWifi", type: "bool", def: true, section: "corner" },
@@ -143,7 +144,7 @@ var GROUPS = {
   ],
   corner: [
     { id: "cplace", keys: ["cornerPosition", "cornerLyrics", "cornerMarginX", "cornerMarginY"] },
-    { id: "cdroplet", keys: ["cornerDroplet", "cornerExpand", "cornerClick", "cornerHold", "cornerSize"] },
+    { id: "cdroplet", keys: ["cornerDroplet", "cornerExpand", "cornerClick", "cornerHold", "cornerSize", "downloadPopout"] },
     { id: "cface", keys: ["cornerStyle", "cornerLabel", "@cornerPreview"] },
     { id: "crings", keys: ["ringBattery", "ringWifi", "ringBluetooth", "ringCount", "ringActivity", "ringVolume"] }
   ],
@@ -184,6 +185,7 @@ var NEEDS = {
   lyricsSide: { key: "statusStrip" }, cornerMode: { key: "statusStrip" },
   cornerPosition: { key: "cornerMode" }, cornerLyrics: { key: "cornerMode" }, cornerDroplet: { key: "cornerMode" },
   cornerStyle: { key: "cornerDroplet" }, cornerExpand: { key: "cornerDroplet" },
+  downloadPopout: { key: "cornerDroplet" },
   cornerSize: { key: "cornerDroplet" }, cornerClick: { key: "cornerDroplet" }, cornerLabel: { key: "cornerStyle", value: "smart" }, cornerHold: { key: "cornerDroplet" },
   ringBattery: { key: "cornerStyle", value: "rings" }, ringActivity: { key: "cornerStyle", value: "rings" },
   ringVolume: { key: "cornerStyle", value: "rings" }, ringBluetooth: { key: "cornerStyle", value: "rings" },

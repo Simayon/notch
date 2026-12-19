@@ -50,7 +50,7 @@ Text {
   minimumPixelSize: 6
   textFormat: Text.PlainText
   text: face === "warning" ? "⚠" : face === "done" ? "✓"
-    : face === "downloads" ? "↓" + Math.min(downloads, 99)
+    : face === "downloads" ? "\u{F01DA}" + Math.min(downloads, 99)
     : face === "timer" ? root.clock(seconds)
     : face === "media" ? "󰝚" : root.unread > 99 ? "99+" : String(root.unread)
   color: face === "warning" ? (cue === "batteryCritical" ? Commons.Color.urgent : Commons.Color.warning)

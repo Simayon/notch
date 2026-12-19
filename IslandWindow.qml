@@ -36,7 +36,7 @@ PanelWindow {
       hitBounds: {x: islandZone.x, y: islandZone.y, width: islandZone.width, height: islandZone.height},
       lensBounds: {x: dockLens.x, y: dockLens.y, width: dockLens.width, height: dockLens.height, inverted: dockLens.inverted},
       clockFace: clockFace.visible, clockMorph: clockFace.lensVisible,
-      cornerFace: glance.visible, ringsCenterFace: glance.rings ? glance.ringsCenterFace : "",
+      downloadPopout: downloadLabel.visible, dndRingRestore: glance.rings ? glance.restore : -1, cornerFace: glance.visible, ringsCenterFace: glance.rings ? glance.ringsCenterFace : "",
       cornerLens: dockLens.visible && dockLens.lensVisible,
       faucetDrop: dockLens.visible && dockLens.lensVisible && !dockLens.standalone,
       thermometer: dockLens.visible && dockLens.thermometerVisible,
@@ -132,6 +132,27 @@ PanelWindow {
   readonly property var anchorInfo: island.anchorFor(screenName)
   readonly property real clockCenter: anchorInfo ? anchorInfo.center : screenLength / 2
   readonly property real clockLength: anchorInfo ? anchorInfo.length : Style.space(island.clockWidth)
+
+  readonly property bool downloadLabelAllowed: island.cfg.downloadPopout && droplet && cornerShow
+    && !island.cueQuiet && !peeking && lyricPill.small && lyricPill.shown
+
+  DownloadPopout {
+    id: downloadLabel
+    z: 10
+    available: win.downloadLabelAllowed
+    cue: win.island.centerCueKind
+    animate: win.morph
+    text: win.island.tr("downloadComplete")
+    fill: lyricPill.restSurface
+    outline: win.shellStroke
+    width: Math.min(implicitWidth, Math.max(0, win.cornerLeft
+      ? win.width - lyricPill.x - lyricPill.width - inset : lyricPill.x - inset))
+    readonly property real gap: Style.space(5)
+    readonly property real inset: gap + Style.space(4) * opacity
+    x: win.cornerLeft ? lyricPill.x + lyricPill.width + inset
+      : Math.max(0, lyricPill.x - width - inset)
+    y: Math.round(lyricPill.y + (lyricPill.height - height) / 2)
+  }
 
   readonly property bool morph: island.animate && island.cfg.motionStyle !== "minimal"
   readonly property bool soft: island.cfg.motionStyle === "soft"

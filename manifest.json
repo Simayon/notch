@@ -109,6 +109,7 @@
       "statusAlerts": "badge",
       "weather": false,
       "ringCount": true,
+      "downloadPopout": false,
       "cornerClick": "panel"
     },
     "schema": [
@@ -853,6 +854,12 @@
         "key": "weather",
         "type": "boolean",
         "label": "Weather",
+        "defaultValue": false
+      },
+      {
+        "key": "downloadPopout",
+        "type": "boolean",
+        "label": "Download completion label",
         "defaultValue": false
       },
       {

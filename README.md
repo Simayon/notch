@@ -57,6 +57,8 @@ for value in 25 50 75 100; do
 done
 ```
 
+The Rings face shows a tray icon and active-download count. On completion it briefly shows a green check. Enable **Download completion label** in Corner settings for a small label beside the droplet. It stays quiet during Focus and Do Not Disturb.
+
 Notch only sees events an application sends. A download confined to a terminal or browser toolbar will not appear.
 
 ## Update
