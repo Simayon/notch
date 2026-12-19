@@ -55,6 +55,7 @@ Item {
     when: windowShown
 
     function init() {
+      card.controlsOnly = false
       preview.width = host.width
       player.preset = "sleeve"
       player.title = "Late Light"
@@ -113,6 +114,22 @@ Item {
       player.canSeek = true
       mouseClick(seek)
       verify(player.lastSeek >= 0 && player.lastSeek <= 1)
+    }
+
+    function test_lyrics_player_only_shows_transport_and_seek() {
+      card.forceLayout()
+      const normalHeight = card.implicitHeight
+      card.controlsOnly = true
+      card.forceLayout()
+      const shown = card.children.filter(item => item.visible)
+      compare(shown.length, 2)
+      verify(card.implicitHeight < normalHeight)
+      verify(shown[0].progress > 0)
+      const play = shown[1].children.find(button => button.label === "a11y_pause")
+      verify(play)
+      const before = player.toggleCalls
+      mouseClick(play)
+      compare(player.toggleCalls, before + 1)
     }
 
     function test_long_and_missing_metadata_keep_the_card_height() {

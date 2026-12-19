@@ -10,19 +10,20 @@ Column {
 
   required property var island
   property bool inlineLyrics: true
+  property bool controlsOnly: false
 
   readonly property color textColor: Commons.Color.bar.text
   readonly property color dimColor: Util.alpha(Commons.Color.bar.text, 0.72)
-  readonly property bool compactPreset: island.cfg.mediaPreset === "compact"
+  readonly property bool compactPreset: controlsOnly || island.cfg.mediaPreset === "compact"
   readonly property int artSize: Math.min(width * (compactPreset ? 0.16 : 0.3),
     Style.space(compactPreset || island.cfg.motionStyle === "minimal" ? 42 : 76))
 
-  spacing: Style.spacing.xl
+  spacing: controlsOnly ? Style.spacing.lg : Style.spacing.xl
   function motion(ms) { return island.animate && island.cfg.motionStyle !== "minimal" ? Style.duration(ms) : 0 }
 
   // A new track nudges the cover and slides the titles in.
   readonly property string trackKey: island.title + "\u0000" + island.artist
-  onTrackKeyChanged: if (visible && island.animate) Qt.callLater(startTrack)
+  onTrackKeyChanged: if (!controlsOnly && visible && island.animate) Qt.callLater(startTrack)
   function startTrack() { if (visible) trackIn.restart() }
 
   ParallelAnimation {
@@ -33,6 +34,7 @@ Column {
   }
 
   Row {
+    visible: !root.controlsOnly
     width: parent.width
     spacing: root.compactPreset ? Style.spacing.lg : Style.spacing.xl
     height: Math.max(art.height, info.height)
@@ -47,7 +49,7 @@ Column {
       Image {
         id: cover
         anchors.fill: parent
-        source: root.visible && art.width > 0 ? root.island.artUrl : ""
+        source: art.visible && art.width > 0 ? root.island.artUrl : ""
         sourceSize: Qt.size(root.artSize * 2, root.artSize * 2)
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
@@ -141,7 +143,7 @@ Column {
     id: lyric
     width: parent.width
     height: lyricLines.implicitHeight
-    visible: root.inlineLyrics && root.island.cfg.openLyrics && root.island.hasMedia && root.island.lyricsState === "synced"
+    visible: !root.controlsOnly && root.inlineLyrics && root.island.cfg.openLyrics && root.island.hasMedia && root.island.lyricsState === "synced"
     clip: true
     Accessible.role: Accessible.StaticText
     Accessible.name: root.island.tr("a11y_lyric", root.island.lyricLine)
@@ -226,7 +228,7 @@ Column {
       anchors.leftMargin: Style.spacing.lg
       anchors.rightMargin: Style.spacing.lg
       anchors.verticalCenter: parent.verticalCenter
-      height: Style.space(root.island.cfg.motionStyle === "minimal" ? 3 : 7)
+      height: Style.space(root.controlsOnly ? 4 : root.island.cfg.motionStyle === "minimal" ? 3 : 7)
 
       readonly property real shown: seek.pressed || seek.settling ? seek.dragFraction : parent.smooth
 
@@ -286,7 +288,7 @@ Column {
 
   Row {
     anchors.horizontalCenter: parent.horizontalCenter
-    spacing: root.compactPreset ? Style.spacing.md : Style.spacing.xl
+    spacing: root.controlsOnly ? Style.spacing.xl : root.compactPreset ? Style.spacing.md : Style.spacing.xl
     visible: root.island.hasMedia
     IslandButton {
       anchors.verticalCenter: parent.verticalCenter
@@ -302,7 +304,7 @@ Column {
       filled: true
       enabled: root.island.canTogglePlaying === true
       opacity: enabled || !root.enabled ? 1 : 0.35
-      size: Style.space(root.compactPreset ? 30 : 34)
+      size: Style.space(root.controlsOnly ? 36 : root.compactPreset ? 30 : 34)
       onClicked: if (enabled) root.island.togglePlaying()
     }
     IslandButton {

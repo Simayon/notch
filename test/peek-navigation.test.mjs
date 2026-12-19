@@ -23,10 +23,18 @@ test("a refused hover cannot change the already-owned panel", () => {
   assert.equal(island.page, "home")
 })
 
-test("lyrics choose Home and keep their own anchor before the panel opens", () => {
-  const island = { peekReason: "lyrics", pages:["home", "focus"], page:"focus" }
-  const ctx = { island, lyricsExpanded:false, requestHover(){ assert.equal(ctx.lyricsExpanded,true); return true } }
-  vm.runInNewContext(method + "\nopenHoveredPeek()", ctx)
-  assert.equal(island.page,"home")
-  assert.equal(ctx.lyricsExpanded,true)
+test("lyrics retain their anchor and width without changing the full panel's page", () => {
+  const island = { peekReason: "lyrics", pages: ["home", "focus"], page: "focus" }
+  for (const accepted of [true, false]) {
+    const ctx = { island, lyricsExpanded: false, targetWidth: 280,
+      requestHover() {
+        assert.equal(ctx.lyricsExpanded, true)
+        assert.equal(ctx.lyricsHoverWidth, 280)
+        return accepted
+      }
+    }
+    vm.runInNewContext(method + "\nopenHoveredPeek()", ctx)
+    assert.equal(island.page, "focus")
+    assert.equal(ctx.lyricsExpanded, accepted)
+  }
 })

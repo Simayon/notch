@@ -694,7 +694,8 @@ Item {
 
   // How many corner glances are showing a progress ring and need a live position.
   property int positionWanted: 0
-  readonly property bool mediaHomeVisible: isOpen && page === "home"
+  readonly property bool lyricsPlayerOpen: islandWindows.instances.some(window => window.lyricsPlayerVisible)
+  readonly property bool mediaHomeVisible: isOpen && !lyricsPlayerOpen && page === "home"
 
   // MprisPlayer.position is computed on read but never notifies on its own;
   // Quickshell's docs say to emit positionChanged() on a timer while playing.
@@ -702,7 +703,7 @@ Item {
   Timer {
     interval: 1000
     repeat: true
-    running: root.playing && (root.mediaHomeVisible || root.positionWanted > 0)
+    running: root.playing && (root.mediaHomeVisible || root.lyricsPlayerOpen || root.positionWanted > 0)
     triggeredOnStart: true
     onTriggered: if (root.player) root.player.positionChanged()
   }
@@ -1015,7 +1016,7 @@ Item {
   readonly property var worldZones: worldCities.map(function(city) { return city.zone })
     .filter(function(zone, i, zones) { return zones.indexOf(zone) === i }).sort()
   readonly property string worldKey: worldZones.join("|")
-  readonly property bool worldVisible: isOpen && page === "world" && worldKey !== ""
+  readonly property bool worldVisible: isOpen && !lyricsPlayerOpen && page === "world" && worldKey !== ""
   property real worldNow: Date.now()
   // True while some screen has the island open; the world clock only ticks
   // then.
@@ -1992,7 +1993,7 @@ Item {
     function ping(): string { return "ok" }
     function focusLayout(): string {
       return JSON.stringify({ source: String(Qt.resolvedUrl("Service.qml")),
-        revision: "lyrics-inline-home-1", timerActive: root.timerActive,
+        revision: "lyrics-mini-player-1", timerActive: root.timerActive,
         cornerActivity: root.cfg.ringActivity,
         monitor: root.cfg.monitor, monitorNames: root.monitorNames,
         monitorTargets: root.monitorTargets, panelScreen: root.panelScreen,

@@ -33,7 +33,7 @@ PanelWindow {
       viewport: {width: width, height: height},
       cornerBounds: {x: lyricPill.x, y: lyricPill.y, width: lyricPill.width, height: lyricPill.height},
       bodyAnchor: lyricsSurface ? "lyrics" : cornerBody ? "corner" : "clock",
-      lyricsExpanded: lyricsExpanded,
+      lyricsExpanded: lyricsExpanded, lyricsPlayer: lyricsPlayerVisible,
       panelBounds: {x: body.x, y: body.y, width: body.width, height: body.height},
       hitBounds: {x: islandZone.x, y: islandZone.y, width: islandZone.width, height: islandZone.height},
       lensBounds: {x: dockLens.x, y: dockLens.y, width: dockLens.width, height: dockLens.height, inverted: dockLens.inverted},
@@ -216,6 +216,17 @@ PanelWindow {
   readonly property bool hasStrip: island.cfg.statusStrip
     && (!vertical || fixedCorner) && !island.barHidden && !inFullscreen
   property bool lyricsExpanded: false
+  property real lyricsHoverWidth: 0
+  readonly property bool lyricsPlayerVisible: expanded && lyricsExpanded && island.hasMedia
+  property bool keepLyricsPlayer: false
+  onLyricsPlayerVisibleChanged: {
+    if (lyricsPlayerVisible) {
+      lyricsRelease.stop()
+      keepLyricsPlayer = true
+    } else if (morph) lyricsRelease.restart()
+    else keepLyricsPlayer = false
+  }
+  Timer { id: lyricsRelease; interval: Style.duration(85); onTriggered: win.keepLyricsPlayer = false }
   readonly property bool lyricsSurface: lyricsExpanded || (mode === "peek" && island.peekReason === "lyrics")
   readonly property bool lyricStrip: hasStrip && lyricsSurface
   readonly property var lyricsReserve: atCorner(lyricPill.fullW, lyricPill.fullH)
@@ -229,6 +240,9 @@ PanelWindow {
   Connections {
     target: win.island
     function onPinnedChanged() { if (win.island.pinned) win.lyricsExpanded = false }
+    function onHasMediaChanged() {
+      if (win.lyricsExpanded && !win.island.hasMedia) win.endHover()
+    }
   }
   // Corner mode: the status and lyric pills rest in the top-right corner
   // instead of widening the notch, and glide back for events.
@@ -260,7 +274,7 @@ PanelWindow {
     + (compact && !cornerGlanceShown ? targetHeight : 0) + (notchShown ? notchDepth : 0)
   onModeChanged: {
     if (mode !== "open") lyricsExpanded = false
-    if (mode === "open") keepOpen = true
+    if (mode === "open" && !lyricsExpanded) keepOpen = true
     else if (mode === "peek") keepPeek = true
     if (mode !== "open") openRelease.restart()
     if (mode !== "peek") peekRelease.restart()
@@ -284,12 +298,15 @@ PanelWindow {
   readonly property Item openView: openLoader.item
   readonly property Item peekView: peekLoader.item
 
-  readonly property Item activeView: mode === "open" ? openView : (mode === "peek" ? peekView : null)
+  readonly property real lyricsPad: Style.spacing.lg
+  readonly property Item activeView: mode === "open" ? (lyricsExpanded ? lyricsPlayerLoader.item : openView)
+    : (mode === "peek" ? peekView : null)
   readonly property real targetWidth: cornerGlanceShown ? cornerGlanceWidth : compact ? Math.min(openWidth, statusLoader.implicitWidth + Style.space(32)) : !activeView ? 0
-    : (mode === "open" ? openWidth : Math.min(openWidth, activeView.implicitWidth + 2 * Style.spacing.xxl))
+    : (lyricsPlayerVisible ? Math.min(openWidth, Math.max(Style.space(220), lyricsHoverWidth))
+      : mode === "open" ? openWidth : Math.min(openWidth, activeView.implicitWidth + 2 * Style.spacing.xxl))
   readonly property real targetHeight: cornerGlanceShown ? cornerRingHeight
     : compact ? statusLoader.implicitHeight + Style.space(14) : !activeView ? 0
-    : Math.min(bodyHeightLimit, activeView.implicitHeight + 2 * (mode === "open" ? pad : Style.spacing.lg))
+    : Math.min(bodyHeightLimit, activeView.implicitHeight + 2 * (mode === "open" && !lyricsExpanded ? pad : lyricsPad))
   readonly property real targetAlong: bodyVertical ? targetHeight : targetWidth
   readonly property real targetAcross: bodyVertical ? targetWidth : targetHeight
 
@@ -524,12 +541,14 @@ PanelWindow {
   function openHoveredPeek() {
     // Claiming a display opens the panel and can synchronously dismiss a peek.
     const reason = island.peekReason
-    if (reason === "lyrics") lyricsExpanded = true
+    if (reason === "lyrics") {
+      lyricsHoverWidth = targetWidth
+      lyricsExpanded = true
+    }
     if (!requestHover()) {
       lyricsExpanded = false
       return
     }
-    if (reason === "lyrics") island.page = "home"
     if (reason === "notification" && island.pages.includes("notifications"))
       island.page = "notifications"
     else if (reason === "agent" || reason === "agentWaiting") island.page = "home"
@@ -541,7 +560,7 @@ PanelWindow {
       // The detached controls own their hover. Opening Home would remove
       // the target before the user could click or reveal transfer speed.
       if (hovered && lyricPill.visible && lyricPill.contains(lyricPill.mapFromItem(win.contentItem, point.position))) return
-      if (hovered) win.prewarm()
+      if (hovered && !win.lyricsSurface) win.prewarm()
       if (hovered && win.sideHovered) {
         // Resting on the world clock or weather: no opening.
       } else if (hovered) {
@@ -1049,9 +1068,35 @@ PanelWindow {
         }
 
         Loader {
+          id: lyricsPlayerLoader
+          active: win.keepLyricsPlayer
+          sourceComponent: MediaCard {
+            id: lyricsPlayer
+            island: win.island
+            controlsOnly: true
+            readonly property bool shown: win.lyricsPlayerVisible
+            enabled: shown
+            width: Math.max(0, (shown ? win.targetWidth : body.width) - 2 * win.lyricsPad)
+            x: (body.width - width) / 2 - inner.x
+            y: win.bodyBottom ? inner.height - height - win.lyricsPad : win.lyricsPad
+            opacity: shown ? 1 : 0
+            Behavior on opacity {
+              enabled: win.morph
+              NumberAnimation {
+                duration: Style.duration(lyricsPlayer.shown ? 180 : 85)
+                easing.type: Easing.OutCubic
+              }
+            }
+            transform: Translate {
+              y: !win.morph ? 0 : Style.space(5) * (1 - lyricsPlayer.opacity) * (win.bodyBottom ? 1 : -1)
+            }
+          }
+        }
+
+        Loader {
           id: openLoader
-          active: win.keepOpen
-          asynchronous: win.mode !== "open"
+          active: win.keepOpen || (win.expanded && !win.lyricsExpanded)
+          asynchronous: win.mode !== "open" || win.lyricsExpanded
           sourceComponent: Component {
             OpenView {
               id: openItem
@@ -1061,7 +1106,7 @@ PanelWindow {
               y: win.bodyBottom ? inner.height - win.targetHeight + win.pad : win.pad
               width: Math.max(0, win.openWidth - 2 * win.pad)
               maxHeight: Math.max(0, win.bodyHeightLimit - 2 * win.pad)
-              shown: win.mode === "open"
+              shown: win.mode === "open" && !win.lyricsExpanded
               opacity: shown ? 1 : 0
               visible: opacity > 0
               Behavior on opacity {
