@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
@@ -271,6 +272,7 @@ PanelWindow {
     function onPanelCloseRequested() {
       enterTimer.stop()
       leaveTimer.stop()
+      win.dismissDropletHover()
     }
     function onFocusTestStarted() {
       enterTimer.stop()
@@ -453,6 +455,15 @@ PanelWindow {
     : (island.wantsKeyboard || island.keyboardGrab ? WlrKeyboardFocus.Exclusive
       : (island.pinned && island.keyboardNav ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None))
 
+  // Hover-only panels already close on leave. Grabbing those (or passive
+  // notifications) would steal keyboard focus from the app below.
+  HyprlandFocusGrab {
+    id: outsideClickGrab
+    active: win.expanded ? win.island.pinned || win.island.wantsKeyboard : win.cornerVolumeOpen && !win.island.isOpen
+    windows: [win]
+    onCleared: win.island.closePanel()
+  }
+
   // The input region follows the island's *final* size, not the animated
   // one. If it shrank under a still pointer the compositor would send a
   // leave without a matching enter, which is what made the first version
@@ -460,8 +471,8 @@ PanelWindow {
   // covered, so its neighbours (world clock, weather...) stay clickable
   // with the island open.
   mask: Region {
-    Region { item: edgeZone }
-    Region { item: stripZone }
+    Region { item: outsideClickGrab.active ? null : edgeZone }
+    Region { item: outsideClickGrab.active ? null : stripZone }
     Region { item: clockZone }
     Region { item: worldZone }
     Region { item: weatherZone }
