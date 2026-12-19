@@ -12,6 +12,7 @@ Row {
   id: root
 
   required property var island
+  property string screenName: ""
   property real availableWidth: Style.space(380)
 
   // "notification" | "osd" | "agent" | "battery" | "download" | ...
@@ -52,6 +53,7 @@ Row {
     active: !!root.note
     visible: active
     sourceComponent: NotificationPeek {
+      screenName: root.screenName
       island: root.island
       entry: root.note
       preview: root.preview

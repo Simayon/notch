@@ -249,7 +249,7 @@ BarWidget {
     enabled: root.showIcon
     cursorShape: Qt.PointingHandCursor
     onClicked: {
-      if (root.service) root.service.pinned = !root.service.pinned
+      if (root.service) root.service.togglePanelFrom(root.screenName())
       else if (root.bar) root.bar.run("omarchy-shell island toggle")
     }
   }

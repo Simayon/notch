@@ -35,7 +35,22 @@ Item {
   // done); "pinned" keeps the island open until toggled again (IPC or a
   // click on the clock).
   property bool peeking: false
-  property bool pinned: false
+  property alias pinned: ownership.pinned
+  readonly property alias panelScreen: ownership.owner
+  PanelOwnership {
+    id: ownership
+    targets: root.monitorTargets
+    focused: Hyprland.focusedMonitor?.name ?? ""
+  }
+  function hoverPanel(screen) { return ownership.enterHover(screen, wantsKeyboard) }
+  function leavePanel(screen) { ownership.leaveHover(screen) }
+  function togglePanelFrom(screen) {
+    if (pinned && (!monitorTargets.includes(screen) || panelScreen === screen)) pinned = false
+    else {
+      openAnchor = "clock"
+      ownership.pinAt(screen)
+    }
+  }
   property string peekReason: ""
   property var cueState: CuePolicy.empty()
   property int centerCueSerial: 0
@@ -496,21 +511,25 @@ Item {
   }
 
   // Left click on the clock. Right and middle stay with Omarchy's clock.
-  function clockClicked() {
+  function clockClicked(screen) {
     if (clockClick === "omarchy" && isOnBar("omarchy.clock")) {
       Quickshell.execDetached(["omarchy-shell", "omarchy.clock", "toggle"])
       return false
     }
-    if (clockClick === "notifications") return openOn(notificationsEnabled ? "notifications" : "calendar")
-    if (clockClick === "calendar") return openOn("calendar")
-    pinned = !pinned
+    if (clockClick === "notifications") return openOn(notificationsEnabled ? "notifications" : "calendar", screen, "clock")
+    if (clockClick === "calendar") return openOn("calendar", screen, "clock")
+    togglePanelFrom(screen)
     return true
   }
 
   // Opens the island on `name`, or closes it if it's already up there.
-  function openOn(name) {
-    if (pinned && page === name) { pinned = false; return true }
-    pinned = true
+  function openOn(name, screen, anchor) {
+    if (pinned && page === name && (!monitorTargets.includes(screen) || panelScreen === screen)) {
+      pinned = false
+      return true
+    }
+    ownership.pinAt(screen)
+    if (anchor) openAnchor = anchor
     showPage(name)
     return true
   }
@@ -554,7 +573,6 @@ Item {
     return true
   }
   function islandClosed() {
-    isOpen = false
     if (peekReason === "notification" || peekReason === "agent" || peekReason === "agentWaiting") peeking = false
     calendarDay = ""
     tabHint = ""
@@ -910,7 +928,15 @@ Item {
   property real worldNow: Date.now()
   // True while some screen has the island open; the world clock only ticks
   // then.
-  property bool isOpen: false
+  readonly property bool isOpen: panelScreen !== ""
+  property string previousPanelScreen: ""
+  onPanelScreenChanged: {
+    if (panelScreen && previousPanelScreen && panelScreen !== previousPanelScreen) {
+      wantsKeyboard = false
+      keyboardGrab = false
+    }
+    previousPanelScreen = panelScreen
+  }
   readonly property var worldRows: {
     var rows = []
     for (var i = 0; i < worldCities.length; i++) {
@@ -936,7 +962,11 @@ Item {
   }
   onWorldKeyChanged: refreshWorld()
   onWorldVisibleChanged: refreshWorld()
-  onIsOpenChanged: { if (isOpen) clearFocusFinish(); refreshIconsForSettings() }
+  onIsOpenChanged: {
+    if (isOpen) clearFocusFinish()
+    else islandClosed()
+    refreshIconsForSettings()
+  }
 
   Process {
     id: zoneProbeRun
@@ -1859,7 +1889,7 @@ Item {
         revision: "corner-usb-capacity-1", timerActive: root.timerActive,
         cornerActivity: root.cfg.ringActivity,
         monitor: root.cfg.monitor, monitorNames: root.monitorNames,
-        monitorTargets: root.monitorTargets,
+        monitorTargets: root.monitorTargets, panelScreen: root.panelScreen,
         canApplyLayout: root.canApplyLayout, centerCue: root.centerCueKind, activeDownloads: root.activeDownloads,
         windows: islandWindows.instances.map(window => window.focusLayout()) })
     }

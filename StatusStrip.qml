@@ -13,6 +13,7 @@ import qs.Commons as Commons
 Grid {
   id: strip
   required property var island
+  property string screenName: ""
   required property bool resting
   readonly property var cfg: island.cfg
   readonly property var configuredOrder: cfg.statusOrder.slice(0, 256).split(/\s+/).filter((s, i, a) =>
@@ -207,7 +208,7 @@ Grid {
           strip.chosen()
           if (strip.droplet && strip.cfg.cornerClick !== "panel") {
             strip.island.openAnchor = "corner"
-            strip.island.openOn("notifications")
+            strip.island.openOn("notifications", strip.screenName)
             return
           }
           const key = slot.modelData
@@ -215,11 +216,11 @@ Grid {
           if (panel && strip.island.isOnBar("omarchy." + panel))
             Quickshell.execDetached(["omarchy-shell", "shell", "summon", "omarchy." + panel])
           else if (panel === "network") Quickshell.execDetached(["omarchy-menu", "network"])
-          else if (key === "clock") strip.island.clockClicked()
+          else if (key === "clock") strip.island.clockClicked(strip.screenName)
           else {
             // From the corner pill the list opens at the side, not from the clock.
             if (strip.cfg.cornerMode) strip.island.openAnchor = "corner"
-            strip.island.openOn(key === "alerts" ? "notifications" : "home")
+            strip.island.openOn(key === "alerts" ? "notifications" : "home", strip.screenName)
           }
         }
       }

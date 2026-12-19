@@ -177,25 +177,26 @@ PanelWindow {
 
   readonly property bool morph: island.animate && island.cfg.motionStyle !== "minimal"
   readonly property bool soft: island.cfg.motionStyle === "soft"
-  property bool hovered: false
+  function requestHover() { return island.hoverPanel(screenName) }
+  function endHover() { island.leavePanel(screenName) }
   Connections {
     target: win.island
     function onFocusTestStarted() {
       enterTimer.stop()
       leaveTimer.stop()
-      win.hovered = false
+      win.endHover()
     }
   }
 
   // Moving the bar moves the window away from under the pointer without a
   // leave event, so a hover that was open would stay stuck open.
   function clearCornerHover() {
-    enterTimer.stop(); leaveTimer.stop(); hovered = false
+    enterTimer.stop(); leaveTimer.stop(); endHover()
     holdTimer.stop(); lyricPill.hoverHold = false
   }
   onEdgeChanged: clearCornerHover()
   onSelectedCornerChanged: clearCornerHover()
-  readonly property bool expanded: hovered || island.pinned
+  readonly property bool expanded: screenName !== "" && island.panelScreen === screenName
   readonly property int gap: island.cfg.floating ? Style.space(7) : 0
   readonly property var focused: island.cfg.statusFullscreen === "all" ? null : ToplevelManager.activeToplevel
   readonly property bool inFullscreen: !!focused && focused.fullscreen && focused.screens.includes(screen)
@@ -233,19 +234,11 @@ PanelWindow {
   // The dots hang from the notch when it is there.
   readonly property int dotsFrom: barSize + gap + Style.space(3)
     + (compact && !cornerGlanceShown ? targetHeight : 0) + (notchShown ? notchDepth : 0)
-  property string previousMode: "closed"
   onModeChanged: {
-    var was = previousMode
-    previousMode = mode
     if (mode === "open") keepOpen = true
     else if (mode === "peek") keepPeek = true
     if (mode !== "open") openRelease.restart()
     if (mode !== "peek") peekRelease.restart()
-    if (mode === "closed") island.islandClosed()
-    // The lyrics glance never ends by itself, so the island would not close
-    // for good (and its clocks would keep running) when it shrinks into it.
-    else if (mode === "peek" && was === "open" && island.peekReason === "lyrics") island.islandClosed()
-    else if (mode === "open") island.isOpen = true
   }
 
   // Prewarm while hovering and keep the open view briefly for quick reopens.
@@ -384,8 +377,8 @@ PanelWindow {
         // A second tap must close even while the pointer is still over the date.
         enterTimer.stop()
         leaveTimer.stop()
-        win.island.clockClicked()
-        win.hovered = false
+        win.island.clockClicked(win.screenName)
+        win.endHover()
       }
     }
   }
@@ -429,8 +422,8 @@ PanelWindow {
         zone.secondary(mouse.button)
       } else if (zone.info) {
         enterTimer.stop()
-        win.island.openOn(zone.info.page)
-        win.hovered = win.island.pinned
+        win.island.openOn(zone.info.page, win.screenName, "clock")
+        if (!win.island.pinned) win.endHover()
       }
     }
   }
@@ -465,12 +458,12 @@ PanelWindow {
     // Only the clickable status row needs a grace period. Never delay the date.
     interval: win.compact && stripHover.hovered
       ? Math.max(win.island.hoverDelay, 340) : win.island.hoverDelay
-    onTriggered: win.hovered = true
+    onTriggered: win.requestHover()
   }
   Timer {
     id: leaveTimer
     interval: 110
-    onTriggered: win.hovered = false
+    onTriggered: win.endHover()
   }
 
   // The keyboard mode (`notifications keyboard`): while it lasts the window
@@ -515,12 +508,12 @@ PanelWindow {
         win.island.refreshAnchors()
         if (win.peeking && win.peekView?.interactiveNote) return
         if (win.peeking) {
+          if (!win.requestHover()) return
           // Reaching for a notification's glance opens its page.
           if (win.island.peekReason === "notification" && win.island.pages.indexOf("notifications") >= 0)
             win.island.page = "notifications"
           // Reaching for an agent's glance opens Home, where its row is.
           else if (win.island.peekReason === "agent" || win.island.peekReason === "agentWaiting") win.island.page = "home"
-          win.hovered = true
         } else if (!win.compact || win.island.hoverOpen) enterTimer.restart()
       } else {
         enterTimer.stop()
@@ -734,8 +727,7 @@ PanelWindow {
       enabled: win.droplet && win.cornerStrip
       gesturePolicy: TapHandler.WithinBounds
       onTapped: {
-        win.island.openAnchor = "corner"
-        win.island.openOn("notifications")
+        win.island.openOn("notifications", win.screenName, "corner")
       }
     }
     Timer { id: holdTimer; interval: win.island.cfg.cornerHold ?? 400; onTriggered: lyricPill.hoverHold = false }
@@ -850,7 +842,7 @@ PanelWindow {
     }
     Keys.onEscapePressed: {
       win.island.pinned = false
-      win.hovered = false
+      win.endHover()
     }
 
     // Exact critically damped spring, sampled once per rendered frame.
@@ -961,6 +953,7 @@ PanelWindow {
         HoverHandler { id: stripHover }
         sourceComponent: StatusStrip {
           nearby: stripHover.hovered
+          screenName: win.screenName
           onChosen: enterTimer.stop()
           island: win.island
           resting: win.mode === "closed" || win.lyricStrip
@@ -988,6 +981,7 @@ PanelWindow {
           sourceComponent: Component {
             PeekView {
               id: peekItem
+              screenName: win.screenName
               availableWidth: win.openWidth - 2 * Style.spacing.xxl
               island: win.island
               x: (body.width - width) / 2 - inner.x

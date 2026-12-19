@@ -5,6 +5,7 @@ import qs.Commons as Commons
 Item {
   id: panel
   required property var island
+  property string screenName: ""
   required property var entry
   required property string preview
   required property int more
@@ -31,7 +32,7 @@ Item {
   MouseArea {
     anchors.fill: parent
     cursorShape: Qt.PointingHandCursor
-    onClicked: panel.island.openOn("notifications")
+    onClicked: panel.island.openOn("notifications", panel.screenName)
   }
 
   // Only a new notification starts the entrance, never a replacement tick.
@@ -127,7 +128,7 @@ Item {
         visible: !!panel.entry?.reply
         compact: true
         label: panel.island.tr("nt_reply")
-        onClicked: panel.island.openOn("notifications")
+        onClicked: panel.island.openOn("notifications", panel.screenName)
       }
       Repeater {
         model: panel.interactive ? panel.entry.actions.slice(0, 3) : []
