@@ -63,7 +63,10 @@ Column {
     IslandPill {
       visible: root.live.length > 0
       label: root.island.tr("nt_dismissAll")
-      onClicked: root.notify.dismissAll()
+      onClicked: {
+        root.notify.dismissAll()
+        root.island.closePanel()
+      }
     }
     IslandPill {
       visible: root.earlier.length > 0
