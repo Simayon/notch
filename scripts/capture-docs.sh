@@ -14,7 +14,7 @@
 set -u
 OUT=${1:?usage: $0 <out-dir>}
 TRACK=${TRACK:?set TRACK to an audio file}
-mkdir -p "$OUT"
+mkdir -p -- "$OUT" || exit 1
 WS=9
 MON=$(hyprctl monitors -j | jq -r '.[0].name')
 IPC=(qs ipc -p /usr/share/omarchy/shell/shell.qml call)
@@ -22,7 +22,6 @@ STATE=$HOME/.local/state/omarchy/island
 STORE=$STATE/notifications.json
 EVENTS=$STATE/events.json
 SHELL_JSON=$HOME/.config/omarchy/shell.json
-RAW=$(mktemp -d)
 
 for c in grim gpu-screen-recorder ydotool ffmpeg jq mpv; do
   command -v $c >/dev/null || { echo "missing $c" >&2; exit 1; }
@@ -39,11 +38,21 @@ ORIG_WS=$(hyprctl activeworkspace -j | jq -r .id)
 ORIG_CUR=$(hyprctl cursorpos)
 ORIG_DND=$(omarchy-shell notifications isDnd 2>/dev/null || echo off)
 ORIG_LANG=$(jq -r '.. | objects | select(.id? == "simayon.notch") | .language // empty' "$SHELL_JSON" | head -1)
+RAW=$(mktemp -d) || exit 1
 HAD_STORE=0
-[[ -f $STORE ]] && { cp -p "$STORE" "$RAW/notifications.json"; HAD_STORE=1; }
+if [[ -f $STORE ]]; then
+  if ! cp -p -- "$STORE" "$RAW/notifications.json"; then
+    printf '%s\n' "Could not back up notification history; capture cancelled before changes." >&2
+    rm -rf -- "${RAW:?}"
+    exit 1
+  fi
+  HAD_STORE=1
+fi
 REC_PID=
 MPV_PID=
 SWAPPED=0
+CREATED_EVENTS=0
+DESKTOP_CHANGED=0
 
 cursor_xy() { hyprctl cursorpos | tr -d ' ' | tr ',' ' '; }
 move_to() { # move_to x y ms: eased move, corrected against the real position each step
@@ -80,13 +89,25 @@ set_lang() {
 }
 
 restore() {
+  local keep_backup=0
   [[ -n $REC_PID ]] && kill -INT "$REC_PID" 2>/dev/null && wait "$REC_PID" 2>/dev/null
   [[ -n $MPV_PID ]] && kill "$MPV_PID" 2>/dev/null
+  # A newer agenda file may contain real edits. Remove only our unchanged demo.
+  if ((CREATED_EVENTS)) && cmp -s -- "$RAW/demo-events.json" "$EVENTS"; then
+    rm -f -- "${EVENTS:?}"
+  fi
+  if ((!DESKTOP_CHANGED)); then rm -rf -- "${RAW:?}"; return; fi
   "${IPC[@]}" island close >/dev/null 2>&1
-  rm -f "${EVENTS:?}"
   if ((SWAPPED)); then
     # The shell only writes the history a moment after a change; nothing changes now.
-    if ((HAD_STORE)); then cp -p "$RAW/notifications.json" "$STORE"; else rm -f "${STORE:?}"; fi
+    if ((HAD_STORE)); then
+      if ! cp -p -- "$RAW/notifications.json" "$STORE"; then
+        keep_backup=1
+        printf 'Could not restore notification history; recovery copy kept at %s\n' "$RAW/notifications.json" >&2
+      fi
+    else
+      rm -f -- "${STORE:?}"
+    fi
     restart_shell
   fi
   omarchy-shell notifications setDnd "${ORIG_DND:-off}" >/dev/null 2>&1
@@ -107,7 +128,7 @@ restore() {
   hyprctl dispatch "hl.dsp.focus({ workspace = \"$ORIG_WS\" })" >/dev/null
   read -r ox oy <<<"$(tr -d ' ' <<<"$ORIG_CUR" | tr ',' ' ')"
   move_to "$ox" "$oy" 300
-  rm -rf "${RAW:?}"
+  if ((!keep_backup)); then rm -rf -- "${RAW:?}"; fi
   echo "restored: theme $ORIG_THEME, background $ORIG_BG, bar $ORIG_BAR_POS/$ORIG_BAR_BG, workspace $ORIG_WS, dnd ${ORIG_DND:-off}, language ${ORIG_LANG:-auto}"
 }
 trap restore EXIT
@@ -121,7 +142,7 @@ jq -n --argjson now "$now" --argjson m "$min" '{version: 1, rows: [
   {app: "Mail", appIcon: "mail-unread", summary: "Weekly report", body: "The draft is ready for review.", time: ($now - 14*$m), read: false, urgency: 1},
   {app: "Calendar", appIcon: "x-office-calendar", summary: "Design review", body: "Starts in 15 minutes", time: ($now - 41*$m), read: true, urgency: 1},
   {app: "Updates", appIcon: "system-software-update", summary: "Updates available", body: "12 packages can be updated.", time: ($now - 95*$m), read: true, urgency: 1}
-] | map(. + {iconFile: "", desktopEntry: "", link: ""})}' >"$RAW/demo-store.json"
+] | map(. + {iconFile: "", desktopEntry: "", link: ""})}' >"$RAW/demo-store.json" || exit 1
 
 d() { date -d "$1" +%F; }
 jq -n --arg t0 "$(d today)" --arg t1 "$(d tomorrow)" --arg t3 "$(d '+3 days')" --arg t6 "$(d '+6 days')" '{version: 1, events: [
@@ -130,19 +151,25 @@ jq -n --arg t0 "$(d today)" --arg t1 "$(d tomorrow)" --arg t3 "$(d '+3 days')" -
   {id: "demo3", date: $t1, time: "13:00", title: "Lunch with Sam", repeat: "none", remind: null},
   {id: "demo4", date: $t3, time: "", title: "Release day", repeat: "none", remind: null},
   {id: "demo5", date: $t6, time: "19:00", title: "Concert", repeat: "none", remind: null}
-]}' >"$RAW/demo-events.json"
+]}' >"$RAW/demo-events.json" || exit 1
 
-ffmpeg -loglevel error -y -i "$TRACK" -t 50 -c copy -metadata title="Limit 70" -metadata artist="Kevin MacLeod" "$RAW/track.m4a"
+ffmpeg -loglevel error -y -i "$TRACK" -t 50 -c copy -metadata title="Limit 70" -metadata artist="Kevin MacLeod" "$RAW/track.m4a" || exit 1
 
 # --- setup ------------------------------------------------------------------
+mkdir -p -- "$STATE" || exit 1
+if ! (set -o noclobber; cat -- "$RAW/demo-events.json" >"$EVENTS"); then
+  echo "Could not create a demo agenda without overwriting an existing file." >&2
+  exit 1
+fi
+CREATED_EVENTS=1
+DESKTOP_CHANGED=1
 omarchy-shell notifications setDnd on >/dev/null 2>&1
 hyprctl dispatch "hl.dsp.focus({ workspace = \"$WS\" })" >/dev/null
 sleep 0.5
 move_to 1340 640 300
 SWAPPED=1
-cp "$RAW/demo-store.json" "$STORE"; chmod 600 "$STORE"
-cp "$RAW/demo-events.json" "$EVENTS"
-restart_shell
+cp -- "$RAW/demo-store.json" "$STORE" && chmod 600 "$STORE" || exit 1
+restart_shell || exit 1
 omarchy-shell notifications setDnd on >/dev/null 2>&1
 omarchy bar position top >/dev/null 2>&1
 omarchy bar background glassy >/dev/null 2>&1
