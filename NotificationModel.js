@@ -363,6 +363,19 @@ function downloadResult(row, previous) {
   return row.hasProgress && row.progress === 100 ? "complete" : ""
 }
 
+// On sender close, prefer a newer update over the result waiting for the
+// 100% animation. A normal close with no terminal status is just history.
+function closingDownload(previous, pending, fresh) {
+  var row = fresh || pending || previous
+  var outcome = previous.outcome ? "" : downloadResult(row, previous)
+  return { row: row, outcome: outcome }
+}
+
+function closedFields(row) {
+  return { live: false, actions: [], hasDefault: false, execArgv: null, reply: false,
+    image: row.image.indexOf("image://qsimage/") === 0 ? "" : row.image }
+}
+
 // Only count transfers for which a sender supplied a live progress value.
 // A download-looking title by itself is not enough to invent an active job.
 function isActiveDownload(row) {

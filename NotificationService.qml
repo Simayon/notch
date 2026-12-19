@@ -105,7 +105,7 @@ Item {
       if (!Object.keys(svc.finishing).length) stop()
     }
   }
-  function finish(row, outcome) {
+  function finish(row, outcome, closed) {
     delete finishing[row.key]
     dropUpdate(row.key)
     const summary = island.tr(outcome === "complete" ? "downloadComplete" : "downloadCancelled")
@@ -115,7 +115,8 @@ Item {
       actions: row.actions.filter(a => !/^(cancel|pause|resume)$/i.test(a.id) && !/^(cancel|pause|resume)$/i.test(a.text)),
       time: Date.now(), read: false
     })
-    arrive(result, outcome === "complete")
+    if (closed) Object.assign(result, NM.closedFields(result))
+    arrive(result, closed || outcome === "complete")
     if (outcome === "complete" && !island.isOpen) {
       if (island.cfg.floating) island.showCenterCue("downloadComplete", 1500, "download:" + row.key)
       else island.peek("downloadComplete", 1500, "download:" + row.key)
@@ -216,17 +217,33 @@ Item {
 
   // Keep expired or sender-closed rows unless the user removed them.
   function closedByServer(key) {
-    if (!refs[key]) return
+    var sender = refs[key]
+    if (!sender) return
+    var previous = rowFor(key)
+    var pending = finishing[key]?.row
+    var fresh = null
+    if (previous && _changed[key]) {
+      // A final replacement can arrive before the 60 ms update batch runs.
+      try { fresh = NM.refreshed(previous, NM.snapshot(sender, key, Date.now())) } catch (_) {}
+    }
+    delete _changed[key]
     delete finishing[key]
     var lastUpdate = updates[key]
     dropUpdate(key)
     delete refs[key]
     queue = queue.filter(k => k !== key)
     if (current && current.key === key) island.dismissPeek("notification")
-    var r = rowFor(key)
-    if (!r) return
-    patch(key, { progress: lastUpdate?.progress ?? r.progress, body: lastUpdate?.body ?? r.body, live: false, actions: [], hasDefault: false, execArgv: null, reply: false,
-      image: r.image.indexOf("image://qsimage/") === 0 ? "" : r.image })
+    if (!previous) return // User removal already removed the history row.
+    var closed = NM.closingDownload(previous, pending, fresh)
+    if (closed.outcome === "complete" || closed.outcome === "cancelled") {
+      finish(closed.row, closed.outcome, true)
+      return
+    }
+    var snapshot = fresh || lastUpdate || previous
+    patch(key, Object.assign(NM.closedFields(snapshot), {
+      progress: snapshot.progress, body: snapshot.body,
+      hasProgress: closed.outcome !== "stopped" && snapshot.hasProgress
+    }))
   }
 
   function release(key, how) {
@@ -520,34 +537,39 @@ Item {
   // ---------------------------------------------------------------- history
 
   // Closed notifications in ~/.local/state/omarchy/island/notifications.json
-  // (0600), written a moment after the last change. Off with notifyHistory.
+  // (0600), at most once per short batch. Off with notifyHistory.
   readonly property string storePath: island.agendaDir + "/notifications.json"
   readonly property bool historyEnabled: cfg.notifyHistory
   property bool storeReady: false
   property bool storeLoaded: false
   property bool purgeStore: false
+  property bool storeDirty: false
   FileView {
     id: storeFile
     path: svc.historyEnabled && svc.storeReady ? svc.storePath : ""
     printErrors: false
     atomicWrites: true
+    onSaveFailed: if (svc.historyEnabled) svc.storeDirty = true
     onLoaded: {
       if (!svc.historyEnabled || !svc.storeReady || svc.storeLoaded) return
       const hadPendingRows = svc.rows.length > 0
       svc.storeLoaded = true
       svc.rows = NM.prune(svc.rows.concat(NM.parseStore(text(), 0)), svc.cfg.notifyHistoryLimit, Date.now())
-      if (hadPendingRows) svc.saveSoon()
+      if (hadPendingRows || svc.storeDirty) svc.saveSoon()
     }
     onLoadFailed: {
       if (!svc.historyEnabled || !svc.storeReady || svc.storeLoaded) return
       svc.storeLoaded = true
-      if (svc.rows.length) svc.saveSoon()
+      if (svc.rows.length || svc.storeDirty) svc.saveSoon()
     }
   }
   Timer { id: saveTimer; interval: 400; onTriggered: svc.flush() }
   function saveSoon() {
-    if (historyEnabled && storeLoaded) saveTimer.restart()
-    else if (historyEnabled && !storeReady) reconcileStore()
+    if (!historyEnabled) return
+    storeDirty = true
+    // Do not reset the timer on every arrival: a busy stream still gets saved.
+    if (storeLoaded && !saveTimer.running) saveTimer.start()
+    else if (!storeReady) reconcileStore()
   }
 
   // The host's FileView atomic replace preserves the existing file mode.
@@ -579,12 +601,18 @@ Item {
     }
     storeWork.running = true
   }
-  function flush() {
-    if (historyEnabled && storeLoaded) storeFile.setText(NM.serialise(rows))
+  function flush(blocking) {
+    if (!historyEnabled || !storeReady || !storeLoaded || (!storeDirty && !blocking)) return
+    storeDirty = false
+    // Reissue the latest snapshot on teardown even if the last async write
+    // was already submitted but hasn't reached the file yet.
+    if (blocking) storeFile.blockWrites = true
+    storeFile.setText(NM.serialise(rows))
   }
   function configureStore() {
     if (!historyEnabled) {
       saveTimer.stop()
+      storeDirty = false
       storeReady = false
       storeLoaded = false
       purgeStore = true
@@ -619,6 +647,7 @@ Item {
   Component.onDestruction: {
     finishReading()
     saveTimer.stop()
+    flush(true)
     var keys = Object.keys(refs)
     for (var i = 0; i < keys.length; i++) { try { refs[keys[i]].tracked = false } catch (e) { } }
   }

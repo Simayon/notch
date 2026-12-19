@@ -32,3 +32,19 @@ test('a distinct result ID only matches one sender and filename', () => {
   assert.equal(model.matchingDownload([row(25)], {...result, body:'other.zip'}), '')
   assert.equal(model.matchingDownload([row(25)], {...result, body:''}), '')
 })
+
+test('closing during the final meter hold retains a verified completion', () => {
+  const final = row(100)
+  const fromHold = model.closingDownload(final, final, null)
+  assert.equal(fromHold.outcome, 'complete')
+  assert.equal(fromHold.row.progress, 100)
+  assert.equal(model.closedFields(final).live, false)
+  assert.equal(model.closedFields(final).actions.length, 0)
+  assert.equal(model.closingDownload(row(55), null, final).outcome, 'complete')
+})
+
+test('a newer cancellation beats a pending completion; a plain close is not completion', () => {
+  assert.equal(model.closingDownload(row(60), row(100), row(100, 'Download cancelled')).outcome, 'cancelled')
+  assert.equal(model.closingDownload(row(60), null, null).outcome, '')
+  assert.equal(model.closingDownload({...row(100), outcome: 'complete'}, null, null).outcome, '')
+})
