@@ -356,7 +356,7 @@ Item {
     cue: root.island?.centerCueKind ?? ""
     animate: root.animate
     fromRight: root.cornerRight
-    description: active ? (root.island?.tr(connected ? "usbAdded" : "usbRemoved") ?? "") : ""
+    description: active ? (root.island?.tr(cue) ?? "") : ""
     readonly property real cx: root.triangle ? root.width * (root.cornerRight ? 0.71 : 0.29)
       : root.badgeFace || root.look === "dashboard" ? root.width / 2 : root.pad + root.gaugeSize / 2
     readonly property real cy: root.triangle ? root.height * (root.cornerBottom ? 0.71 : 0.29) : root.height / 2

@@ -20,6 +20,14 @@ Item {
         compare(cue.offset, 0)
         compare(cue.opacity, 1)
       }
+      const usb = cue.text
+      cue.cue = "mouseAdded"
+      compare(cue.visible, true)
+      verify(cue.text !== usb)
+      const mouse = cue.text
+      cue.cue = "keyboardRemoved"
+      compare(cue.visible, true)
+      verify(cue.text !== usb && cue.text !== mouse)
       cue.cue = ""
       compare(cue.visible, false)
     }

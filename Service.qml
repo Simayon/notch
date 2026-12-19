@@ -42,7 +42,7 @@ Item {
   property bool centerActive: false
   UsbStorage {
     watching: root.cfg.cornerMode && root.cfg.statusStrip && root.cfg.cornerDroplet
-    onCue: kind => { if (!root.isOpen) root.showCenterCue(kind, kind === "usbAdded" ? 850 : 550) }
+    onCue: kind => { if (!root.isOpen) root.showCenterCue(kind, kind.endsWith("Added") ? 850 : 550) }
   }
   onPeekingChanged: if (!peeking && !centerActive) cueState = CuePolicy.clear(cueState)
 
@@ -1717,6 +1717,8 @@ Item {
     var kind = reason === "batteryCritical" || reason === "batteryLow" || reason === "agentWaiting"
       || reason === "downloadComplete" || reason === "focusComplete"
       || reason === "usbAdded" || reason === "usbRemoved"
+      || reason === "mouseAdded" || reason === "mouseRemoved"
+      || reason === "keyboardAdded" || reason === "keyboardRemoved"
       ? reason : "routine"
     var offer = CuePolicy.offer(cueState, { kind: kind, id: eventId || "",
       duration: ms === undefined ? peekDuration : ms, quiet: cueQuiet }, Date.now())
@@ -1822,7 +1824,7 @@ Item {
     function ping(): string { return "ok" }
     function focusLayout(): string {
       return JSON.stringify({ source: String(Qt.resolvedUrl("Service.qml")),
-        revision: "corner-usb-1", timerActive: root.timerActive,
+        revision: "corner-usb-input-1", timerActive: root.timerActive,
         cornerActivity: root.cfg.ringActivity,
         monitor: root.cfg.monitor, monitorNames: root.monitorNames,
         monitorTargets: root.monitorTargets,

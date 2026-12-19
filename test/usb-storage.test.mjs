@@ -29,3 +29,22 @@ test("USB cues stay quiet and yield to important alerts, but reflect a quick unp
   assert.equal(critical.state.active.kind, "batteryCritical")
   assert.equal(offer(critical.state, "usbRemoved", 30).result, "suppressed")
 })
+
+test("USB input metadata separates mice and keyboards and collapses duplicate interfaces", () => {
+  const record = (port, iface, event, role, bus = "usb") =>
+    "P: /devices/pci0000:00/0000:00:14.0/usb1/1-" + port + "/1-" + port + ":1." + iface + "/input/input" + event + "/event" + event
+      + "\nN: input/event" + event + "\nE: ID_BUS=" + bus + "\nE: ID_INPUT_" + role + "=1\n"
+  const mouse = record(4, 0, 12, "MOUSE")
+  const extraMouseNode = record(4, 1, 13, "MOUSE")
+  const keyboard = record(5, 0, 14, "KEYBOARD")
+  const builtIn = record(6, 0, 15, "KEYBOARD", "i8042")
+  const pointer = model.inputs([mouse, extraMouseNode, builtIn].join("\n"))
+  const both = model.inputs([mouse, keyboard, builtIn].join("\n"))
+  assert.equal(pointer.length, 1)
+  assert.equal(both.length, 2)
+  assert.equal(model.inputTransition(null, both), "")
+  assert.equal(model.inputTransition([], pointer), "mouseAdded")
+  assert.equal(model.inputTransition(pointer, both), "keyboardAdded")
+  assert.equal(model.inputTransition(both, pointer), "keyboardRemoved")
+  assert.equal(model.inputTransition(pointer, []), "mouseRemoved")
+})

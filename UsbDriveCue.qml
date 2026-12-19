@@ -8,8 +8,9 @@ Text {
   property bool animate: false
   property bool fromRight: true
   property string description: ""
-  readonly property bool connected: cue === "usbAdded"
-  readonly property bool active: connected || cue === "usbRemoved"
+  function peripheral(kind) { return /^(usb|mouse|keyboard)(Added|Removed)$/.test(kind) }
+  readonly property bool connected: cue.endsWith("Added")
+  readonly property bool active: peripheral(cue)
   readonly property real travel: Style.space(7) * (fromRight ? 1 : -1)
   property real offset: 0
   property real alpha: 1
@@ -18,7 +19,7 @@ Text {
   opacity: alpha
   transform: Translate { x: root.offset }
   textFormat: Text.PlainText
-  text: "\u{F0553}"
+  text: cue.startsWith("mouse") ? "\u{F037D}" : cue.startsWith("keyboard") ? "\u{F030C}" : "\u{F0553}"
   Accessible.name: description
   font.family: Style.font.family
   font.pixelSize: Style.font.body
@@ -29,8 +30,8 @@ Text {
     leave.stop()
     offset = 0
     alpha = 1
-    if ((cue !== "usbAdded" && cue !== "usbRemoved") || !animate) return
-    if (cue === "usbAdded") {
+    if (!peripheral(cue) || !animate) return
+    if (cue.endsWith("Added")) {
       offset = travel
       alpha = 0
       enter.restart()
