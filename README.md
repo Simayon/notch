@@ -95,3 +95,5 @@ Turn off notifications and the OSD in Notch Settings to return them to Omarchy. 
 omarchy plugin remove simayon.notch
 rm -f ~/.local/share/applications/island-settings.desktop
 ```
+
+**Corner Wi-Fi:** Notch opens Omarchy’s own Wi-Fi panel. If Network is not already on your bar, keep it in the tray with `omarchy bar put omarchy.network --section tray`.

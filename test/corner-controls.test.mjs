@@ -12,14 +12,14 @@ function activate(key, { hasBar = true, cornerMode = true, cornerClick = "notifi
     key, cfg: { cornerMode, cornerClick }, droplet: cornerMode, resting: true, screenName: "screen",
     chosen() {}, volumeRequested() { calls.push("slider") }, networkRequested() { calls.push("network") },
     Quickshell: { execDetached(args) { calls.push(Array.from(args)) } },
-    island: { isOnBar: () => hasBar, openOn: (...args) => calls.push(args) }
+    island: { tr: key => key, isOnBar: () => hasBar, openOn: (...args) => calls.push(args) }
   })
   return calls
 }
 
-test("corner Wi-Fi opens the native panel, with a working fallback when it isn't on the bar", () => {
+test("corner Wi-Fi opens the native panel, and never falls back to a terminal picker", () => {
   assert.deepEqual(activate("wifi"), ["network", ["omarchy-shell", "shell", "summon", "omarchy.network", ""]])
-  assert.deepEqual(activate("wifi", { hasBar: false }), ["network", ["omarchy-launch-tui", "--title=Wi-Fi", "nmtui", "connect"]])
+  assert.deepEqual(activate("wifi", { hasBar: false }), ["network", ["omarchy-notification-send", "wifiPanelTitle", "wifiPanelNeedsWidget"]])
 })
 
 test("corner volume requests the inline slider and leaves notification routing intact", () => {

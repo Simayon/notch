@@ -44,21 +44,31 @@ Controls.Slider {
     border.width: root.activeFocus ? 1 : 0
     border.color: Commons.Color.accent
     clip: true
+    // Paint the fill inside the same full-size silhouette as the track. A
+    // tiny fill is a slice of that silhouette, not a separate rounded pill.
     Rectangle {
-      anchors.bottom: parent.bottom
-      anchors.left: root.mirrored && !root.upright ? undefined : parent.left
-      anchors.right: root.mirrored && !root.upright ? parent.right : undefined
-      width: root.upright ? parent.width : parent.width * root.position
-      height: root.upright ? parent.height * root.position : parent.height
-      radius: height / 2
-      color: Util.alpha(Commons.Color.accent, root.pressed ? 0.57 : 0.43)
-      Behavior on height {
-        enabled: root.upright && root.animate && !root.pressed
-        NumberAnimation { duration: Style.duration(110); easing.type: Easing.OutCubic }
-      }
-      Behavior on width {
+      id: fill
+      anchors.fill: parent
+      radius: parent.radius
+      readonly property color tint: Util.alpha(Commons.Color.accent, root.pressed ? 0.57 : 0.43)
+      property real fraction: root.position
+      readonly property bool reverse: root.upright || root.mirrored
+      readonly property real boundary: reverse ? 1 - fraction : fraction
+      readonly property real pixel: 1 / Math.max(1, root.upright ? height : width)
+      objectName: "levelMeterFill"
+      visible: fraction > 0
+      Behavior on fraction {
         enabled: root.animate && !root.pressed
         NumberAnimation { duration: Style.duration(110); easing.type: Easing.OutCubic }
+      }
+      gradient: Gradient {
+        orientation: root.upright ? Gradient.Vertical : Gradient.Horizontal
+        GradientStop { position: 0; color: fill.reverse && fill.fraction < 1 ? "transparent" : fill.tint }
+        GradientStop { position: fill.reverse ? Math.max(0, fill.boundary - fill.pixel) : fill.boundary
+          color: fill.reverse && fill.fraction < 1 ? "transparent" : fill.tint }
+        GradientStop { position: fill.reverse ? fill.boundary : Math.min(1, fill.boundary + fill.pixel)
+          color: fill.reverse || fill.fraction >= 1 ? fill.tint : "transparent" }
+        GradientStop { position: 1; color: fill.reverse || fill.fraction >= 1 ? fill.tint : "transparent" }
       }
     }
     Text {

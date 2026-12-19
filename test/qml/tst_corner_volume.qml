@@ -56,6 +56,25 @@ Item {
       compare(island.levels.volume, before)
     }
 
+    function test_low_fill_keeps_the_tracks_rounded_outline() {
+      for (const vertical of [true, false]) {
+        control.vertical = vertical
+        const meter = findChild(control, "cornerVolumeMeter")
+        const fill = findChild(meter, "levelMeterFill")
+        island.levels.volume = 6
+        tryCompare(fill, "fraction", 0.06)
+        compare(fill.width, meter.width)
+        compare(fill.height, meter.height)
+        compare(fill.radius, meter.background.radius)
+        verify(fill.visible)
+        island.levels.volume = 0
+        tryCompare(fill, "visible", false)
+        island.levels.volume = 100
+        tryCompare(fill, "fraction", 1)
+        verify(fill.visible)
+      }
+    }
+
     function test_sideways_respects_anchor_and_mute() {
       control.vertical = false
       control.nearLeft = true

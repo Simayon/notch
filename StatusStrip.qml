@@ -70,7 +70,8 @@ Grid {
       if (island.isOnBar("omarchy.network"))
         Quickshell.execDetached(["omarchy-shell", "shell", "summon", "omarchy.network", ""])
       else
-        Quickshell.execDetached(["omarchy-launch-tui", "--title=Wi-Fi", "nmtui", "connect"])
+        Quickshell.execDetached(["omarchy-notification-send", island.tr("wifiPanelTitle"),
+          island.tr("wifiPanelNeedsWidget")])
       return
     }
     if (key === "volume" && cfg.cornerMode && resting) {
