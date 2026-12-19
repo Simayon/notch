@@ -1404,7 +1404,9 @@ Item {
   readonly property var agentNote: activeCue?.reason === "agent" || activeCue?.reason === "agentWaiting"
     ? activeCue.payload : null
   readonly property var agentSummary: AgentModel.summary(agentSessions)
-  readonly property bool agentsWaiting: cfg.agents && agentSummary.waiting > 0
+  readonly property var waitingAgents: cfg.agents
+    ? agentSessions.filter(session => session.state === "waiting") : []
+  readonly property bool agentsWaiting: waitingAgents.length > 0
   readonly property bool agentsOn: cfg.agents
   readonly property int agentStaleMs: cfg.agentStale * 60000
   onAgentsOnChanged: if (!agentsOn) {
@@ -1569,7 +1571,7 @@ Item {
   }
   function agentFocus(session) {
     if (!session || agentGoTo.running) return false
-    if (!(session.pid > 0) && !session.address) return false
+    if (!AgentModel.hasFocusHint(session)) return false
     agentGoTo.session = session
     agentGoTo.running = true
     return true
@@ -2049,7 +2051,7 @@ Item {
     function ping(): string { return "ok" }
     function focusLayout(): string {
       return JSON.stringify({ source: String(Qt.resolvedUrl("Service.qml")),
-        revision: "codex-window-wait-1", timerActive: root.timerActive,
+        revision: "agent-waiting-chip-1", timerActive: root.timerActive,
         cornerActivity: root.cfg.ringActivity,
         monitor: root.cfg.monitor, monitorNames: root.monitorNames,
         monitorTargets: root.monitorTargets, panelScreen: root.panelScreen,

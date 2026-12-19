@@ -56,3 +56,18 @@ test("native Codex wait is detected from a recognized terminal and clears with i
   assert.equal(AgentModel.summary(host.codexWindowWaits).waiting, 0)
   assert.equal(host.activeCue, null)
 })
+
+test("the jump action requires the exact Codex terminal to still need input", () => {
+  const model = load("AgentModel.js")
+  const nm = load("NotificationModel.js")
+  const session = model.codexWaitSession("0xaa", 1000)
+  const title = "[ . ] Action Required | private thread | folder"
+  const clients = (initialClass, currentTitle = title, address = "0xaa") => nm.parseClients(JSON.stringify([
+    { initialClass, class: initialClass, address, title: currentTitle, pid: 123 }
+  ]))
+  assert.ok(model.hasFocusHint(session))
+  assert.equal(model.focusTarget(session, clients("org.omarchy.codex")).focus, "0xaa")
+  assert.equal(model.focusTarget(session, clients("org.omarchy.codex", "Now working")), null)
+  assert.equal(model.focusTarget(session, clients("other.app")), null)
+  assert.equal(model.focusTarget(session, clients("org.omarchy.codex", title, "0xbb")), null)
+})

@@ -208,7 +208,7 @@ Column {
         id: agent
         required property var modelData
         required property int index
-        readonly property bool known: modelData.pid > 0 || modelData.address !== ""
+        readonly property bool known: AgentModel.hasFocusHint(modelData)
         readonly property bool waiting: modelData.state === "waiting"
         readonly property string title: AgentModel.sessionLabel(modelData)
         readonly property string status: root.island.tr("agent_" + modelData.state)

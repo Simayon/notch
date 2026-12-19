@@ -4,6 +4,7 @@ import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
 import "IslandGeometry.js" as IslandGeometry
+import "AgentModel.js" as AgentModel
 import "IslandIdle.js" as IslandIdle
 import "MediaModel.js" as MediaModel
 
@@ -45,6 +46,8 @@ PanelWindow {
       hitBounds: {x: islandZone.x, y: islandZone.y, width: islandZone.width, height: islandZone.height},
       lensBounds: {x: dockLens.x, y: dockLens.y, width: dockLens.width, height: dockLens.height, inverted: dockLens.inverted},
       clockFace: clockFace.visible, clockMorph: clockFace.lensVisible,
+      agentWaitingChip: waitingChip.visible ? { text: waitingChip.label, x: waitingChip.x, y: waitingChip.y,
+        width: waitingChip.width, height: waitingChip.height, canJump: waitingChip.canJump } : null,
       downloadPopout: downloadLabel.visible, usbCapacityLabel: usbLabel.visible ? usbLabel.text : "",
       usbCapacityBounds: {x: usbLabel.x, y: usbLabel.y, width: usbLabel.width, height: usbLabel.height}, dndRingRestore: glance.rings ? glance.restore : -1, cornerFace: glance.visible, ringsCenterFace: glance.rings ? glance.ringsCenterFace : "",
       cornerLens: dockLens.visible && dockLens.lensVisible,
@@ -165,6 +168,35 @@ PanelWindow {
 
   readonly property bool cornerLabelAllowed: droplet && cornerShow
     && !island.cueQuiet && !peeking && lyricPill.small && lyricPill.shown
+
+  WaitingAgentChip {
+    id: waitingChip
+    z: 11
+    island: win.island
+    available: win.cornerShow && win.droplet && win.island.cfg.agentDot && lyricPill.hoverHold
+      && lyricPill.expand > 0.72 && !win.cornerVolumeOpen && !win.lyricsExpanded
+    animate: win.morph
+    fill: lyricPill.restSurface
+    outline: win.shellStroke
+    readonly property real gap: Style.space(5)
+    width: Math.min(implicitWidth, Math.max(0, win.cornerLeft
+      ? win.width - lyricPill.x - lyricPill.width - gap : lyricPill.x - gap))
+    x: Math.round(win.cornerLeft ? lyricPill.x + lyricPill.width + gap : lyricPill.x - width - gap)
+    readonly property real preferredY: win.cornerBottom ? lyricPill.y + gap
+      : lyricPill.y + lyricPill.height - height - gap
+    readonly property bool coversLyrics: win.lyricsSurface && x + width > body.x && x < body.x + body.width
+      && preferredY + height > body.y && preferredY < body.y + body.height
+    y: Math.round(Math.max(win.edge === "top" ? win.barSize : 0, Math.min(win.height - height,
+      coversLyrics ? (win.cornerBottom ? body.y - height - gap : body.y + body.height + gap) : preferredY)))
+    onHoveredChanged: {
+      if (hovered) { holdTimer.stop(); lyricPill.hoverHold = true }
+      else if (!pillHover.hovered) holdTimer.restart()
+    }
+    onActivated: (session) => {
+      if (session && win.island.agentFocus(session)) return
+      win.island.openOn("home", win.screenName, "corner")
+    }
+  }
 
   DownloadPopout {
     id: downloadLabel
@@ -404,6 +436,7 @@ PanelWindow {
     Region { item: weatherZone }
     Region { item: islandZone }
     Region { item: lyricPill.triangularMask || win.lyricsPushExclusive ? null : lyricPill }
+    Region { item: waitingChip.visible && waitingChip.enabled ? waitingChip : null }
     TriangleBand { band: 0 }
     TriangleBand { band: 1 }
     TriangleBand { band: 2 }
@@ -600,7 +633,8 @@ PanelWindow {
     onHoveredChanged: {
       // The detached controls own their hover. Opening Home would remove
       // the target before the user could click or reveal transfer speed.
-      if (hovered && lyricPill.visible && lyricPill.contains(lyricPill.mapFromItem(win.contentItem, point.position))) return
+      if (hovered && ((lyricPill.visible && lyricPill.contains(lyricPill.mapFromItem(win.contentItem, point.position)))
+          || (waitingChip.visible && waitingChip.contains(waitingChip.mapFromItem(win.contentItem, point.position))))) return
       if (hovered && !win.lyricsSurface) win.prewarm()
       if (hovered && win.sideHovered) {
         // Resting on the world clock or weather: no opening.
@@ -817,7 +851,8 @@ PanelWindow {
     HoverHandler {
       id: pillHover
       onHoveredChanged: {
-        if (hovered) { holdTimer.stop(); lyricPill.hoverHold = true } else holdTimer.restart()
+        if (hovered) { holdTimer.stop(); lyricPill.hoverHold = true }
+        else if (!waitingChip.hovered) holdTimer.restart()
       }
     }
     // The droplet itself: a click opens the notifications at the corner.
@@ -830,9 +865,9 @@ PanelWindow {
     }
     Timer {
       id: holdTimer
-      interval: win.island.cfg.cornerHold ?? 400
+      interval: waitingChip.visible ? Math.max(300, win.island.cfg.cornerHold ?? 400) : win.island.cfg.cornerHold ?? 400
       onTriggered: {
-        if (volumeControls.item?.dragging) return
+        if (volumeControls.item?.dragging || waitingChip.hovered) return
         lyricPill.hoverHold = false
         win.cornerVolumeOpen = false
       }

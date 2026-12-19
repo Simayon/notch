@@ -159,6 +159,7 @@ function parseClients(text) {
     if (!/^0x[0-9a-f]{1,16}$/i.test(address) || wmClass === "") continue
     out.push({
       wmClass: wmClass.slice(0, 256),
+      initialClass: str(c.initialClass).slice(0, 256),
       title: str(c.title).slice(0, 1024),
       address: address,
       pid: Number(c.pid) || 0,

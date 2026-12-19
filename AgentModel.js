@@ -324,12 +324,26 @@ function listing(list, full) {
   })
 }
 
+function hasFocusHint(s) {
+  return !!s && (cleanPid(s.pid) > 0 || cleanAddress(s.address) !== "" || cleanAddress(s.observedWindow) !== "")
+}
+
 // The window to raise for a session, from `hyprctl clients -j` as parsed by
 // NotificationModel: its address when that window is still there, else the
 // window of its pid; never guessed from a class or a title.
 function focusTarget(s, windows) {
   if (!s) return null
   var list = Array.isArray(windows) ? windows : []
+  if (s.observedWindow) {
+    // The title was only a hint. Recheck that the very same Codex window
+    // is still asking before an explicit click focuses it.
+    var seen = cleanAddress(s.observedWindow).toLowerCase()
+    var live = list.find(function(w) {
+      return s.agent === "codex" && seen !== "" && cleanAddress(w.address).toLowerCase() === seen
+        && codexWaitAddress(w.initialClass, w.title, w.address) === seen
+    })
+    return live ? { focus: live.address } : null
+  }
   var want = cleanAddress(s.address).toLowerCase()
   if (want !== "") {
     for (var i = 0; i < list.length; i++)
