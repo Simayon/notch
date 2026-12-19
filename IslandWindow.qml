@@ -302,7 +302,7 @@ PanelWindow {
   readonly property Item activeView: mode === "open" ? (lyricsExpanded ? lyricsPlayerLoader.item : openView)
     : (mode === "peek" ? peekView : null)
   readonly property real targetWidth: cornerGlanceShown ? cornerGlanceWidth : compact ? Math.min(openWidth, statusLoader.implicitWidth + Style.space(32)) : !activeView ? 0
-    : (lyricsPlayerVisible ? Math.min(openWidth, Math.max(Style.space(220), lyricsHoverWidth))
+    : (lyricsPlayerVisible ? Math.min(openWidth, Math.max(Style.space(246), lyricsHoverWidth))
       : mode === "open" ? openWidth : Math.min(openWidth, activeView.implicitWidth + 2 * Style.spacing.xxl))
   readonly property real targetHeight: cornerGlanceShown ? cornerRingHeight
     : compact ? statusLoader.implicitHeight + Style.space(14) : !activeView ? 0
@@ -1073,7 +1073,8 @@ PanelWindow {
           sourceComponent: MediaCard {
             id: lyricsPlayer
             island: win.island
-            controlsOnly: true
+            hoverPlayer: true
+            inlineLyrics: false
             readonly property bool shown: win.lyricsPlayerVisible
             enabled: shown
             width: Math.max(0, (shown ? win.targetWidth : body.width) - 2 * win.lyricsPad)

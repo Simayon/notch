@@ -10,20 +10,22 @@ Column {
 
   required property var island
   property bool inlineLyrics: true
-  property bool controlsOnly: false
+  property bool hoverPlayer: false
 
   readonly property color textColor: Commons.Color.bar.text
   readonly property color dimColor: Util.alpha(Commons.Color.bar.text, 0.72)
-  readonly property bool compactPreset: controlsOnly || island.cfg.mediaPreset === "compact"
+  readonly property bool compactPreset: !hoverPlayer && island.cfg.mediaPreset === "compact"
   readonly property int artSize: Math.min(width * (compactPreset ? 0.16 : 0.3),
-    Style.space(compactPreset || island.cfg.motionStyle === "minimal" ? 42 : 76))
+    Style.space(hoverPlayer ? 72 : compactPreset || island.cfg.motionStyle === "minimal" ? 42 : 76))
+  readonly property bool extraTransport: hoverPlayer && width >= Style.space(188)
+    && (island.canShuffle === true || island.canRepeat === true)
 
-  spacing: controlsOnly ? Style.spacing.lg : Style.spacing.xl
+  spacing: hoverPlayer ? Style.spacing.lg : Style.spacing.xl
   function motion(ms) { return island.animate && island.cfg.motionStyle !== "minimal" ? Style.duration(ms) : 0 }
 
   // A new track nudges the cover and slides the titles in.
   readonly property string trackKey: island.title + "\u0000" + island.artist
-  onTrackKeyChanged: if (!controlsOnly && visible && island.animate) Qt.callLater(startTrack)
+  onTrackKeyChanged: if (visible && island.animate) Qt.callLater(startTrack)
   function startTrack() { if (visible) trackIn.restart() }
 
   ParallelAnimation {
@@ -34,7 +36,6 @@ Column {
   }
 
   Row {
-    visible: !root.controlsOnly
     width: parent.width
     spacing: root.compactPreset ? Style.spacing.lg : Style.spacing.xl
     height: Math.max(art.height, info.height)
@@ -80,7 +81,7 @@ Column {
       spacing: Style.spacing.sm
       // Reserve the second title line without pushing the artist down for a short title.
       height: sourceMetrics.height + titleMetrics.height + artistMetrics.height
-        + (root.compactPreset ? 0 : titleMetrics.lineSpacing) + 2 * spacing
+        + (root.compactPreset || root.hoverPlayer ? 0 : titleMetrics.lineSpacing) + 2 * spacing
       transform: Translate { id: infoShift }
 
       Row {
@@ -101,7 +102,7 @@ Column {
           width: Math.max(0, parent.width - x)
           wrapMode: Text.NoWrap
           elide: Text.ElideRight
-          text: root.island.lyricsState === "synced" ? root.island.source + " · " + root.island.tr("lyricsBy") : root.island.source
+          text: !root.hoverPlayer && root.island.lyricsState === "synced" ? root.island.source + " · " + root.island.tr("lyricsBy") : root.island.source
           textFormat: Text.PlainText
           visible: !root.compactPreset
           color: Commons.Color.accent
@@ -112,8 +113,8 @@ Column {
       Text {
         id: title
         width: parent.width
-        wrapMode: root.compactPreset ? Text.NoWrap : Text.Wrap
-        maximumLineCount: root.compactPreset ? 1 : 2
+        wrapMode: root.compactPreset || root.hoverPlayer ? Text.NoWrap : Text.Wrap
+        maximumLineCount: root.compactPreset || root.hoverPlayer ? 1 : 2
         elide: Text.ElideRight
         textFormat: Text.PlainText
         text: root.island.hasMedia ? root.island.title : root.island.tr("nothingPlaying")
@@ -131,7 +132,8 @@ Column {
         maximumLineCount: 1
         elide: Text.ElideRight
         textFormat: Text.PlainText
-        text: root.island.hasMedia ? root.island.artist || " " : root.island.tr("nothingPlayingHint")
+        text: !root.island.hasMedia ? root.island.tr("nothingPlayingHint") : root.hoverPlayer
+          ? [root.island.artist, root.island.album].filter(Boolean).join(" · ") || " " : root.island.artist || " "
         color: root.dimColor
         font.family: Style.font.family
         font.pixelSize: Style.font.body
@@ -143,7 +145,7 @@ Column {
     id: lyric
     width: parent.width
     height: lyricLines.implicitHeight
-    visible: !root.controlsOnly && root.inlineLyrics && root.island.cfg.openLyrics && root.island.hasMedia && root.island.lyricsState === "synced"
+    visible: !root.hoverPlayer && root.inlineLyrics && root.island.cfg.openLyrics && root.island.hasMedia && root.island.lyricsState === "synced"
     clip: true
     Accessible.role: Accessible.StaticText
     Accessible.name: root.island.tr("a11y_lyric", root.island.lyricLine)
@@ -228,7 +230,7 @@ Column {
       anchors.leftMargin: Style.spacing.lg
       anchors.rightMargin: Style.spacing.lg
       anchors.verticalCenter: parent.verticalCenter
-      height: Style.space(root.controlsOnly ? 4 : root.island.cfg.motionStyle === "minimal" ? 3 : 7)
+      height: Style.space(root.hoverPlayer ? 4 : root.island.cfg.motionStyle === "minimal" ? 3 : 7)
 
       readonly property real shown: seek.pressed || seek.settling ? seek.dragFraction : parent.smooth
 
@@ -259,8 +261,8 @@ Column {
         property bool settling: false
         Timer { id: settleTimeout; interval: 1500; onTriggered: seek.settling = false }
         anchors.fill: parent
-        anchors.topMargin: -Style.space(root.compactPreset ? 6 : 10)
-        anchors.bottomMargin: -Style.space(root.compactPreset ? 6 : 10)
+        anchors.topMargin: -Style.space(root.compactPreset || root.hoverPlayer ? 6 : 10)
+        anchors.bottomMargin: -Style.space(root.compactPreset || root.hoverPlayer ? 6 : 10)
         enabled: root.island.canSeek === true && track.width > 0
         hoverEnabled: enabled
         cursorShape: Qt.PointingHandCursor
@@ -288,8 +290,22 @@ Column {
 
   Row {
     anchors.horizontalCenter: parent.horizontalCenter
-    spacing: root.controlsOnly ? Style.spacing.xl : root.compactPreset ? Style.spacing.md : Style.spacing.xl
+    spacing: root.extraTransport ? Math.max(Style.space(4), Math.min(Style.spacing.xl,
+      (root.width - Style.space(156)) / 4)) : root.compactPreset ? Style.spacing.md : Style.spacing.xl
     visible: root.island.hasMedia
+    Item {
+      visible: root.extraTransport
+      width: Style.space(30); height: width
+      anchors.verticalCenter: parent.verticalCenter
+      IslandButton {
+        anchors.centerIn: parent
+        visible: root.island.canShuffle === true
+        glyph: "󰒝"
+        label: root.island.tr(root.island.shuffleOn ? "a11y_shuffleOff" : "a11y_shuffleOn")
+        accent: root.island.shuffleOn === true
+        onClicked: root.island.toggleShuffle()
+      }
+    }
     IslandButton {
       anchors.verticalCenter: parent.verticalCenter
       glyph: "󰒮"; label: root.island.tr("a11y_prev")
@@ -304,7 +320,7 @@ Column {
       filled: true
       enabled: root.island.canTogglePlaying === true
       opacity: enabled || !root.enabled ? 1 : 0.35
-      size: Style.space(root.controlsOnly ? 36 : root.compactPreset ? 30 : 34)
+      size: Style.space(root.hoverPlayer ? 36 : root.compactPreset ? 30 : 34)
       onClicked: if (enabled) root.island.togglePlaying()
     }
     IslandButton {
@@ -313,6 +329,20 @@ Column {
       enabled: root.island.canGoNext === true
       opacity: enabled || !root.enabled ? 1 : 0.35
       onClicked: if (enabled) root.island.next()
+    }
+    Item {
+      visible: root.extraTransport
+      width: Style.space(30); height: width
+      anchors.verticalCenter: parent.verticalCenter
+      IslandButton {
+        anchors.centerIn: parent
+        visible: root.island.canRepeat === true
+        glyph: root.island.repeatMode === "track" ? "󰓆" : "󰑖"
+        label: root.island.tr(root.island.repeatMode === "track" ? "a11y_repeatTrack"
+          : root.island.repeatMode === "playlist" ? "a11y_repeatPlaylist" : "a11y_repeatOff")
+        accent: root.island.repeatMode === "track" || root.island.repeatMode === "playlist"
+        onClicked: root.island.cycleRepeat()
+      }
     }
   }
 }

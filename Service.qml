@@ -674,6 +674,7 @@ Item {
   readonly property bool playing: !!player && player.playbackState === MprisPlaybackState.Playing
   readonly property string title: player ? (player.trackTitle || "") : ""
   readonly property string artist: player ? (player.trackArtist || "") : ""
+  readonly property string album: player ? (player.trackAlbum || "") : ""
   readonly property string source: player ? (player.identity || "") : ""
   readonly property string artUrl: player && player.trackArtUrl ? player.trackArtUrl : ""
   readonly property real position: player && player.positionSupported ? player.position : 0
@@ -684,6 +685,17 @@ Item {
   readonly property bool canGoPrevious: !!player && player.canGoPrevious
   readonly property bool canSeek: !!player && player.canSeek && length > 0
 
+  readonly property bool canShuffle: !!player && player.canControl && player.shuffleSupported
+  readonly property bool canRepeat: !!player && player.canControl && player.loopSupported
+  readonly property bool shuffleOn: canShuffle && player.shuffle
+  readonly property string repeatMode: !canRepeat ? "off" : player.loopState === MprisLoopState.Track
+    ? "track" : player.loopState === MprisLoopState.Playlist ? "playlist" : "off"
+
+  function toggleShuffle() { if (canShuffle) player.shuffle = !player.shuffle }
+  function cycleRepeat() {
+    if (canRepeat) player.loopState = repeatMode === "off" ? MprisLoopState.Playlist
+      : repeatMode === "playlist" ? MprisLoopState.Track : MprisLoopState.None
+  }
   function togglePlaying() { if (canTogglePlaying) player.togglePlaying() }
   function next() { if (canGoNext) player.next() }
   function previous() { if (canGoPrevious) player.previous() }
@@ -1993,7 +2005,7 @@ Item {
     function ping(): string { return "ok" }
     function focusLayout(): string {
       return JSON.stringify({ source: String(Qt.resolvedUrl("Service.qml")),
-        revision: "lyrics-mini-player-1", timerActive: root.timerActive,
+        revision: "lyrics-album-player-1", timerActive: root.timerActive,
         cornerActivity: root.cfg.ringActivity,
         monitor: root.cfg.monitor, monitorNames: root.monitorNames,
         monitorTargets: root.monitorTargets, panelScreen: root.panelScreen,

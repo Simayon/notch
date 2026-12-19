@@ -15,6 +15,13 @@ Item {
     property string artist: "The Quiet Hours"
     property string source: "Sample track"
     property string artUrl: ""
+    property string album: "Night Sessions"
+    property bool canShuffle: false
+    property bool canRepeat: false
+    property bool shuffleOn: false
+    property string repeatMode: "off"
+    function toggleShuffle() { shuffleOn = !shuffleOn }
+    function cycleRepeat() { repeatMode = repeatMode === "off" ? "playlist" : repeatMode === "playlist" ? "track" : "off" }
     property bool canGoPrevious: true
     property bool canGoNext: false
     property bool canTogglePlaying: true
@@ -55,7 +62,12 @@ Item {
     when: windowShown
 
     function init() {
-      card.controlsOnly = false
+      card.hoverPlayer = false
+      player.artUrl = ""
+      player.canShuffle = false
+      player.canRepeat = false
+      player.shuffleOn = false
+      player.repeatMode = "off"
       preview.width = host.width
       player.preset = "sleeve"
       player.title = "Late Light"
@@ -116,20 +128,50 @@ Item {
       verify(player.lastSeek >= 0 && player.lastSeek <= 1)
     }
 
-    function test_lyrics_player_only_shows_transport_and_seek() {
-      card.forceLayout()
-      const normalHeight = card.implicitHeight
-      card.controlsOnly = true
+    function test_lyrics_player_renders_album_art_and_only_music() {
+      card.hoverPlayer = true
+      player.artUrl = String(preview.sampleArt)
       card.forceLayout()
       const shown = card.children.filter(item => item.visible)
-      compare(shown.length, 2)
-      verify(card.implicitHeight < normalHeight)
-      verify(shown[0].progress > 0)
-      const play = shown[1].children.find(button => button.label === "a11y_pause")
-      verify(play)
+      compare(shown.length, 3)
+      const artwork = shown[0].children[0]
+      const cover = artwork.children.find(child => child.fillMode !== undefined)
+      verify(cover)
+      tryCompare(cover, "status", Image.Ready)
+      const info = shown[0].children[1]
+      verify(info.children.some(child => child.text === player.title))
+      verify(info.children.some(child => child.text === player.artist + " · " + player.album))
+      player.artUrl = ""
+      tryVerify(() => artwork.children.some(child => child.text !== undefined && child.visible))
+      const play = shown[2].children.find(child => child.label === "a11y_pause")
       const before = player.toggleCalls
       mouseClick(play)
       compare(player.toggleCalls, before + 1)
+    }
+
+    function test_lyrics_player_shows_optional_player_controls() {
+      card.hoverPlayer = true
+      const transport = card.children.find(item => item.children.some(child => child.label === "a11y_pause"))
+      const slots = transport.children.filter(item => item.children.some(child => child.label === "a11y_shuffleOn" || child.label === "a11y_repeatOff"))
+      compare(slots.length, 2)
+      verify(!slots[0].visible && !slots[1].visible)
+      player.canShuffle = true
+      player.canRepeat = true
+      transport.forceLayout()
+      const shuffle = slots[0].children.find(child => child.label === "a11y_shuffleOn")
+      const repeat = slots[1].children.find(child => child.label === "a11y_repeatOff")
+      verify(shuffle.visible && repeat.visible)
+      mouseClick(shuffle)
+      verify(player.shuffleOn)
+      verify(shuffle.accent)
+      mouseClick(repeat)
+      compare(player.repeatMode, "playlist")
+      mouseClick(repeat)
+      compare(player.repeatMode, "track")
+      mouseClick(repeat)
+      compare(player.repeatMode, "off")
+      player.canShuffle = false
+      verify(!shuffle.visible && repeat.visible)
     }
 
     function test_long_and_missing_metadata_keep_the_card_height() {
@@ -139,11 +181,13 @@ Item {
         player.artist = "The Quiet Hours"
         player.source = "Sample track"
         wait(0)
+        card.forceLayout()
         const baseline = card.implicitHeight
         player.title = "Late Light from the Other Side of the Very Long Morning " + "Dawn".repeat(40)
         player.artist = ""
         player.source = ""
         wait(0)
+        card.forceLayout()
         compare(card.implicitHeight, baseline)
         const artwork = card.children[0].children[0]
         verify(artwork.children.some(child => child.text !== undefined && child.visible))
