@@ -23,7 +23,7 @@ PanelWindow {
 
   function focusLayout() {
     return { screen: screenName, mode: mode, configuredCorner: configuredCorner,
-      theme: { mode: theme.mode, panel: String(theme.panel), panelAlpha: theme.panel.a, pillAlpha: theme.pill.a, ink: String(palette.windowText),
+      theme: { mode: theme.mode, panel: String(theme.panel), panelAlpha: theme.panel.a, pillAlpha: theme.pill.a, ink: String(theme.ink),
         faceInk: String(glance.palette.windowText), menuInk: String(statusLoader.item?.ink ?? "") },
       cornerPosition: island.cfg.cornerPosition, cornerBottom: cornerBottom,
       effectiveCorner: selectedCorner, dropletStyle: glance.look,
@@ -88,8 +88,8 @@ PanelWindow {
   }
   // One palette follows the visual tree of the layer window, including loaders
   // reparented between the bar and the floating corner pill.
-  palette.windowText: theme.ink
-  palette.window: theme.base
+  Binding { target: win.contentItem.palette; property: "windowText"; value: theme.ink }
+  Binding { target: win.contentItem.palette; property: "window"; value: theme.base }
   readonly property color surface: compact ? theme.pill : theme.panel
   readonly property color shellStroke: Commons.Color.composed("island.border", "island.border-alpha",
     theme.ink, theme.base.hslLightness > 0.5 ? 0.16 : 0.08)

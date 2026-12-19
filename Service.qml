@@ -1321,12 +1321,12 @@ Item {
       implicitHeight: 660
       minimumSize: Qt.size(680, 440)
       color: IslandCommons.Color.bar.background
-      palette.windowText: IslandCommons.Color.bar.text
-      palette.window: IslandCommons.Color.bar.background
       onVisibleChanged: if (!visible) Qt.callLater(() => preferences.active = false)
       property alias form: settingsForm
       SettingsView {
         id: settingsForm
+        palette.windowText: IslandCommons.Color.bar.text
+        palette.window: IslandCommons.Color.bar.background
         anchors.fill: parent
         island: root
         section: root.settingsStart
