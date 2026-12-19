@@ -36,7 +36,7 @@ var SCHEMA = [
   { key: "cornerDroplet", type: "bool", def: false, section: "corner" },
   { key: "cornerStyle", type: "enum", options: ["smart", "dashboard", "rings", "triangle", "rounded-square"], def: "smart", section: "corner" },
   { key: "cornerExpand", type: "enum", options: ["side", "list"], def: "side", section: "corner" },
-  { key: "cornerLyrics", type: "enum", options: ["center", "above"], def: "center", section: "corner" },
+  { key: "cornerLyrics", type: "enum", options: ["center", "above", "lyrics-top"], def: "center", section: "corner" },
   { key: "cornerSize", type: "enum", options: ["small", "regular", "large"], def: "regular", section: "corner" },
   { key: "cornerLabel", type: "bool", def: true, section: "corner" },
   { key: "cornerClick", type: "enum", options: ["panel", "notifications"], def: "panel", section: "corner" },

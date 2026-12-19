@@ -39,6 +39,7 @@ PanelWindow {
       bodyAnchor: lyricsSurface ? "lyrics" : cornerBody ? "corner" : "clock",
       lyricsExpanded: lyricsExpanded, lyricsPlayer: lyricsPlayerVisible,
       lyricsStacked: stackedLyrics, lyricsRail: lyricsRail,
+      lyricsPushActive: lyricsPushActive, lyricsPushY: lyricsPushY,
       lyricsStackPreview: stackedLyrics ? lyricsBox(Style.space(246), Math.min(Style.space(150), lyricsRail)) : null,
       panelBounds: {x: body.x, y: body.y, width: body.width, height: body.height},
       hitBounds: {x: islandZone.x, y: islandZone.y, width: islandZone.width, height: islandZone.height},
@@ -107,9 +108,11 @@ PanelWindow {
   readonly property bool triangleCorner: configuredCorner && island.cfg.cornerDroplet && island.cfg.cornerStyle === "triangle"
   // Reserve a stable edge rail in the stacked setting even while no lyric is
   // showing; the widget must not jump each time a line appears.
-  readonly property bool stackedLyrics: configuredCorner && island.cfg.cornerLyrics === "above"
-    && island.cfg.lyricsPeek && island.lyricsEnabled
-  readonly property bool fixedCorner: configuredCorner && (triangleCorner || stackedLyrics || island.cfg.cornerPosition !== "auto")
+  readonly property bool cornerLyricsEnabled: configuredCorner && island.cfg.lyricsPeek && island.lyricsEnabled
+  readonly property bool stackedLyrics: cornerLyricsEnabled && island.cfg.cornerLyrics === "above"
+  readonly property bool pushLyrics: cornerLyricsEnabled && island.cfg.cornerLyrics === "lyrics-top"
+  readonly property bool fixedCorner: configuredCorner && (triangleCorner || stackedLyrics || pushLyrics
+    || island.cfg.cornerPosition !== "auto")
   readonly property string selectedCorner: island.cfg.cornerPosition === "auto"
     ? (edge === "bottom" ? "bottom-right" : "top-right") : island.cfg.cornerPosition
   readonly property bool cornerBottom: fixedCorner ? selectedCorner.startsWith("bottom-") : edge === "bottom"
@@ -117,23 +120,28 @@ PanelWindow {
   // Fixed placement is for the corner widget, not the main clock panel.
   readonly property bool cornerBody: !lyricsSurface && IslandGeometry.panelAtCorner(fixedCorner && corner, mode, island.openAnchor)
   readonly property bool bodyVertical: vertical && !cornerBody && !lyricsSurface
-  readonly property bool bodyBottom: lyricsSurface && corner ? (stackedLyrics ? !cornerBottom : cornerBottom)
+  readonly property bool bodyBottom: lyricsSurface && corner ? (!pushLyrics && (stackedLyrics ? !cornerBottom : cornerBottom))
     : cornerBody ? cornerBottom : edge === "bottom"
   readonly property real cornerMarginX: (triangleCorner ? 0 : Style.space(9)) + Style.space(island.cfg.cornerMarginX ?? 0)
   readonly property real cornerMarginY: (triangleCorner ? 0 : Style.space(4) + gap) + Style.space(island.cfg.cornerMarginY ?? 0)
   readonly property real lyricsGap: Style.space(10)
-  readonly property real lyricsRail: stackedLyrics
+  readonly property real lyricsRail: stackedLyrics || pushLyrics
     ? Math.max(0, Math.min(Style.space(176), height - (vertical ? 0 : barSize)
       - 2 * cornerMarginY - lyricsGap - Math.max(lyricPill.fullH, lyricPill.volumeH) - Style.space(8))) : 0
   readonly property real lyricsInset: stackedLyrics && lyricsRail > 0 ? lyricsRail + lyricsGap : 0
   readonly property real bodyHeightLimit: lyricsSurface && corner
-    ? (stackedLyrics ? lyricsRail : Math.max(0, Math.min(maxDepth, height - lyricsReserve.height - cornerMarginY - Style.space(16))))
+    ? (stackedLyrics || pushLyrics ? lyricsRail : Math.max(0, Math.min(maxDepth, height - lyricsReserve.height - cornerMarginY - Style.space(16))))
     : cornerBody
     ? Math.max(0, Math.min(Style.space(640), height - cornerMarginY * 2 - lyricsInset - (vertical ? 0 : barSize)))
     : vertical ? height - Style.space(40) : maxDepth
   function atCorner(w, h, extraY) {
     return IslandGeometry.cornerBox(selectedCorner, edge, width, height, w, h,
       cornerMarginX, cornerMarginY + (extraY || 0), barSize)
+  }
+  function lyricsDropletBox(w, h) {
+    const box = atCorner(w, h, lyricsInset)
+    if (lyricsPushActive) box.y = Math.round(lyricsPushY + body.height + lyricsGap)
+    return box
   }
   // Move the standalone badges with the pill unless its Rings face already
   // carries that badge. Keep their footprints outside the pointer region.
@@ -217,6 +225,9 @@ PanelWindow {
   // leave event, so a hover that was open would stay stuck open.
   function clearCornerHover() {
     enterTimer.stop(); leaveTimer.stop(); endHover()
+    dismissDropletHover()
+  }
+  function dismissDropletHover() {
     holdTimer.stop(); lyricPill.hoverHold = false; cornerVolumeOpen = false
   }
   onEdgeChanged: clearCornerHover()
@@ -245,8 +256,19 @@ PanelWindow {
   Timer { id: lyricsRelease; interval: Style.duration(85); onTriggered: win.keepLyricsPlayer = false }
   readonly property bool lyricsSurface: lyricsExpanded || (mode === "peek" && island.peekReason === "lyrics")
   readonly property bool lyricStrip: hasStrip && lyricsSurface
+  readonly property bool lyricsPushActive: pushLyrics && corner && lyricsSurface
+  readonly property bool lyricsPushExclusive: lyricsPushActive && lyricsExpanded
+  readonly property real lyricsPushY: IslandGeometry.lyricsPushTop(
+    cornerMarginY + (edge === "top" ? barSize : 0),
+    height - cornerMarginY - (edge === "bottom" ? barSize : 0),
+    cornerBottom, lyricsRail, glance.implicitHeight, Style.space(66),
+    Math.max(lyricPill.fullH, lyricPill.volumeH), lyricsGap)
   readonly property var lyricsReserve: atCorner(lyricPill.fullW, lyricPill.fullH, lyricsInset)
   function lyricsBox(w, h) {
+    if (lyricsPushActive) {
+      const box = atCorner(w, h)
+      return { x: box.x, y: Math.round(lyricsPushY) }
+    }
     if (corner || stackedLyrics) return IslandGeometry.lyricsNextToCorner(lyricsReserve, width, height, w, h, lyricsGap,
       cornerLeft, cornerBottom, stackedLyrics, openWidth)
     return IslandGeometry.lyricsNextToClock(edge, width, height, clockCenter, clockLength,
@@ -381,7 +403,7 @@ PanelWindow {
     Region { item: worldZone }
     Region { item: weatherZone }
     Region { item: islandZone }
-    Region { item: lyricPill.triangularMask ? null : lyricPill }
+    Region { item: lyricPill.triangularMask || win.lyricsPushExclusive ? null : lyricPill }
     TriangleBand { band: 0 }
     TriangleBand { band: 1 }
     TriangleBand { band: 2 }
@@ -567,6 +589,7 @@ PanelWindow {
       lyricsExpanded = false
       return
     }
+    if (reason === "lyrics" && lyricsPushActive) dismissDropletHover()
     if (reason === "notification" && island.pages.includes("notifications"))
       island.page = "notifications"
     else if (reason === "agent" || reason === "agentWaiting") island.page = "home"
@@ -744,13 +767,14 @@ PanelWindow {
     // Use the same fixed corner as the collapsed badge, not the clock-side
     // position the hover/lyrics transition may still be animating from.
     readonly property var restBox: win.fixedCorner
-      ? win.atCorner(glance.implicitWidth, glance.implicitHeight, win.lyricsInset) : null
+      ? win.lyricsDropletBox(glance.implicitWidth, glance.implicitHeight) : null
     x: Math.round(restBox ? restBox.x + (restBox.width - width) / 2
       : lyricPill.cornerX + (lyricPill.width - width) / 2)
     y: Math.round(restBox ? (win.cornerBottom ? restBox.y + restBox.height + crown - height : restBox.y - crown)
       : (win.cornerBottom ? lyricPill.cornerY + lyricPill.height + crown - height : lyricPill.cornerY - crown))
     inverted: win.cornerBottom
-    readonly property bool engaged: win.cornerStrip && win.droplet && lyricPill.visible && lyricPill.shown && glance.rings
+    readonly property bool engaged: win.cornerStrip && win.droplet && !win.lyricsPushActive
+      && lyricPill.visible && lyricPill.shown && glance.rings
     visible: engaged && opacity > 0
     opacity: engaged ? (1 - panelMix) * lyricPill.opacity : 0
     readonly property real panelMix: Math.min(1, lyricPill.expand / 0.48)
@@ -789,7 +813,7 @@ PanelWindow {
     // Droplet mode: a small circle that swells to the full pill under the pointer.
     property bool hoverHold: false
     readonly property bool small: win.droplet && win.cornerStrip && !hoverHold && !win.cornerVolumeOpen
-    readonly property bool triangularMask: win.triangleCorner && win.cornerShow && visible && expand < 0.04
+    readonly property bool triangularMask: win.triangleCorner && win.cornerShow && visible && expand < 0.04 && !win.lyricsPushExclusive
     HoverHandler {
       id: pillHover
       onHoveredChanged: {
@@ -888,7 +912,7 @@ PanelWindow {
       opacity: win.droplet ? 1 - lyricPill.faceOut : 0
     }
     visible: statusLoader.detached && (shown || opacity > 0)
-    enabled: shown
+    enabled: shown && !win.lyricsPushExclusive
     readonly property real offset: body.width / 2 + win.ear + margin
     readonly property bool fitsLeft: win.bodyCenter - offset - width >= margin
     readonly property bool fitsRight: win.bodyCenter + offset + width <= win.width - margin
@@ -897,7 +921,7 @@ PanelWindow {
     readonly property real besideX: stacked ? (win.width - width) / 2
       : leftSide ? win.bodyCenter - offset * separation - width : win.bodyCenter + offset * separation
     // The corner pill's right edge lines up with the bar's (it sits Style.space(9) in from the screen edge, plus the bar border).
-    readonly property var fixedRect: win.fixedCorner ? win.atCorner(width, height, win.lyricsInset) : null
+    readonly property var fixedRect: win.fixedCorner ? win.lyricsDropletBox(width, height) : null
     readonly property real cornerX: fixedRect ? fixedRect.x : win.width - win.cornerMarginX - width
     x: Math.round(besideX + (cornerX - besideX) * dock)
     readonly property real lyricHeight: win.peekView ? win.peekView.implicitHeight + 2 * Style.spacing.lg : height

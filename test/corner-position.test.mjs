@@ -107,3 +107,18 @@ test("corner menus stay centered on the original slots through the volume morph"
     }
   }
 })
+
+test("lyrics-on-top keeps a fixed top and reserves room for either interaction", () => {
+  const { lyricsPushTop } = load("IslandGeometry.js")
+  assert.equal(prefs.normalize({cornerLyrics: "lyrics-top"}).cornerLyrics, "lyrics-top")
+  assert.equal(prefs.normalize({cornerLyrics: "above"}).cornerLyrics, "above")
+  for (const [fromBottom, expectedTop] of [[false, 40], [true, 810]]) {
+    const y = lyricsPushTop(40, 1060, fromBottom, 176, 48, 66, 174, 10)
+    assert.equal(y, expectedTop)
+    const compactDropletY = y + 38 + 10
+    const expandedDropletY = y + 152 + 10
+    assert.equal(expandedDropletY - compactDropletY, 114)
+    assert.ok(expandedDropletY + 48 <= 1060)
+    assert.ok(compactDropletY + 174 <= 1060)
+  }
+})

@@ -67,6 +67,13 @@ function panelAtCorner(fixedCorner, mode, openAnchor) {
   return fixedCorner && (mode === "peek" || (mode === "open" && openAnchor === "corner"))
 }
 
+// On a bottom corner, reserve the larger of the open-player and open-menu
+// footprints. The compact lyric and full player keep the same top anchor.
+function lyricsPushTop(top, bottom, fromBottom, playerHeight, dropletHeight, compactHeight, menuHeight, gap) {
+  var stack = Math.max(playerHeight + dropletHeight, compactHeight + menuHeight) + gap
+  return fromBottom ? Math.max(top, bottom - stack) : top
+}
+
 // Keep the lyrics and player attached to the same edge of the droplet.
 function lyricsNextToCorner(pill, areaW, areaH, w, h, gap, left, bottom, stack, grownWidth) {
   var sideRoom = left ? areaW - (pill.x + pill.width) : pill.x
