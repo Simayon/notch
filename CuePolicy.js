@@ -5,6 +5,7 @@
 // in the existing models so the expanded view remains complete.
 var PRIORITY = {
   routine: 0,
+  osdControl: 0.25,
   usbAdded: 0.5,
   usbRemoved: 0.5,
   mouseAdded: 0.5,
@@ -23,8 +24,13 @@ function priority(kind) {
   return Object.prototype.hasOwnProperty.call(PRIORITY, kind) ? PRIORITY[kind] : PRIORITY.routine
 }
 
-function kindForReason(reason) {
+function kindForReason(reason, payload) {
+  if (reason === "osd" && payload?.directControl === true) return "osdControl"
   return reason === "batteryLow" || Object.prototype.hasOwnProperty.call(PRIORITY, reason) ? reason : "routine"
+}
+
+function allowedWhileQuiet(kind) {
+  return kind === "batteryCritical" || kind === "osdControl"
 }
 
 function remember(seen, id) {
@@ -47,7 +53,7 @@ function offer(state, cue, now) {
 
   var active = prior.active && prior.active.until > now ? prior.active : null
   var nextSeen = remember(seen, id)
-  if (cue.quiet && String(cue.kind) !== "batteryCritical")
+  if (cue.quiet && !allowedWhileQuiet(String(cue.kind)))
     return { state: { active: active, seen: nextSeen }, result: "quiet" }
   var duration = Math.max(0, Number(cue.duration) || 0)
   var incoming = {

@@ -4,7 +4,7 @@ import { load } from "./load.mjs"
 
 const policy = load("CuePolicy.js")
 const offer = (state, reason, now, options = {}) => policy.offer(state, {
-  kind: policy.kindForReason(reason), reason, channel: "peek", duration: 500, ...options
+  kind: policy.kindForReason(reason, options.payload), reason, channel: "peek", duration: 500, ...options
 }, now)
 
 test("held OSD persists with its own payload until replaced or closed", () => {
@@ -98,4 +98,21 @@ test("OSD accepts objects only and caps finite timeout values", () => {
   assert.equal(model.osdState('{"duration":30001}').duration, 30000)
   assert.equal(model.osdState('{"duration":-1}').duration, 1200)
   assert.equal(model.osdState('{"duration":0}').duration, 0)
+})
+
+test("quiet mode admits direct volume and brightness feedback, not passive or unrelated OSDs", () => {
+  const model = load("IslandModel.js")
+  for (const icon of ["brightness", "volume-high", "volume-muted"]) {
+    const payload = model.osdState(JSON.stringify({icon, value: 40}))
+    assert.equal(payload.levelControl, true)
+    assert.equal(offer(policy.empty(), "osd", 100, {quiet:true, payload}).result, "quiet")
+    const direct = offer(policy.empty(), "osd", 100, {quiet:true, payload:{...payload,directControl:true}})
+    assert.equal(direct.result, "accepted")
+    assert.equal(direct.state.active.reason, "osd")
+    assert.equal(direct.state.active.kind, "osdControl")
+    assert.equal(policy.allowedWhileQuiet(direct.state.active.kind), true)
+    assert.equal(offer(direct.state, "batteryCritical", 110, {quiet:true}).result, "accepted")
+  }
+  assert.equal(model.osdState('{"icon":"brightness","message":"hello"}').levelControl,false)
+  assert.equal(model.osdState('{"icon":"keyboard","value":40}').levelControl,false)
 })

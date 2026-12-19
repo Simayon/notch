@@ -887,7 +887,7 @@ Item {
   // interruptible unless Do Not Disturb is also enabled.
   readonly property bool cueQuiet: doNotDisturb || (timerActive && timerPhase === "focus")
   onCueQuietChanged: {
-    if (!cueQuiet || !cueState.active || cueState.active.kind === "batteryCritical") return
+    if (!cueQuiet || !cueState.active || CuePolicy.allowedWhileQuiet(cueState.active.kind)) return
     dismissCue()
   }
   property bool stayAwake: false
@@ -1365,9 +1365,12 @@ Item {
   readonly property bool cornerVolumeVisible: islandWindows.instances.some(window => window.cornerVolumeOpen)
   readonly property Levels levels: Levels { island: root }
 
-  function showOsd(payloadJson) {
+  function showOsd(payloadJson, fromControlCommand) {
     var next = IslandModel.osdState(payloadJson)
     if (!next) return false
+    // An explicit hardware control gets feedback during Focus/DND, but a
+    // passive level watcher or a generic OSD message still stays quiet.
+    next.directControl = fromControlCommand === true && next.levelControl
     // The island needs a moment to grow, so short OSDs get a little longer;
     // a zero duration stays up until "osd close".
     peek("osd", next.duration > 0 ? Math.max(1600, next.duration) : 0, "", next)
@@ -1377,7 +1380,7 @@ Item {
   IpcHandler {
     target: "osd"
     enabled: root.osdLive
-    function show(payloadJson: string): string { return root.showOsd(payloadJson) ? "ok" : "invalid" }
+    function show(payloadJson: string): string { return root.showOsd(payloadJson, true) ? "ok" : "invalid" }
     function close(): string { root.dismissPeek("osd"); return "ok" }
     function state(): string { return root.peeking && root.peekReason === "osd" ? "open" : "closed" }
     function ping(): string { return "ok" }
@@ -1985,7 +1988,7 @@ Item {
   property int actionHovers: 0
   function offerCue(channel, reason, ms, eventId, payload) {
     var offer = CuePolicy.offer(cueState, {
-      channel: channel, reason: reason || "", kind: CuePolicy.kindForReason(reason),
+      channel: channel, reason: reason || "", kind: CuePolicy.kindForReason(reason, payload),
       id: eventId || "", payload: payload ?? null,
       duration: ms === undefined ? peekDuration : ms, quiet: cueQuiet
     }, Date.now())
@@ -2068,7 +2071,7 @@ Item {
     function ping(): string { return "ok" }
     function focusLayout(): string {
       return JSON.stringify({ source: String(Qt.resolvedUrl("Service.qml")),
-        revision: "shared-snappy-theme-motion-1", liquidBackend: root.liquidBackend,
+        revision: "focus-hardware-feedback-1", liquidBackend: root.liquidBackend,
         refractionOptIn: root.wantsRefraction, refractionChecked: root.liquidBackendChecked,
         refractionGuide: preferences.item?.form.refractionGuideVisible ?? false, timerActive: root.timerActive,
         cornerActivity: root.cfg.ringActivity,

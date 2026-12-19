@@ -211,6 +211,7 @@ function osdState(payloadJson) {
     icon: osdIcon(p.icon, percent),
     message: message,
     hasProgress: hasProgress,
+    levelControl: hasProgress && /^(brightness|display|volume(?:-(?:muted|mute|low|medium|high))?|mute|muted)$/.test(String(p.icon || "").toLowerCase()),
     progress: hasProgress ? percent / 100 : 0,
     label: hasProgress ? String(p.progressText || percent + "%") : "",
     duration: !Number.isFinite(duration) || duration < 0 ? 1200 : Math.min(duration, 30000)
