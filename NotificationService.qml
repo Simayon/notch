@@ -436,9 +436,16 @@ Item {
       queue = queue.slice(1)
       var r = rowFor(key)
       if (!r || !r.live || r.read || (doNotDisturb && !NM.bypassesQuiet(r))) continue
-      current = updates[key] || r
-      burst = 0
-      island.peek("notification", NM.peekFor(current, cfg.notifyPeekDuration))
+      const candidate = updates[key] || r
+      if (island.peek("notification", NM.peekFor(candidate, cfg.notifyPeekDuration))) {
+        current = candidate
+        burst = 0
+      } else {
+        // An intervening cue can win while the advance timer is running.
+        // The paused queue stays in history, never in a phantom glance.
+        queue = []
+        current = null
+      }
       return
     }
     current = null

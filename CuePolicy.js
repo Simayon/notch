@@ -101,8 +101,7 @@ function expire(state, now, actionHeld) {
 function notificationTransition(previous, next, quiet) {
   if (quiet) return "consume"
   if (!next) return previous?.channel === "center" ? "consume" : "advance"
-  if (next.channel === "center")
-    return next.kind === "routine" || next.kind === "batteryLow" ? "keep" : "consume"
+  if (next.channel === "center") return "consume"
   if (next.reason === "notification") return "keep"
   if (next.priority > PRIORITY.usbAdded) return "consume"
   return "return"

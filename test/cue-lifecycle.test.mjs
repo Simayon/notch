@@ -78,3 +78,14 @@ test("notification expiry advances once; a preemption distinguishes ordinary pee
   assert.equal(policy.notificationTransition(focus, null, false), "consume")
   assert.equal(policy.notificationTransition(notification, null, true), "consume")
 })
+
+test("battery center cue consumes a pending notification advance without replay", () => {
+  const past = offer(policy.empty(), "notification", 0).state.active
+  assert.equal(policy.notificationTransition(past, null, false), "advance")
+  const battery = offer(policy.empty(), "batteryLow", 510, { channel: "center" }).state
+  assert.equal(policy.notificationTransition(null, battery.active, false), "consume")
+  assert.equal(offer(battery, "notification", 750).result, "suppressed")
+  const ended = policy.expire(battery, 1010, false)
+  assert.equal(policy.notificationTransition(battery.active, ended.active, false), "consume")
+  assert.equal(offer(ended, "notification", 1011).result, "accepted")
+})
