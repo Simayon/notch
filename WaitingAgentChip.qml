@@ -18,7 +18,7 @@ Rectangle {
     : waiting.length ? island.tr("agentsWaitingCount", waiting.length) : ""
   signal activated(var session)
 
-  implicitWidth: caption.implicitWidth + Style.space(53)
+  implicitWidth: caption.implicitWidth + Style.space(58)
   implicitHeight: Style.space(32)
   height: implicitHeight
   visible: opacity > 0 && width >= Style.space(110)
@@ -41,7 +41,7 @@ Rectangle {
     id: hat
     x: Style.space(8)
     anchors.verticalCenter: parent.verticalCenter
-    size: Style.space(15)
+    size: Style.space(20)
     agent: root.waiting[0]?.agent ?? ""
     muted: root.island.doNotDisturb === true
   }

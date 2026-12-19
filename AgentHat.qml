@@ -8,7 +8,7 @@ Item {
   id: root
   property string agent: ""
   property string label: ""
-  property real size: Style.space(16)
+  property real size: Style.space(22)
   property bool muted: false
   readonly property string displayName: AgentModel.displayName(agent)
   readonly property string kind: AgentModel.hatKind(agent)

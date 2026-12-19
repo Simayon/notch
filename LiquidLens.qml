@@ -673,8 +673,8 @@ Item {
 
   AgentHat {
     visible: !root.docked && root.island.cfg.agentDot && root.island.agentsWaiting
-    x: parent.width / 2 - root.ringSize * 0.45
-    y: root.ringSize * 0.06
+    x: parent.width / 2 - root.ringSize * 0.50
+    y: 0
     agent: root.island.waitingAgents?.[0]?.agent ?? ""
     label: visible ? root.island.tr("agentWaiting", displayName) : ""
     muted: root.silent
