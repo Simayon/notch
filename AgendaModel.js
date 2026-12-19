@@ -124,11 +124,17 @@ function dotsForGrid(events, year, month, firstDow) {
   var lead = (qtFirst - firstDow + 7) % 7
   var out = {}
   if (events.length === 0) return out
+  var once = Object.create(null), recurring = []
+  for (var j = 0; j < events.length; j++) {
+    var ev = events[j]
+    if (ev.repeat && ev.repeat !== "none") recurring.push(ev)
+    else once[ev.date] = (once[ev.date] || 0) + 1
+  }
   for (var i = 0; i < 42; i++) {
     var d = new Date(year, month, 1 - lead + i)
-    var n = 0
-    for (var j = 0; j < events.length; j++) if (occursOn(events[j], d)) n++
-    if (n > 0) out[isoDate(d)] = n
+    var iso = isoDate(d), n = once[iso] || 0
+    for (var k = 0; k < recurring.length; k++) if (occursOn(recurring[k], d)) n++
+    if (n > 0) out[iso] = n
   }
   return out
 }
@@ -141,8 +147,12 @@ function parseExternal(text) {
   for (var i = 0; i < lines.length && out.length < 500; i++) {
     var f = lines[i].split("\t")
     if (f.length < 3) continue
-    var ev = clean({ id: "x" + i, date: f[0].trim(), time: f[1].trim(), title: f.slice(2).join(" "), source: "external" })
-    if (ev) out.push(ev)
+    var ev = clean({ date: f[0].trim(), time: f[1].trim(), title: f.slice(2).join(" "), source: "external" })
+    if (ev) {
+      // The external format has no ID. Row order is not event identity.
+      ev.id = "x" + JSON.stringify([ev.date, ev.time, ev.title])
+      out.push(ev)
+    }
   }
   return out
 }

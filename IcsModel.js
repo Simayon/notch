@@ -11,10 +11,8 @@
 // INTERVAL, COUNT, UNTIL, BYDAY, BYMONTHDAY, BYMONTH), RDATE, EXDATE and
 // RECURRENCE-ID. Anything else is left out, never an error.
 //
-// Time zones: the loader appends "X-ISLAND-TZ:<zone>;<epoch>;<±hhmm,…>" lines
-// with a zone's offset day by day (from the system's tzdata), and failing
-// that a calendar's own VTIMEZONE is used (Outlook's "Romance Standard
-// Time" and the like). A time in a zone it can't place is read as local.
+// Use exact system time-zone transitions emitted by the loader, or the
+// calendar's own VTIMEZONE for custom zones. Unknown zones remain local.
 
 var MAX_EVENTS = 2000
 var MAX_ITER = 20000
@@ -80,19 +78,37 @@ function stampsOf(prop) {
 
 // ---------------------------------------------------------------- zones
 
-// "X-ISLAND-TZ:Europe/Madrid;1731153600;+0100,+0100,…" lines → { zone: {start, offsets} }
+// X-ISLAND-TZ2:<zone>;offset;<date>,<local-time-after>,<offset>;…
 function parseProbes(text) {
-  var map = {}
-  var re = /^X-ISLAND-TZ:([^;\n]+);(\d+);([+\-\d,]+)$/gm
+  var map = Object.create(null)
+  var re = /^X-ISLAND-TZ2:([^;\n]+);([+\-0-9;,:]+)$/gm
   var m
   while ((m = re.exec(text)) !== null) {
-    var offs = m[3].split(",").map(function(o) {
-      var p = /^([+-])(\d{2})(\d{2})$/.exec(o)
-      return p ? (p[1] === "-" ? -1 : 1) * (parseInt(p[2], 10) * 60 + parseInt(p[3], 10)) : 0
-    })
-    if (offs.length) map[m[1]] = { start: parseInt(m[2], 10) * 1000, offsets: offs }
+    var parts = m[2].split(";")
+    var initial = probeOffset(parts[0])
+    if (initial === null) continue
+    var prior = initial, steps = []
+    for (var i = 1; i < parts.length; i++) {
+      var f = parts[i].split(",")
+      var date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(f[0])
+      var clock = /^(\d{2})(?::(\d{2})(?::(\d{2}))?)?$/.exec(f[1])
+      var offset = probeOffset(f[2])
+      if (!date || !clock || offset === null) continue
+      var newWall = Date.UTC(+date[1], +date[2] - 1, +date[3], +clock[1], +(clock[2] || 0), +(clock[3] || 0))
+      var oldWall = newWall + (prior - offset) * 60000
+      // In a skipped time, use the offset before the gap. For repeated
+      // times, also choose the earlier occurrence, as iCalendar specifies.
+      steps.push({ at: Math.max(oldWall, newWall), offset: offset })
+      prior = offset
+    }
+    map[m[1]] = { initial: initial, steps: steps }
   }
   return map
+}
+
+function probeOffset(text) {
+  var m = /^([+-])(\d{2})(?:(\d{2})(\d{2})?)?$/.exec(text)
+  return m ? (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3] || 0) + Number(m[4] || 0) / 60) : null
 }
 
 function offsetMinutes(text) {
@@ -151,9 +167,9 @@ function instantOf(st, h, mi, zones) {
   if (tz !== "") {
     var pr = zones.probes[tz]
     if (pr) {
-      var idx = Math.floor((wall - pr.start) / DAY_MS)
-      idx = Math.max(0, Math.min(pr.offsets.length - 1, idx))
-      return wall - pr.offsets[idx] * 60000
+      var offset = pr.initial
+      for (var i = 0; i < pr.steps.length && pr.steps[i].at <= wall; i++) offset = pr.steps[i].offset
+      return wall - offset * 60000
     }
     var vt = zones.vtimezones[tz]
     if (vt) {
@@ -183,7 +199,9 @@ function supported(rule) {
   for (var k in rule) {
     if (["FREQ", "INTERVAL", "COUNT", "UNTIL", "BYDAY", "BYMONTHDAY", "BYMONTH", "WKST"].indexOf(k) === -1) return false
   }
-  return true
+  if (rule.FREQ === "WEEKLY" && rule.BYMONTHDAY) return false
+  if ((rule.FREQ === "DAILY" || rule.FREQ === "WEEKLY") && byDays(rule).some(function(day) { return day.n !== 0 })) return false
+  return !rule.WKST || WEEKDAYS.indexOf(rule.WKST) !== -1
 }
 
 function byDays(rule) {
@@ -257,6 +275,12 @@ function expandDates(st, rule, fromWall, limitWall, untilFn) {
     return seen < count
   }
   var months = intList(rule.BYMONTH).filter(function(n) { return n >= 1 && n <= 12 })
+  var weekday = new Date(startWall).getUTCDay()
+  var weekdays = byDays(rule).map(function(day) { return day.wd })
+  var monthDays = intList(rule.BYMONTHDAY)
+  var weekStart = WEEKDAYS.indexOf(rule.WKST || "MO")
+  function weekOffset(day) { return (day - weekStart + 7) % 7 }
+  var offsets = (weekdays.length ? weekdays : [weekday]).map(weekOffset).sort(function(a, b) { return a - b })
   // Without COUNT, a daily or weekly rule started years ago can skip
   // straight to the window.
   var k0 = 0
@@ -268,18 +292,18 @@ function expandDates(st, rule, fromWall, limitWall, untilFn) {
     var go = true
     if (rule.FREQ === "DAILY") {
       var dd = new Date(startWall + k * interval * DAY_MS)
+      if (dd.getTime() > limitWall) break
+      var dom = dd.getUTCDate(), dim = daysIn(dd.getUTCFullYear(), dd.getUTCMonth() + 1)
       if (months.length && months.indexOf(dd.getUTCMonth() + 1) === -1) continue
-      go = push(dd.getUTCFullYear(), dd.getUTCMonth() + 1, dd.getUTCDate())
-      if (dd.getTime() > limitWall) go = false
+      if (weekdays.length && weekdays.indexOf(dd.getUTCDay()) === -1) continue
+      if (monthDays.length && monthDays.indexOf(dom) === -1 && monthDays.indexOf(dom - dim - 1) === -1) continue
+      go = push(dd.getUTCFullYear(), dd.getUTCMonth() + 1, dom)
     } else if (rule.FREQ === "WEEKLY") {
-      // Weeks start on Monday (the default WKST).
-      var monday = startWall - ((new Date(startWall).getUTCDay() + 6) % 7) * DAY_MS + k * interval * 7 * DAY_MS
-      if (monday > limitWall) break
-      var bd = byDays(rule)
-      var wds = bd.length ? bd.map(function(b) { return b.wd }) : [new Date(startWall).getUTCDay()]
-      wds.sort(function(a, b) { return ((a + 6) % 7) - ((b + 6) % 7) })
-      for (var i = 0; i < wds.length && go; i++) {
-        var day = new Date(monday + ((wds[i] + 6) % 7) * DAY_MS)
+      var week = startWall - weekOffset(weekday) * DAY_MS + k * interval * 7 * DAY_MS
+      if (week > limitWall) break
+      for (var i = 0; i < offsets.length && go; i++) {
+        var day = new Date(week + offsets[i] * DAY_MS)
+        if (months.length && months.indexOf(day.getUTCMonth() + 1) === -1) continue
         go = push(day.getUTCFullYear(), day.getUTCMonth() + 1, day.getUTCDate())
       }
     } else if (rule.FREQ === "MONTHLY") {
@@ -432,12 +456,13 @@ function occurrences(e, zones, from, to) {
     span = Math.round((Date.UTC(e.end.y, e.end.m - 1, e.end.d) - Date.UTC(st.y, st.m - 1, st.d)) / DAY_MS)
     span = Math.max(1, Math.min(MAX_SPAN_DAYS, span))
   }
-  function make(day) {
+  function make(day, stamp) {
+    var t = stamp || st
     if (st.allDay) {
       return { allDay: true, y: day.y, m: day.m, d: day.d, span: span, at: new Date(day.y, day.m - 1, day.d).getTime(),
         key: "d" + Date.UTC(day.y, day.m - 1, day.d) }
     }
-    var at = instantOf({ y: day.y, m: day.m, d: day.d, utc: st.utc, tzid: st.tzid }, st.h, st.mi, zones)
+    var at = instantOf({ y: day.y, m: day.m, d: day.d, utc: t.utc, tzid: t.tzid }, t.h, t.mi, zones)
     return { allDay: false, at: at, key: "t" + at }
   }
   var list = []
@@ -459,7 +484,10 @@ function occurrences(e, zones, from, to) {
   } else {
     list.push(make(st))
   }
-  for (var r = 0; r < e.rdates.length; r++) list.push(make(e.rdates[r]))
+  for (var r = 0; r < e.rdates.length; r++) {
+    var extra = e.rdates[r]
+    if (extra.allDay === st.allDay) list.push(make(extra, extra))
+  }
 
   var ex = {}
   for (var x = 0; x < e.exdates.length; x++) {
