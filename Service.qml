@@ -2068,7 +2068,7 @@ Item {
     function ping(): string { return "ok" }
     function focusLayout(): string {
       return JSON.stringify({ source: String(Qt.resolvedUrl("Service.qml")),
-        revision: "notch-release-review-1", liquidBackend: root.liquidBackend,
+        revision: "shared-snappy-theme-motion-1", liquidBackend: root.liquidBackend,
         refractionOptIn: root.wantsRefraction, refractionChecked: root.liquidBackendChecked,
         refractionGuide: preferences.item?.form.refractionGuideVisible ?? false, timerActive: root.timerActive,
         cornerActivity: root.cfg.ringActivity,

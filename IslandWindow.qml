@@ -259,6 +259,10 @@ PanelWindow {
   }
 
   readonly property bool morph: island.animate && island.cfg.motionStyle !== "minimal"
+
+  // Appearance controls paint, not motion. Keep one timing path so switching
+  // materials never adds an extra transform or fades the controls twice.
+  function interactionTime(ms) { return Style.duration(Math.round(ms * (soft ? 1.2 : 1))) }
   readonly property bool soft: island.cfg.motionStyle === "soft"
   function requestHover() { return island.hoverPanel(screenName) }
   function endHover() { island.leavePanel(screenName) }
@@ -890,9 +894,9 @@ PanelWindow {
     property real pop: 1
     // Ease out on the way in, ease in on the way out, no bounce.
     NumberAnimation { id: popIn; target: lyricPill; property: "pop"; from: 0.9; to: 1
-      duration: Style.duration(360); easing.type: Easing.OutCubic }
+      duration: win.interactionTime(145); easing.type: Easing.OutCubic }
     NumberAnimation { id: popOut; target: lyricPill; property: "pop"; to: 0.94
-      duration: Style.duration(200); easing.type: Easing.InCubic }
+      duration: win.interactionTime(110); easing.type: Easing.InCubic }
     onShownChanged: if (win.morph) { if (shown) { popOut.stop(); popIn.restart() } else { popIn.stop(); popOut.restart() } }
     // Corner to beside-the-body while staying visible: splash in again at the new spot.
     readonly property bool atCorner: win.cornerStrip
@@ -944,7 +948,7 @@ PanelWindow {
       enabled: win.island.animate && win.morph && win.droplet
       NumberAnimation {
         id: expandMotion
-        duration: Style.duration(theme.liquid ? (lyricPill.small ? 115 : 150) : 420)
+        duration: win.interactionTime(lyricPill.small ? 115 : 150)
         easing.type: Easing.Bezier
         easing.bezierCurve: [0.22, 1, 0.36, 1, 1, 1]
       }
@@ -964,7 +968,7 @@ PanelWindow {
     property real volumeMix: win.cornerVolumeOpen ? 1 : 0
     Behavior on volumeMix {
       enabled: win.morph && lyricPill.shown
-      NumberAnimation { id: volumeMotion; duration: Style.duration(theme.liquid ? 165 : 245); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+      NumberAnimation { id: volumeMotion; duration: win.interactionTime(165); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
     }
     // A stacked slider shares the same centerline and width as its icons.
     readonly property real volumeW: down ? fullW : Math.max(fullW, Style.space(216))
@@ -1001,7 +1005,7 @@ PanelWindow {
     // The droplet's face leaves early and the pill's content arrives late, so
     // the two overlap while the shape is still moving.
     readonly property real faceOut: Math.min(1, Math.max(0, expand / 0.35))
-    readonly property real contentDelay: theme.liquid ? 0.28 : 0.45
+    readonly property real contentDelay: 0.28
     readonly property real contentIn: Math.min(1, Math.max(0, (expand - contentDelay) / (1 - contentDelay)))
     Row {
       id: batteryLabel
@@ -1096,9 +1100,9 @@ PanelWindow {
     opacity: shown ? 1 : 0
     scale: win.morph ? pop : 1
     Behavior on opacity {
-      enabled: win.island.animate
+      enabled: win.morph
       NumberAnimation {
-        duration: Style.duration(theme.liquid ? (lyricPill.shown ? 145 : 110) : (lyricPill.shown ? 320 : 200))
+        duration: win.interactionTime(lyricPill.shown ? 145 : 110)
         easing.type: Easing.Bezier
         easing.bezierCurve: Style.easeOut
       }
@@ -1156,8 +1160,7 @@ PanelWindow {
     Axis { id: heightAxis; goal: win.targetHeight }
     readonly property bool closing: win.mode === "closed"
     readonly property bool osdMotion: win.mode === "peek" && win.island.peekReason === "osd"
-    readonly property real rate: (osdMotion ? 43 : theme.liquid ? (closing ? 49 : 46)
-      : closing ? 39 : win.mode === "peek" ? 36 : 33) * (win.soft ? 0.9 : 1)
+    readonly property real rate: (osdMotion ? 43 : closing ? 49 : 46) * (win.soft ? 0.9 : 1)
     readonly property bool resizing: animated && (horizontal.moving || heightAxis.moving)
     readonly property bool animated: win.morph
     onAnimatedChanged: if (horizontal && heightAxis) { horizontal.settle(); heightAxis.settle() }
@@ -1247,10 +1250,9 @@ PanelWindow {
           * (1 - Math.min(1, lyricPill.volumeMix / 0.64)) : 0
         visible: opacity > 0
         Behavior on opacity {
-          // Let the Liquid Glass morph drive the fade directly rather than
-          // retargeting a second animation for every frame of its progress.
-          enabled: win.island.animate && lyricPill.volumeMix === 0 && !win.cornerVolumeOpen
-            && !(theme.liquid && win.droplet)
+          // Every corner morph drives its own fade. Only the standalone strip
+          // uses a separate opacity transition.
+          enabled: win.morph && !win.droplet && lyricPill.volumeMix === 0 && !win.cornerVolumeOpen
           NumberAnimation { duration: Style.duration(statusLoader.resting ? 135 : 65); easing.type: Easing.OutCubic }
         }
         HoverHandler { id: stripHover }
