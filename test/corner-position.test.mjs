@@ -88,3 +88,17 @@ test("lyrics next to the top clock do not cover its resting pill", () => {
   assert.equal(small.y, large.y)
   assert.ok(small.x > 1020)
 })
+
+test("corner menus stay centered on the original slots through the volume morph", () => {
+  const { cornerMorphOffset } = load("IslandGeometry.js")
+  for (const corner of ["top-left", "top-right", "bottom-left", "bottom-right"]) {
+    const base = box(corner, "top", 46, 128)
+    for (const [growX, growY] of [[0,0], [0,18], [0,36], [24,12]]) {
+      const morph = box(corner, "top", 46 + growX, 128 + growY)
+      assert.equal(morph.x + morph.width / 2 + cornerMorphOffset(growX, corner.endsWith("right")),
+        base.x + base.width / 2)
+      assert.equal(morph.y + morph.height / 2 + cornerMorphOffset(growY, corner.startsWith("bottom")),
+        base.y + base.height / 2)
+    }
+  }
+})

@@ -28,6 +28,8 @@ PanelWindow {
       menuLayout: island.cfg.cornerExpand, expansion: lyricPill.expand,
       volumeOpen: cornerVolumeOpen, volumeMorph: lyricPill.volumeMix,
       volumeBounds: volumeControls.item?.sliderRect() ?? null,
+      menuBounds: {x: lyricPill.x + statusLoader.x, y: lyricPill.y + statusLoader.y,
+        width: statusLoader.width, height: statusLoader.height},
       faceOpacity: glance.visible ? glance.opacity : 0, menuOpacity: statusLoader.visible ? statusLoader.opacity : 0,
       stripMetrics: { cell: statusLoader.item?.cell ?? 0, gap: statusLoader.item?.iconGap ?? 0,
         icon: statusLoader.item?.iconSize ?? 0, gridWidth: statusLoader.implicitWidth, gridHeight: statusLoader.implicitHeight,
@@ -825,12 +827,15 @@ PanelWindow {
       enabled: win.morph && lyricPill.shown
       NumberAnimation { duration: Style.duration(245); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
     }
-    readonly property real volumeW: Math.max(fullW, Style.space(down ? 66 : 216))
+    // A stacked slider shares the same centerline and width as its icons.
+    readonly property real volumeW: down ? fullW : Math.max(fullW, Style.space(216))
     readonly property real volumeH: Math.max(fullH, Style.space(down ? 164 : 54))
+    readonly property real volumeGrowthX: (volumeW - fullW) * volumeMix
+    readonly property real volumeGrowthY: (volumeH - fullH) * volumeMix
     width: visible ? glance.implicitWidth + (fullW - glance.implicitWidth) * expand
-      + (volumeW - fullW) * volumeMix : 0
+      + volumeGrowthX : 0
     height: visible ? glance.implicitHeight + (fullH - glance.implicitHeight) * expand
-      + (volumeH - fullH) * volumeMix : 0
+      + volumeGrowthY : 0
 
     Loader {
       id: volumeControls
@@ -1038,6 +1043,10 @@ PanelWindow {
         parent: detached ? lyricPill : content
         active: win.hasStrip
         anchors.centerIn: parent
+        anchors.horizontalCenterOffset: detached
+          ? IslandGeometry.cornerMorphOffset(lyricPill.volumeGrowthX, !win.cornerLeft) : 0
+        anchors.verticalCenterOffset: detached
+          ? IslandGeometry.cornerMorphOffset(lyricPill.volumeGrowthY, win.cornerBottom) : 0
         // The controls take over the same surface, not a second row under its face.
         readonly property bool resting: win.compact || win.lyricStrip || win.cornerShow
         enabled: resting && lyricPill.expand > 0.85 && !win.cornerVolumeOpen
@@ -1045,7 +1054,8 @@ PanelWindow {
           * (1 - Math.min(1, lyricPill.volumeMix / 0.64)) : 0
         visible: opacity > 0
         Behavior on opacity {
-          enabled: win.island.animate
+          // The volume morph already times this fade; a second animation lags behind it.
+          enabled: win.island.animate && lyricPill.volumeMix === 0 && !win.cornerVolumeOpen
           NumberAnimation { duration: Style.duration(statusLoader.resting ? 135 : 65); easing.type: Easing.OutCubic }
         }
         HoverHandler { id: stripHover }

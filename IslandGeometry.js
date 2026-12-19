@@ -44,6 +44,12 @@ function cornerBox(position, barEdge, winW, winH, w, h, marginX, marginY, barSiz
     y: Math.round(Math.max(0, Math.min(winH - h, y))), width: w, height: h }
 }
 
+// Keep the outgoing controls on their original screen coordinates as the
+// container adds room inward for the slider.
+function cornerMorphOffset(growth, anchoredAtEnd) {
+  return (anchoredAtEnd ? 1 : -1) * growth / 2
+}
+
 // Capacity labels follow the menu axis, but stay inside the visible surface.
 function cornerLabelBox(x, y, w, h, areaW, areaH, labelW, labelH, inset, stacked, left, safeTop) {
   var clamp = function(value, min, max) { return Math.max(min, Math.min(value, max)) }
