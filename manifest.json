@@ -440,7 +440,7 @@
       {
         "key": "agentDot",
         "type": "boolean",
-        "label": "Dot when an agent needs you",
+        "label": "Hat when an agent needs you",
         "defaultValue": true
       },
       {

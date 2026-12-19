@@ -269,12 +269,13 @@ Item {
           }
         }
       }
-      Rectangle {
+      AgentHat {
         visible: root.rings && root.cfg.agentDot && !!root.island?.agentsWaiting
-        x: root.px(2); y: root.px(2)
-        width: root.px(6); height: width; radius: width / 2
-        color: Commons.Color.warning
-        Accessible.name: "Agent waiting"
+        x: -root.px(3); y: -root.px(3)
+        size: root.px(17)
+        agent: root.island?.waitingAgents?.[0]?.agent ?? ""
+        label: visible ? root.island.tr("agentWaiting", displayName) : ""
+        muted: root.silent
       }
       Text {
         visible: root.rings && opacity > 0
@@ -348,8 +349,7 @@ Item {
         anchors.centerIn: parent
         visible: !root.usb && !badge.visible
         width: root.px(5); height: width; radius: width / 2
-        color: root.island?.agentsWaiting && root.cfg.agentDot
-          ? Commons.Color.warning : Util.alpha(Commons.Color.bar.text, 0.5)
+        color: Util.alpha(Commons.Color.bar.text, 0.5)
       }
       Text {
         visible: root.silent && badge.face !== "warning"

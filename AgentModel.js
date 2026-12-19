@@ -103,6 +103,18 @@ function displayName(agent) {
   return a.charAt(0).toUpperCase() + a.slice(1)
 }
 
+function hatKind(agent) {
+  switch (cleanName(agent)) {
+    case "codex": return "top-hat"
+    case "claude": return "wizard"
+    case "gemini": return "beanie"
+    case "aider": return "bucket"
+    case "cursor": return "cap"
+    case "opencode": return "beret"
+    default: return "fedora"
+  }
+}
+
 function sessionKey(agent, id) { return agent + ":" + (id || "default") }
 
 function glyph(state) { return GLYPHS[state] || GLYPHS.idle }

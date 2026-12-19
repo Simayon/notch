@@ -18,7 +18,7 @@ Rectangle {
     : waiting.length ? island.tr("agentsWaitingCount", waiting.length) : ""
   signal activated(var session)
 
-  implicitWidth: caption.implicitWidth + Style.space(48)
+  implicitWidth: caption.implicitWidth + Style.space(53)
   implicitHeight: Style.space(32)
   height: implicitHeight
   visible: opacity > 0 && width >= Style.space(110)
@@ -37,19 +37,18 @@ Rectangle {
   Accessible.name: label
   Accessible.onPressAction: if (enabled) activated(canJump ? single : null)
 
-  Rectangle {
-    id: dot
-    x: Style.space(11)
+  AgentHat {
+    id: hat
+    x: Style.space(8)
     anchors.verticalCenter: parent.verticalCenter
-    width: Style.space(6)
-    height: width
-    radius: width / 2
-    color: Commons.Color.warning
+    size: Style.space(15)
+    agent: root.waiting[0]?.agent ?? ""
+    muted: root.island.doNotDisturb === true
   }
   Text {
     id: caption
-    anchors.left: dot.right
-    anchors.leftMargin: Style.space(8)
+    anchors.left: hat.right
+    anchors.leftMargin: Style.space(4)
     anchors.right: arrow.left
     anchors.rightMargin: Style.space(7)
     anchors.verticalCenter: parent.verticalCenter

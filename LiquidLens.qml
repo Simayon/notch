@@ -671,12 +671,12 @@ Item {
     opacity: root.labelOpacity
   }
 
-  Rectangle {
+  AgentHat {
     visible: !root.docked && root.island.cfg.agentDot && root.island.agentsWaiting
-    x: parent.width / 2 - root.ringSize * 0.36
-    y: root.ringSize * 0.14
-    width: Style.space(6); height: width; radius: width / 2
-    color: Commons.Color.warning
-    Accessible.name: "Agent waiting"
+    x: parent.width / 2 - root.ringSize * 0.45
+    y: root.ringSize * 0.06
+    agent: root.island.waitingAgents?.[0]?.agent ?? ""
+    label: visible ? root.island.tr("agentWaiting", displayName) : ""
+    muted: root.silent
   }
 }

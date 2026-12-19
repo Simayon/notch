@@ -46,6 +46,7 @@ PanelWindow {
       hitBounds: {x: islandZone.x, y: islandZone.y, width: islandZone.width, height: islandZone.height},
       lensBounds: {x: dockLens.x, y: dockLens.y, width: dockLens.width, height: dockLens.height, inverted: dockLens.inverted},
       clockFace: clockFace.visible, clockMorph: clockFace.lensVisible,
+      agentHat: island.agentsWaiting && island.cfg.agentDot ? AgentModel.hatKind(island.waitingAgents[0].agent) : null,
       agentWaitingChip: waitingChip.visible ? { text: waitingChip.label, x: waitingChip.x, y: waitingChip.y,
         width: waitingChip.width, height: waitingChip.height, canJump: waitingChip.canJump } : null,
       downloadPopout: downloadLabel.visible, usbCapacityLabel: usbLabel.visible ? usbLabel.text : "",
@@ -771,21 +772,20 @@ PanelWindow {
     }
   }
 
-  // An AI agent needs you: an amber dot just past the bar, to the left of the
-  // clock (the microphone and camera dots are on its right).
-  Rectangle {
+  // The Rings face carries its own hat; other layouts use this separate badge.
+  AgentHat {
     readonly property bool lit: win.mode === "closed" && !win.inFullscreen && win.island.cfg.agentDot
       && win.island.agentsWaiting && !win.island.barHidden
       && !win.cornerGlanceShown && !(win.cornerShow && win.droplet && glance.rings)
-    readonly property int d: Style.space(6)
-    readonly property var r: win.fixedCorner && win.cornerShow ? win.cornerBadge(3, d)
-      : win.place(win.clockCenter - Style.space(8) - d, d, win.dotsFrom, d)
-    x: r.x; y: r.y; width: d; height: d
-    radius: d / 2
-    color: Commons.Color.warning
+    readonly property var r: win.fixedCorner && win.cornerShow ? win.cornerBadge(3, size)
+      : win.place(win.clockCenter - Style.space(12) - size, size, win.dotsFrom, size)
+    x: r.x; y: r.y
+    agent: win.island.waitingAgents?.[0]?.agent ?? ""
+    label: lit ? win.island.tr("agentWaiting", displayName) : ""
+    muted: win.island.doNotDisturb
     opacity: lit ? 1 : 0
     visible: opacity > 0
-    Behavior on opacity { enabled: win.island.animate; NumberAnimation { duration: Style.duration(180) } }
+    Behavior on opacity { enabled: win.morph; NumberAnimation { duration: Style.duration(180) } }
   }
 
   // A sibling keeps the liquid outside the pill's clip and pointer mask.
