@@ -1772,7 +1772,7 @@ Item {
       _criticalWarned = true
       _lowWarned = true
       batteryNote = "batteryLow"
-      peek("batteryCritical", 2600, "battery:" + _batteryCycle)
+      peek("batteryCritical", 1350, "battery:" + _batteryCycle)
     } else if (batteryLevel <= 20 && !_lowWarned) {
       _lowWarned = true
       if (cfg.floating) showCenterCue("batteryLow", 1000)
@@ -2037,7 +2037,7 @@ Item {
     function ping(): string { return "ok" }
     function focusLayout(): string {
       return JSON.stringify({ source: String(Qt.resolvedUrl("Service.qml")),
-        revision: "quiet-battery-1", timerActive: root.timerActive,
+        revision: "compact-battery-morph-1", timerActive: root.timerActive,
         cornerActivity: root.cfg.ringActivity,
         monitor: root.cfg.monitor, monitorNames: root.monitorNames,
         monitorTargets: root.monitorTargets, panelScreen: root.panelScreen,

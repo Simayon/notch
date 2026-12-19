@@ -288,7 +288,12 @@ PanelWindow {
   readonly property bool inFullscreen: !!focused && focused.fullscreen && focused.screens.includes(screen)
   readonly property bool urgentPeek: (island.peekReason === "notification" && island.notify?.current?.urgency === 2)
     || ((island.peekReason === "battery" || island.peekReason === "batteryCritical") && island.batteryNote === "batteryLow")
-  readonly property bool peeking: !expanded && island.peeking && (!inFullscreen
+  // Keep the corner's surface mounted for a battery cue, instead of replacing
+  // it with a full clock peek. Fullscreen critical alerts retain their fallback.
+  readonly property bool cornerBattery: !expanded && droplet && statusLoader.implicitWidth > 0
+    && (island.centerCueKind === "batteryCritical" || island.centerCueKind === "batteryLow")
+    && !lyricPill.hoverHold && !cornerVolumeOpen
+  readonly property bool peeking: !expanded && island.peeking && !cornerBattery && (!inFullscreen
     || (island.cfg.statusFullscreen === "critical" && urgentPeek))
   readonly property bool hasStrip: island.cfg.statusStrip
     && (!vertical || fixedCorner) && !island.barHidden && !inFullscreen
@@ -847,7 +852,7 @@ PanelWindow {
     readonly property bool engaged: win.cornerStrip && win.droplet && !win.lyricsPushActive
       && lyricPill.visible && lyricPill.shown && glance.rings
     visible: engaged && opacity > 0
-    opacity: engaged ? (1 - panelMix) * lyricPill.opacity : 0
+    opacity: engaged ? (1 - panelMix) * lyricPill.opacity * (1 - lyricPill.batteryMix) : 0
     readonly property real panelMix: Math.min(1, lyricPill.expand / 0.48)
     surface: lyricPill.restSurface
     outline: win.shellStroke
@@ -884,9 +889,10 @@ PanelWindow {
     // Droplet mode: a small circle that swells to the full pill under the pointer.
     property bool hoverHold: false
     readonly property bool small: win.droplet && win.cornerStrip && !hoverHold && !win.cornerVolumeOpen
-    readonly property bool triangularMask: win.triangleCorner && win.cornerShow && visible && expand < 0.04 && !win.lyricsPushExclusive
+    readonly property bool triangularMask: win.triangleCorner && win.cornerShow && visible && expand < 0.04 && batteryMix === 0 && !win.lyricsPushExclusive
     HoverHandler {
       id: pillHover
+      enabled: !win.cornerBattery && lyricPill.batteryMix === 0
       onHoveredChanged: {
         if (hovered) { holdTimer.stop(); lyricPill.hoverHold = true }
         else if (!waitingChip.hovered) holdTimer.restart()
@@ -894,7 +900,8 @@ PanelWindow {
     }
     // The droplet itself: a click opens the notifications at the corner.
     TapHandler {
-      enabled: win.droplet && win.cornerStrip && !win.cornerVolumeOpen && lyricPill.expand < 0.85
+      enabled: win.droplet && win.cornerStrip && !win.cornerVolumeOpen && lyricPill.batteryMix === 0
+        && lyricPill.expand < 0.85
       gesturePolicy: TapHandler.WithinBounds
       onTapped: {
         win.island.openOn("notifications", win.screenName, "corner")
@@ -939,8 +946,13 @@ PanelWindow {
     readonly property real volumeH: Math.max(fullH, Style.space(down ? 164 : 54))
     readonly property real volumeGrowthX: (volumeW - fullW) * volumeMix
     readonly property real volumeGrowthY: (volumeH - fullH) * volumeMix
-    width: visible ? glance.implicitWidth + (fullW - glance.implicitWidth) * expand
-      + volumeGrowthX : 0
+    property real batteryMix: win.cornerBattery ? 1 : 0
+    Behavior on batteryMix {
+      enabled: win.morph && win.island.animate
+      NumberAnimation { duration: Style.duration(win.cornerBattery ? 180 : 150); easing.type: Easing.OutCubic }
+    }
+    readonly property real regularW: glance.implicitWidth + (fullW - glance.implicitWidth) * expand + volumeGrowthX
+    width: visible ? regularW + (Math.max(glance.implicitWidth, batteryLabel.implicitWidth + Style.space(20)) - regularW) * batteryMix : 0
     height: visible ? glance.implicitHeight + (fullH - glance.implicitHeight) * expand
       + volumeGrowthY : 0
 
@@ -965,6 +977,30 @@ PanelWindow {
     // the two overlap while the shape is still moving.
     readonly property real faceOut: Math.min(1, Math.max(0, expand / 0.35))
     readonly property real contentIn: Math.min(1, Math.max(0, (expand - 0.45) / 0.55))
+    Row {
+      id: batteryLabel
+      anchors.centerIn: parent
+      spacing: Style.space(5)
+      opacity: Math.min(1, Math.max(0, (lyricPill.batteryMix - 0.25) / 0.55))
+      visible: opacity > 0
+      Accessible.name: win.island.tr("batteryLow") + " " + batteryPercent.text
+      Text {
+        anchors.verticalCenter: parent.verticalCenter
+        text: "⚠"
+        color: win.island.batteryLevel <= win.island.criticalBatteryPercent ? Commons.Color.urgent : Commons.Color.warning
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+      }
+      Text {
+        id: batteryPercent
+        anchors.verticalCenter: parent.verticalCenter
+        text: Math.max(0, win.island.batteryLevel) + "%"
+        color: Commons.Color.bar.text
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        font.weight: Font.DemiBold
+      }
+    }
     // The resting droplet's face (smart, dashboard or rings).
     CornerGlance {
       id: glance
@@ -981,7 +1017,7 @@ PanelWindow {
       focusFinishCheck: !win.island.cfg.ringActivity || (dockLens.visible && dockLens.finishCheck)
       anchors.verticalCenterOffset: lyricPill.down ? lyricPill.flip * (glance.implicitHeight / 2 - lyricPill.height / 2) : 0
       visible: win.droplet && opacity > 0
-      opacity: win.droplet ? 1 - lyricPill.faceOut : 0
+      opacity: win.droplet ? (1 - lyricPill.faceOut) * (1 - lyricPill.batteryMix) : 0
     }
     visible: statusLoader.detached && (shown || opacity > 0)
     enabled: shown && !win.lyricsPushExclusive
@@ -1008,12 +1044,12 @@ PanelWindow {
     Behavior on y { enabled: lyricPill.shown && win.morph && !win.corner; NumberAnimation { duration: Style.duration(145); easing.type: Easing.OutCubic } }
     readonly property real listRadius: down ? Math.min(width, height) / 2 * (1 - expand)
       + Math.min(width / 2, Style.space(14)) * expand : Math.min(width, height) / 2
-    radius: listRadius + (Math.min(width, height) / 2 - listRadius) * volumeMix
+    radius: listRadius + (Math.min(width, height) / 2 - listRadius) * Math.max(volumeMix, batteryMix)
     clip: down || volumeMix > 0
     readonly property color restSurface: win.island.cfg.statusSurface === "black" ? "black"
       : win.island.cfg.statusSurface === "glass" ? Qt.rgba(win.shellBg.r, win.shellBg.g, win.shellBg.b, 0.58) : win.shellFillEnd
-    readonly property real baseOpacity: dockLens.engaged ? dockLens.panelMix
-      : (win.droplet && glance.badgeFace) ? Math.min(1, Math.max(0, expand * 1.8)) : 1
+    readonly property real baseOpacity: Math.max(batteryMix, dockLens.engaged ? dockLens.panelMix
+      : (win.droplet && glance.badgeFace) ? Math.min(1, Math.max(0, expand * 1.8)) : 1)
     color: Qt.rgba(restSurface.r, restSurface.g, restSurface.b, restSurface.a * baseOpacity)
     border.color: Qt.rgba(win.shellStroke.r, win.shellStroke.g, win.shellStroke.b, win.shellStroke.a * baseOpacity)
     border.width: win.shellStrokeWidth
@@ -1157,7 +1193,7 @@ PanelWindow {
         // The controls take over the same surface, not a second row under its face.
         readonly property bool resting: win.compact || win.lyricStrip || win.cornerShow
         enabled: resting && lyricPill.expand > 0.85 && !win.cornerVolumeOpen
-        opacity: resting ? (win.droplet ? lyricPill.contentIn : 1)
+        opacity: resting ? (win.droplet ? lyricPill.contentIn * (1 - lyricPill.batteryMix) : 1)
           * (1 - Math.min(1, lyricPill.volumeMix / 0.64)) : 0
         visible: opacity > 0
         Behavior on opacity {

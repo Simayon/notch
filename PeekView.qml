@@ -48,7 +48,7 @@ Row {
   }
   readonly property bool indicator: kind === "osd" || kind === "battery" || kind === "download" || kind === "agenda" || kind === "privacy" || kind === "agent"
   readonly property bool osdLevel: kind === "osd" && root.osd?.hasProgress
-  readonly property bool showBar: osdLevel || kind === "battery"
+  readonly property bool showBar: osdLevel
   readonly property real level: kind === "osd" ? root.osd?.progress ?? 0
     : kind === "battery" ? island.batteryLevel / 100 : 0
   readonly property bool batteryLow: (kind === "battery" && island.batteryNote === "batteryLow")
@@ -175,7 +175,7 @@ Row {
     textFormat: Text.PlainText
     text: root.kind === "download" ? root.island.tr("downloadComplete")
       : root.kind === "osd" ? (root.osd?.hasProgress ? (root.osd?.label ?? "") : (root.osd?.message ?? ""))
-      : root.kind === "battery" ? root.island.tr(root.island.batteryNote) + "  " + root.island.batteryLevel + "%"
+      : root.kind === "battery" ? root.island.batteryLevel + "%"
       : root.kind === "privacy" ? root.island.privacyLabel
       : root.kind === "agent" ? root.island.tr(root.agentNote.key, root.agentNote.arg)
         + (root.agentNote.label ? " · " + root.agentNote.label : "")

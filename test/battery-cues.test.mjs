@@ -26,7 +26,7 @@ test("battery only nudges once at low and peeks once at critical per discharge",
   state.batteryLevel = 15
   state.checkBatteryWarnings()
   state.checkBatteryWarnings()
-  assert.deepEqual(events.at(-1), ["batteryCritical", 2600, "battery:0"])
+  assert.deepEqual(events.at(-1), ["batteryCritical", 1350, "battery:0"])
   state.centerCueKind = "batteryCritical"
   state.charging = true
   state.powerChange()
@@ -39,5 +39,5 @@ test("battery only nudges once at low and peeks once at critical per discharge",
   assert.equal(events.length, 3)
   state.batteryLevel = 14
   state.checkBatteryWarnings()
-  assert.deepEqual(events.at(-1), ["batteryCritical", 2600, "battery:1"])
+  assert.deepEqual(events.at(-1), ["batteryCritical", 1350, "battery:1"])
 })
