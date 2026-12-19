@@ -676,6 +676,7 @@ Item {
     x: parent.width / 2 - root.ringSize * 0.50
     y: 0
     agent: root.island.waitingAgents?.[0]?.agent ?? ""
+    styleChoice: root.island.cfg.agentHatStyle ?? "agent"
     label: visible ? root.island.tr("agentWaiting", displayName) : ""
     muted: root.silent
   }

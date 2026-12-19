@@ -46,7 +46,10 @@ PanelWindow {
       hitBounds: {x: islandZone.x, y: islandZone.y, width: islandZone.width, height: islandZone.height},
       lensBounds: {x: dockLens.x, y: dockLens.y, width: dockLens.width, height: dockLens.height, inverted: dockLens.inverted},
       clockFace: clockFace.visible, clockMorph: clockFace.lensVisible,
-      agentHat: island.agentsWaiting && island.cfg.agentDot ? AgentModel.hatKind(island.waitingAgents[0].agent) : null,
+      agentHat: island.agentsWaiting && island.cfg.agentDot
+        ? AgentModel.hatKind(island.waitingAgents[0].agent, island.cfg.agentHatStyle) : null,
+      levitatingHat: cornerHat.visible ? {x: cornerHat.x, y: cornerHat.y, size: cornerHat.size,
+        shift: cornerHatShift, spinning: cornerHat.spinning} : null,
       agentWaitingChip: waitingChip.visible ? { text: waitingChip.label, x: waitingChip.x, y: waitingChip.y,
         width: waitingChip.width, height: waitingChip.height, canJump: waitingChip.canJump } : null,
       downloadPopout: downloadLabel.visible, usbCapacityLabel: usbLabel.visible ? usbLabel.text : "",
@@ -129,9 +132,10 @@ PanelWindow {
   readonly property real cornerMarginX: (triangleCorner ? 0 : Style.space(9)) + Style.space(island.cfg.cornerMarginX ?? 0)
   readonly property real cornerMarginY: (triangleCorner ? 0 : Style.space(4) + gap) + Style.space(island.cfg.cornerMarginY ?? 0)
   readonly property real lyricsGap: Style.space(10)
+  readonly property real lyricsPushGap: lyricsGap + (cornerBottom && cornerHatActive ? agentHatSize + Style.space(4) : 0)
   readonly property real lyricsRail: stackedLyrics || pushLyrics
     ? Math.max(0, Math.min(Style.space(176), height - (vertical ? 0 : barSize)
-      - 2 * cornerMarginY - lyricsGap - Math.max(lyricPill.fullH, lyricPill.volumeH) - Style.space(8))) : 0
+      - 2 * cornerMarginY - (pushLyrics ? lyricsPushGap : lyricsGap) - Math.max(lyricPill.fullH, lyricPill.volumeH) - Style.space(8))) : 0
   readonly property real lyricsInset: stackedLyrics && lyricsRail > 0 ? lyricsRail + lyricsGap : 0
   readonly property real bodyHeightLimit: lyricsSurface && corner
     ? (stackedLyrics || pushLyrics ? lyricsRail : Math.max(0, Math.min(maxDepth, height - lyricsReserve.height - cornerMarginY - Style.space(16))))
@@ -142,9 +146,22 @@ PanelWindow {
     return IslandGeometry.cornerBox(selectedCorner, edge, width, height, w, h,
       cornerMarginX, cornerMarginY + (extraY || 0), barSize)
   }
+  readonly property bool cornerHatActive: cornerShow && droplet && island.cfg.agentDot
+    && island.agentsWaiting && !lyricsPushExclusive
+  readonly property real agentHatSize: Style.space(28)
+  // A top corner makes room below the bar. A bottom corner only uses
+  // its spare margin, and never pushes into a reserved lyrics rail.
+  property real cornerHatShift: !cornerHatActive ? 0 : cornerBottom
+    ? (stackedLyrics || lyricsPushActive ? 0 : Math.max(0, Math.min(Style.space(24), cornerMarginY - Style.space(3))))
+    : Math.max(Style.space(24), agentHatSize + Style.space(6) - cornerMarginY)
+  Behavior on cornerHatShift {
+    enabled: win.morph && !win.island.cueQuiet
+    NumberAnimation { duration: Style.duration(290); easing.type: Easing.OutCubic }
+  }
   function lyricsDropletBox(w, h) {
     const box = atCorner(w, h, lyricsInset)
-    if (lyricsPushActive) box.y = Math.round(lyricsPushY + body.height + lyricsGap)
+    if (lyricsPushActive) box.y = Math.round(lyricsPushY + body.height + lyricsPushGap)
+    box.y = IslandGeometry.lowerCornerForHat(box.y, h, height, cornerHatShift, edge === "bottom" ? barSize : 0)
     return box
   }
   // Move the standalone badges with the pill unless its Rings face already
@@ -295,7 +312,7 @@ PanelWindow {
     cornerMarginY + (edge === "top" ? barSize : 0),
     height - cornerMarginY - (edge === "bottom" ? barSize : 0),
     cornerBottom, lyricsRail, glance.implicitHeight, Style.space(66),
-    Math.max(lyricPill.fullH, lyricPill.volumeH), lyricsGap)
+    Math.max(lyricPill.fullH, lyricPill.volumeH), lyricsPushGap)
   readonly property var lyricsReserve: atCorner(lyricPill.fullW, lyricPill.fullH, lyricsInset)
   function lyricsBox(w, h) {
     if (lyricsPushActive) {
@@ -772,17 +789,37 @@ PanelWindow {
     }
   }
 
-  // The Rings face carries its own hat; other layouts use this separate badge.
+  // A separate layer keeps the crown above the droplet, out of its input
+  // mask and its rounded menu clip.
+  AgentHat {
+    id: cornerHat
+    z: 12
+    visible: opacity > 0 && y >= (win.edge === "top" ? win.barSize : 0)
+    opacity: win.cornerHatActive ? 1 : 0
+    x: lyricPill.x + (lyricPill.width - width) / 2
+    y: lyricPill.y - height - Style.space(3)
+    size: win.agentHatSize
+    agent: win.island.waitingAgents?.[0]?.agent ?? ""
+    label: visible ? win.island.tr("agentWaiting", displayName) : ""
+    styleChoice: win.island.cfg.agentHatStyle ?? "agent"
+    levitating: true
+    animate: win.morph
+    muted: win.island.cueQuiet
+    Behavior on opacity { enabled: win.morph; NumberAnimation { duration: Style.duration(150) } }
+  }
+
+  // The clock retains its small badge if no corner droplet is showing.
   AgentHat {
     readonly property bool lit: win.mode === "closed" && !win.inFullscreen && win.island.cfg.agentDot
       && win.island.agentsWaiting && !win.island.barHidden
-      && !win.cornerGlanceShown && !(win.cornerShow && win.droplet && glance.rings)
+      && !win.cornerGlanceShown && !(win.cornerShow && win.droplet)
     readonly property var r: win.fixedCorner && win.cornerShow ? win.cornerBadge(3, size)
       : win.place(win.clockCenter - Style.space(12) - size, size, win.dotsFrom, size)
     x: r.x; y: r.y
     agent: win.island.waitingAgents?.[0]?.agent ?? ""
+    styleChoice: win.island.cfg.agentHatStyle ?? "agent"
     label: lit ? win.island.tr("agentWaiting", displayName) : ""
-    muted: win.island.doNotDisturb
+    muted: win.island.cueQuiet
     opacity: lit ? 1 : 0
     visible: opacity > 0
     Behavior on opacity { enabled: win.morph; NumberAnimation { duration: Style.duration(180) } }
@@ -965,8 +1002,8 @@ PanelWindow {
     readonly property real homeY: win.edge === "bottom" ? win.height - depth - height : depth
     readonly property real cornerGap: Style.space(4) + Style.space(win.island.cfg.cornerMarginY ?? 0)
     readonly property real cornerY: fixedRect ? fixedRect.y
-      : win.edge === "bottom" ? win.height - win.barSize - win.gap - cornerGap - height
-        : win.barSize + win.gap + cornerGap
+      : win.edge === "bottom" ? win.height - win.barSize - win.gap - cornerGap - height + win.cornerHatShift
+        : win.barSize + win.gap + cornerGap + win.cornerHatShift
     y: Math.round(homeY + (cornerY - homeY) * dock)
     Behavior on y { enabled: lyricPill.shown && win.morph && !win.corner; NumberAnimation { duration: Style.duration(145); easing.type: Easing.OutCubic } }
     readonly property real listRadius: down ? Math.min(width, height) / 2 * (1 - expand)

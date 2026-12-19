@@ -122,3 +122,13 @@ test("lyrics-on-top keeps a fixed top and reserves room for either interaction",
     assert.ok(compactDropletY + 174 <= 1060)
   }
 })
+
+test("a levitating hat makes room without pushing the droplet off-screen", () => {
+  const { lowerCornerForHat } = load("IslandGeometry.js")
+  assert.equal(lowerCornerForHat(44, 46, 1080, 24, 0), 68)
+  assert.equal(lowerCornerForHat(1010, 46, 1080, 24, 0), 1034)
+  assert.equal(lowerCornerForHat(1005, 46, 1080, 24, 24), 1010)
+  assert.equal(lowerCornerForHat(1010, 46, 1080, 0, 0), 1010)
+  assert.equal(prefs.normalize({agentHatStyle:"angel-ring"}).agentHatStyle, "angel-ring")
+  assert.equal(prefs.normalize({}).agentHatStyle, "agent")
+})

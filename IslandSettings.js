@@ -119,6 +119,7 @@ var SCHEMA = [
   { key: "agentPeek", type: "bool", def: true, section: "system" },
   { key: "agentPeekDuration", type: "int", min: 2000, max: 15000, step: 500, def: 5000, section: "system" },
   { key: "agentDot", type: "bool", def: true, section: "system" },
+  { key: "agentHatStyle", type: "enum", options: ["agent", "angel-ring"], def: "agent", section: "system" },
   { key: "agentStale", type: "int", min: 10, max: 480, step: 10, def: 120, section: "system" }
 ]
 
@@ -178,7 +179,7 @@ var GROUPS = {
   system: [
     { id: "takeover", keys: ["notifications", "osd"] },
     { id: "indicators", keys: ["battery", "criticalBatteryPercent", "privacyDots", "privacyPeek"] },
-    { id: "agents", keys: ["agents", "agentPeek", "agentPeekDuration", "agentDot", "agentStale"] },
+    { id: "agents", keys: ["agents", "agentPeek", "agentPeekDuration", "agentDot", "agentHatStyle", "agentStale"] },
     { id: "actions", keys: ["@systemActions"] }
   ]
 }
@@ -226,7 +227,7 @@ var NEEDS = {
   notifyBody: { key: "notifications", value: "island" }, notifyBadge: { key: "notifications", value: "island" },
   notifyPeekDuration: { key: "notifications", value: "island" }, notifyKeyboardIdle: { key: "notifications", value: "island" },
   notifyHistory: { key: "notifications", value: "island" },
-  agentPeek: { key: "agents" }, agentPeekDuration: { key: "agents" }, agentDot: { key: "agents" }, agentStale: { key: "agents" }
+  agentPeek: { key: "agents" }, agentPeekDuration: { key: "agents" }, agentDot: { key: "agents" }, agentHatStyle: { key: "agentDot" }, agentStale: { key: "agents" }
 }
 
 function needOf(key) {

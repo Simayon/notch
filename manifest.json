@@ -55,6 +55,7 @@
       "agentPeek": true,
       "agentPeekDuration": 5000,
       "agentDot": true,
+      "agentHatStyle": "agent",
       "agentStale": 120,
       "animations": true,
       "idleNotch": "notch",
@@ -436,6 +437,16 @@
         "max": 15000,
         "step": 500,
         "defaultValue": 5000
+      },
+      {
+        "key": "agentHatStyle",
+        "type": "enum",
+        "label": "Agent hat style",
+        "options": [
+          "agent",
+          "angel-ring"
+        ],
+        "defaultValue": "agent"
       },
       {
         "key": "agentDot",

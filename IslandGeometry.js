@@ -44,6 +44,11 @@ function cornerBox(position, barEdge, winW, winH, w, h, marginX, marginY, barSiz
     y: Math.round(Math.max(0, Math.min(winH - h, y))), width: w, height: h }
 }
 
+function lowerCornerForHat(y, h, screenHeight, shift, bottomInset) {
+  if (!(shift > 0)) return y
+  return Math.max(y, Math.min(y + shift, screenHeight - bottomInset - h))
+}
+
 // Keep the outgoing controls on their original screen coordinates as the
 // container adds room inward for the slider.
 function cornerMorphOffset(growth, anchoredAtEnd) {

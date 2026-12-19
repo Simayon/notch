@@ -43,6 +43,7 @@ Rectangle {
     anchors.verticalCenter: parent.verticalCenter
     size: Style.space(20)
     agent: root.waiting[0]?.agent ?? ""
+    styleChoice: root.island.cfg?.agentHatStyle ?? "agent"
     muted: root.island.doNotDisturb === true
   }
   Text {

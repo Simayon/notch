@@ -10,8 +10,20 @@ Item {
   property string label: ""
   property real size: Style.space(22)
   property bool muted: false
+  property string styleChoice: "agent"
+  property bool levitating: false
+  property bool animate: true
+  readonly property bool spinning: levitating && animate && !muted && visible && opacity > 0 && Style.duration(4800) > 0
+  property real phase: 0
+  readonly property real bob: spinning ? Style.space(1.8) * Math.sin(phase * Math.PI / 180) : 0
+  NumberAnimation on phase {
+    running: root.spinning
+    from: 0; to: 360
+    duration: Style.duration(4800)
+    loops: Animation.Infinite
+  }
   readonly property string displayName: AgentModel.displayName(agent)
-  readonly property string kind: AgentModel.hatKind(agent)
+  readonly property string kind: AgentModel.hatKind(agent, styleChoice)
   readonly property color ink: muted ? Commons.Color.bar.text : Commons.Color.warning
   width: size
   height: size
@@ -21,11 +33,18 @@ Item {
   Shape {
     objectName: "northwestHat"
     anchors.centerIn: parent
+    anchors.verticalCenterOffset: root.bob
+    visible: root.kind !== "angel-ring"
     width: 20
     height: 20
     scale: root.size / width
     // The crown points northwest on every screen corner.
     rotation: -45
+    transform: Rotation {
+      origin.x: 10; origin.y: 10
+      axis.x: 0; axis.y: 1; axis.z: 0
+      angle: root.spinning ? root.phase : 0
+    }
     antialiasing: true
     ShapePath {
       strokeColor: Commons.Color.bar.background
@@ -66,4 +85,34 @@ Item {
       }
     }
   }
+  Shape {
+    id: halo
+    anchors.centerIn: parent
+    anchors.verticalCenterOffset: root.bob
+    visible: root.kind === "angel-ring"
+    width: 20; height: 20
+    scale: root.size / width
+    antialiasing: true
+    ShapePath {
+      fillColor: "transparent"
+      strokeColor: Commons.Color.bar.background
+      strokeWidth: 3.6
+      PathSvg { path: "M1.8 10 A8.2 3.4 0 1 0 18.2 10 A8.2 3.4 0 1 0 1.8 10" }
+    }
+    ShapePath {
+      fillColor: "transparent"
+      strokeColor: root.ink
+      strokeWidth: 2.1
+      PathSvg { path: "M1.8 10 A8.2 3.4 0 1 0 18.2 10 A8.2 3.4 0 1 0 1.8 10" }
+    }
+    Rectangle {
+      readonly property real orbit: (root.spinning ? root.phase : 205) * Math.PI / 180
+      width: 2.8; height: width; radius: width / 2
+      x: 10 + 8.2 * Math.cos(orbit) - width / 2
+      y: 10 + 3.4 * Math.sin(orbit) - height / 2
+      color: Qt.lighter(root.ink, 1.7)
+      opacity: 0.65 + 0.25 * Math.sin(orbit)
+    }
+  }
+
 }

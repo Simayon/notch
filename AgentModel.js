@@ -103,7 +103,8 @@ function displayName(agent) {
   return a.charAt(0).toUpperCase() + a.slice(1)
 }
 
-function hatKind(agent) {
+function hatKind(agent, style) {
+  if (style === "angel-ring") return "angel-ring"
   switch (cleanName(agent)) {
     case "codex": return "top-hat"
     case "claude": return "wizard"
