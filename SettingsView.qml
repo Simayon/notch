@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls.Basic as Controls
 import qs.Commons
 import qs.Commons as Commons
 import "IslandSettings.js" as IslandSettings
@@ -114,6 +115,19 @@ Item {
   Shortcut {
     sequence: "Ctrl+F"
     onActivated: searchInput.forceActiveFocus()
+  }
+
+  component SettingsScrollbar: Controls.ScrollBar {
+    id: scrollbar
+    policy: Controls.ScrollBar.AsNeeded
+    implicitWidth: Style.space(7)
+    padding: Style.space(1)
+    contentItem: Rectangle {
+      implicitWidth: Style.space(5)
+      implicitHeight: Style.space(24)
+      radius: width / 2
+      color: Util.alpha(root.textColor, scrollbar.pressed ? 0.45 : 0.20)
+    }
   }
 
   component Pill: Rectangle {
@@ -250,15 +264,16 @@ Item {
       anchors.bottom: sidebarCredit.top
       anchors.bottomMargin: Style.space(8)
       x: sidebarHeader.x
-      width: sidebarHeader.width
+      width: sidebarHeader.width + Style.space(8)
       contentWidth: width
+      Controls.ScrollBar.vertical: SettingsScrollbar {}
       contentHeight: nav.implicitHeight
       clip: true
       boundsBehavior: Flickable.StopAtBounds
 
       Column {
         id: nav
-        width: navScroll.width
+        width: sidebarHeader.width
         spacing: Style.space(8)
         Accessible.role: Accessible.PageTabList
         Accessible.name: root.tr("a11y_sections")
@@ -378,6 +393,7 @@ Item {
     x: root.sideWidth
     width: parent.width - root.sideWidth
     height: parent.height
+    Controls.ScrollBar.vertical: SettingsScrollbar {}
     contentWidth: width
     contentHeight: page.height + 2 * page.y
     clip: true

@@ -26,7 +26,9 @@ Item {
   // Wide controls and long text fields get their own line under the name.
   readonly property bool wideField: spec.key === "statusOrder" || spec.key === "icsSources" || spec.key === "agendaCommand"
     || spec.key === "statusPrivate"
-  readonly property bool stacked: spec.type === "cities" || wideField || control.width > inner - Style.space(150)
+  readonly property real labelRoom: view.has(hintKey) ? Style.space(220) : Style.space(145)
+  readonly property bool stacked: spec.type === "cities" || wideField
+    || control.width + Style.spacing.xl > inner - labelRoom
 
   height: 2 * padY + (stacked ? labels.height + Style.spacing.md + control.height
                               : Math.max(labels.height, control.height))
