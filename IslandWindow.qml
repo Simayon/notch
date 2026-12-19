@@ -1045,6 +1045,7 @@ PanelWindow {
       anchors.horizontalCenterOffset: badgeFace && lyricPill.down
         ? (win.cornerLeft ? -1 : 1) * (lyricPill.width - implicitWidth) / 2 : 0
       focusFinishCheck: !win.island.cfg.ringActivity || (dockLens.visible && dockLens.finishCheck)
+      timerShownInLens: dockLens.visible && dockLens.lensVisible
       anchors.verticalCenterOffset: lyricPill.down ? lyricPill.flip * (glance.implicitHeight / 2 - lyricPill.height / 2) : 0
       visible: win.droplet && opacity > 0
       opacity: win.droplet ? (1 - lyricPill.faceOut) * (1 - lyricPill.batteryMix) : 0

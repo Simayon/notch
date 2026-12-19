@@ -60,6 +60,30 @@ Item {
       select("auto")
     }
 
+    function test_lens_owns_countdown_without_hiding_center_cues() {
+      const center = glance
+      const oldDownloads = model.activeDownloads
+      model.activeDownloads = 0
+      model.timerRemaining = 135
+      model.timerActive = true
+      select("focus-timer")
+      compare(center.text, "2:15")
+      center.timerShownInLens = true
+      compare(center.text, "2")
+      model.centerCueKind = "batteryCritical"
+      compare(center.text, "⚠")
+      model.centerCueKind = ""
+      select("auto")
+      model.activeDownloads = 3
+      compare(center.face, "downloads")
+      center.timerShownInLens = false
+      select("focus-timer")
+      compare(center.text, "2:15")
+      model.timerActive = false
+      model.activeDownloads = oldDownloads
+      select("auto")
+    }
+
     function test_live_center_switches_and_restores_pinned_glance() {
       const center = glance
       compare(center.face, "downloads")

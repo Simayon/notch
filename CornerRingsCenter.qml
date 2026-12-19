@@ -9,6 +9,7 @@ Text {
   required property var island
   property bool rings: true
   property bool focusFinishCheck: false
+  property bool timerShownInLens: false
   property real scaleFactor: 1
   readonly property bool animate: !!island?.animate
   readonly property var cfg: island?.cfg ?? ({})
@@ -22,7 +23,7 @@ Text {
   readonly property int downloads: root.island?.activeDownloads || 0
   readonly property string face: CornerGlanceModel.centerKind(root.cfg.defaultGlance, cue,
     !root.animate || root.focusFinishCheck, downloads, root.unread,
-    root.activityEnabled && !!root.island?.hasMedia, root.activityEnabled && !!root.island?.timerActive)
+    root.activityEnabled && !!root.island?.hasMedia, root.activityEnabled && !root.timerShownInLens && !!root.island?.timerActive)
   FocusDisplayDemand {
     island: root.island
     wanted: root.visible && root.opacity > 0 && root.face === "timer"

@@ -14,6 +14,7 @@ Item {
   property var island
   property string look: "smart"
   property bool focusFinishCheck: false
+  property bool timerShownInLens: false
   property bool cornerRight: true
   property bool cornerBottom: false
   property color faceFill: palette.window
@@ -292,6 +293,7 @@ Item {
         island: root.island
         rings: root.rings
         focusFinishCheck: root.focusFinishCheck
+        timerShownInLens: root.timerShownInLens
         scaleFactor: root.scale
       }
     }
