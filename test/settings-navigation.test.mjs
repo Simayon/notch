@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { readFileSync } from "node:fs"
 import { load, plain } from "./load.mjs"
 
 const settings = load("IslandSettings.js")
@@ -44,4 +45,11 @@ test("desktop refraction is explicitly opt-in", () => {
   assert.equal(settings.spec("liquidRefraction").def, false)
   assert.equal(settings.normalize({statusSurface:"liquid-glass"}).liquidRefraction,false)
   assert.equal(settings.normalize({statusSurface:"liquid-glass",liquidRefraction:true}).liquidRefraction,true)
+})
+
+
+test("refraction install steps refresh headers first and stop on failure", () => {
+  const view = readFileSync(new URL("../SettingsView.qml", import.meta.url), "utf8")
+  const guide = view.slice(view.indexOf("id: installCommands"), view.indexOf("textFormat: TextEdit.PlainText",view.indexOf("id: installCommands")))
+  assert.match(guide, /hyprpm update &&[^\n]*\n[^\n]*hyprpm add [^\n]* &&[^\n]*\n[^\n]*hyprpm enable hyprliquid &&[^\n]*\n[^\n]*hyprpm reload/)
 })

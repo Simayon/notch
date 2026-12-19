@@ -7,12 +7,12 @@ const service = readFileSync(new URL("../Service.qml", import.meta.url), "utf8")
 const warnings = service.match(/  function checkBatteryWarnings\(\) \{[\s\S]*?\n  \}/)[0]
 const powerChange = service.match(/  onChargingChanged: (\{[\s\S]*?\n  \})/)[1]
 
-test("battery only nudges once at low and peeks once at critical per discharge", () => {
+test("docked corner nudges once at low and peeks once at critical per discharge", () => {
   const events = []
   const state = vm.createContext({
     _batteryReady: false, hasBattery: true, charging: false, batteryLevel: 20,
     _lowWarned: false, _criticalWarned: false, _batteryCycle: 0,
-    criticalBatteryPercent: 15, batteryNote: "", centerCueKind: "", cfg: { floating: true },
+    criticalBatteryPercent: 15, batteryNote: "", centerCueKind: "", cfg: { floating: false, cornerMode: true, statusStrip: true, cornerDroplet: true },
     showCenterCue: (...cue) => events.push(cue), peek: (...cue) => events.push(cue),
     dismissCue: () => events.push(["dismiss"])
   })

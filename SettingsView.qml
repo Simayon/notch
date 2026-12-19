@@ -867,8 +867,9 @@ Item {
             id: installCommands
             x: Style.space(8); y: Style.space(8)
             width: parent.width - 2 * x
-            text: "hyprpm add https://github.com/zaregototsukai/hyprliquid\n"
-              + "hyprpm enable hyprliquid\n"
+            text: "hyprpm update &&\n"
+              + "hyprpm add https://github.com/zaregototsukai/hyprliquid &&\n"
+              + "hyprpm enable hyprliquid &&\n"
               + "hyprpm reload"
             textFormat: TextEdit.PlainText
             readOnly: true

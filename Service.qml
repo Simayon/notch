@@ -1805,7 +1805,8 @@ Item {
       peek("batteryCritical", 1350, "battery:" + _batteryCycle)
     } else if (batteryLevel <= 20 && !_lowWarned) {
       _lowWarned = true
-      if (cfg.floating) showCenterCue("batteryLow", 1000)
+      if (cfg.floating || (cfg.cornerMode && cfg.statusStrip && cfg.cornerDroplet))
+        showCenterCue("batteryLow", 1000)
     }
   }
 
@@ -2067,7 +2068,7 @@ Item {
     function ping(): string { return "ok" }
     function focusLayout(): string {
       return JSON.stringify({ source: String(Qt.resolvedUrl("Service.qml")),
-        revision: "liquid-glass-snappy-2", liquidBackend: root.liquidBackend,
+        revision: "notch-release-review-1", liquidBackend: root.liquidBackend,
         refractionOptIn: root.wantsRefraction, refractionChecked: root.liquidBackendChecked,
         refractionGuide: preferences.item?.form.refractionGuideVisible ?? false, timerActive: root.timerActive,
         cornerActivity: root.cfg.ringActivity,
