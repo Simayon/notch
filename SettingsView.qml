@@ -495,6 +495,7 @@ Item {
         Column {
           id: group
           required property var modelData
+          objectName: "settings-card-" + (modelData.keys[0] ?? "")
           width: page.width
           spacing: Style.space(8)
 
@@ -525,7 +526,9 @@ Item {
                   required property string modelData
                   required property int index
                   width: cardRows.width
-                  height: item ? item.height : 0
+                  // Loader sets the child height, so the expandable guide reports
+                  // its content height separately to avoid a circular size binding.
+                  height: item ? (modelData === "@refractionSetup" ? item.implicitHeight : item.height) : 0
                   sourceComponent: modelData === "@layoutSetup" ? layoutSetupComp
                     : (modelData === "@monitorSetup" || modelData === "monitor") ? monitorSetupComp
                     : modelData === "@mediaPreview" ? (root.island.cfg.showMedia ? mediaPreviewComp : null)
@@ -812,7 +815,9 @@ Item {
     id: refractionSetupComp
     Item {
       id: setup
-      height: details.height + Style.space(28)
+      objectName: "refractionSetup"
+      implicitHeight: details.implicitHeight + Style.space(28)
+      clip: true
       property bool expanded: false
       property bool copied: false
       Column {
