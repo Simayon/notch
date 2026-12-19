@@ -607,6 +607,7 @@ Item {
 
   // How many corner glances are showing a progress ring and need a live position.
   property int positionWanted: 0
+  readonly property bool mediaHomeVisible: isOpen && page === "home"
 
   // MprisPlayer.position is computed on read but never notifies on its own;
   // Quickshell's docs say to emit positionChanged() on a timer while playing.
@@ -614,7 +615,7 @@ Item {
   Timer {
     interval: 1000
     repeat: true
-    running: root.playing && (root.isOpen || root.positionWanted > 0)
+    running: root.playing && (root.mediaHomeVisible || root.positionWanted > 0)
     triggeredOnStart: true
     onTriggered: if (root.player) root.player.positionChanged()
   }
@@ -835,13 +836,14 @@ Item {
   // on failure so the island never flashes an empty pill.
   property var weather: null
   property string weatherQuery: ""
-  property string weatherLang: ""
+  property bool weatherLocationLoaded: false
+  readonly property string weatherRequestKey: JSON.stringify([weatherQuery, lang])
   readonly property string weatherGlyph: weather
     ? IslandModel.weatherIcon(weather.code, weather.hour < 6 || weather.hour >= 19) : ""
 
   function refreshWeather() {
-    if (!cfg.weather || weatherFetch.running) return
-    weatherLang = lang
+    if (!weatherOn || !weatherLocationLoaded || weatherFetch.running) return
+    weatherFetch.requestKey = weatherRequestKey
     weatherFetch.command = ["curl", "-fsS", "--max-time", "8", "--max-filesize", "200000",
       "https://wttr.in/" + weatherQuery + "?format=j1&lang=" + lang]
     weatherFetch.running = true
@@ -861,25 +863,26 @@ Item {
       } catch (e) {
         root.weatherQuery = ""
       }
-      root.refreshWeather()
+      root.weatherLocationLoaded = true
     }
-    onLoadFailed: { root.weatherQuery = ""; root.refreshWeather() }
+    onLoadFailed: { root.weatherQuery = ""; root.weatherLocationLoaded = true }
   }
 
-  // The first fetch can race the settings file; ask again in the right
-  // language once it's known.
-  onLangChanged: refreshWeather()
+  onWeatherLocationLoadedChanged: refreshWeather()
+  onWeatherRequestKeyChanged: refreshWeather()
   readonly property bool weatherOn: cfg.weather
   onWeatherOnChanged: refreshWeather()
 
   Process {
     id: weatherFetch
-    onExited: if (root.weatherLang !== root.lang) root.refreshWeather()
+    property string requestKey: ""
+    onExited: {
+      if (requestKey !== root.weatherRequestKey) Qt.callLater(root.refreshWeather)
+    }
     stdout: StdioCollector {
       onStreamFinished: {
-        if (!IslandModel.parseWeather(text, root.lang, root.imperial)) return
-        root._weatherRaw = text
-        root.parseWeatherRaw()
+        if (!root.weatherOn || weatherFetch.requestKey !== root.weatherRequestKey) return
+        if (root.applyWeatherText(text)) root._weatherRaw = text
       }
     }
   }
@@ -887,13 +890,14 @@ Item {
   // The last good report as wttr.in sent it, so switching units doesn't
   // need a new request.
   property string _weatherRaw: ""
-  function parseWeatherRaw() {
-    var report = IslandModel.parseWeather(_weatherRaw, lang, imperial)
-    if (!report) return
+  function applyWeatherText(raw) {
+    var report = IslandModel.parseWeather(raw, lang, imperial)
+    if (!report) return false
     report.hour = new Date().getHours()
     weather = report
+    return true
   }
-  onImperialChanged: parseWeatherRaw()
+  onImperialChanged: if (weatherOn) applyWeatherText(_weatherRaw)
 
   readonly property bool weatherOnBar: isOnBar("omarchy.weather")
   function openForecast() {
@@ -986,7 +990,7 @@ Item {
 
   Timer {
     interval: 20 * 60 * 1000
-    running: true
+    running: root.weatherOn
     repeat: true
     onTriggered: root.refreshWeather()
   }

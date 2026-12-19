@@ -6,7 +6,7 @@ import "LyricsModel.js" as LyricsModel
 // scripts/lyrics-fetch.sh. Loaded only while the "lyrics" setting is on.
 //
 // A song is looked up only when someone could see its lyrics: the island is
-// open, or the lyrics glance setting is on. Once it has lines, one timer
+// showing the Home media section, or the lyrics glance setting is on. Once it has lines, one timer
 // waits for the next one (never a poll), and each time it fires it reads
 // the player's real position again, so it can't drift. With the island
 // closed and no glance, nothing runs at all.
@@ -31,7 +31,7 @@ Item {
   // Only synced lyrics can be shown; plain ones are kept (cached) but give
   // no timing, so there is nothing to follow.
   readonly property bool wanted: island.cfg.lyrics && island.hasMedia && status === "synced"
-  readonly property bool shown: wanted && ((island.isOpen && island.cfg.openLyrics)
+  readonly property bool shown: wanted && ((island.mediaHomeVisible && island.cfg.openLyrics)
     || (island.cfg.lyricsPeek && island.peeking && island.peekReason === "lyrics"))
   readonly property bool glance: island.cfg.lyricsPeek && wanted && island.playing
 
@@ -67,7 +67,7 @@ Item {
     if (status !== "idle" || fetch.running) return
     if (!island.cfg.lyrics || !island.hasMedia) return
     if (island.artist === "" || island.title === "") return
-    if ((!island.isOpen || !island.cfg.openLyrics) && !island.cfg.lyricsPeek) return
+    if ((!island.mediaHomeVisible || !island.cfg.openLyrics) && !island.cfg.lyricsPeek) return
     // lrclib takes 1-3600 s, and without a length the match isn't reliable.
     if (duration < 10 || duration > 3600) return
     var k = key
@@ -143,7 +143,7 @@ Item {
   }
   onShownChanged: resync()
   onLinesChanged: resync()
-  // A seek (Quickshell emits it on MPRIS Seeked; the open island also does
+  // A seek (Quickshell emits it on MPRIS Seeked; media surfaces also do
   // once a second), or a change of speed.
   Connections {
     target: svc.island.player
@@ -173,9 +173,9 @@ Item {
   // The island's own changes, in one place.
   Connections {
     target: svc.island
-    function onIsOpenChanged() {
-      if (svc.island.isOpen) ask.restart()
-      glanceSync.restart()
+    function onIsOpenChanged() { glanceSync.restart() }
+    function onMediaHomeVisibleChanged() {
+      if (svc.island.mediaHomeVisible) ask.restart()
     }
     function onHasMediaChanged() { ask.restart() }
     function onPlayingChanged() { svc.resync() }

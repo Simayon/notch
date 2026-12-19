@@ -241,29 +241,21 @@ Item {
 
   // ---------------------------------------------------------------- actions
 
-  // Remove before dismissing: the sender can signal closed synchronously.
-  function dismiss(key) {
-    const r = rowFor(key)
-    if (!r) return false
-    delete seen[key]
-    setRows(rows.filter(row => row.key !== key))
-    if (r.live) release(key, "dismiss")
-    return true
+  // Remove rows in one model change before dismissing: a sender can
+  // signal that the notification has closed synchronously.
+  function dismissRows(matches) {
+    const gone = rows.filter(matches)
+    if (!gone.length) return 0
+    const keys = new Set(gone.map(row => row.key))
+    for (const key of keys) delete seen[key]
+    setRows(rows.filter(row => !keys.has(row.key)))
+    for (const row of gone) if (row.live) release(row.key, "dismiss")
+    return gone.length
   }
-  function dismissAll() {
-    var keys = liveRows.map(function(r) { return r.key })
-    for (var i = 0; i < keys.length; i++) dismiss(keys[i])
-    return keys.length
-  }
-  function dismissGroup(groupKey) {
-    var keys = liveRows.filter(function(r) { return NM.groupKey(r) === groupKey }).map(function(r) { return r.key })
-    for (var i = 0; i < keys.length; i++) dismiss(keys[i])
-  }
-  function dismissMatching(needle) {
-    var keys = liveRows.filter(function(r) { return r.summary.indexOf(needle) !== -1 }).map(function(r) { return r.key })
-    for (var i = 0; i < keys.length; i++) dismiss(keys[i])
-    return keys.length
-  }
+  function dismiss(key) { return dismissRows(r => r.key === key) > 0 }
+  function dismissAll() { return dismissRows(r => r.live) }
+  function dismissGroup(groupKey) { dismissRows(r => r.live && NM.groupKey(r) === groupKey) }
+  function dismissMatching(needle) { return dismissRows(r => r.live && r.summary.indexOf(needle) !== -1) }
   function clearHistory() { setRows(liveRows) }
   // Batch read receipts when leaving the list. Replacing the rows during a
   // scroll would rebuild the delegates and interrupt inline replies.
@@ -541,42 +533,77 @@ Item {
   // Closed notifications in ~/.local/state/omarchy/island/notifications.json
   // (0600), written a moment after the last change. Off with notifyHistory.
   readonly property string storePath: island.agendaDir + "/notifications.json"
+  readonly property bool historyEnabled: cfg.notifyHistory
+  property bool storeReady: false
   property bool storeLoaded: false
+  property bool purgeStore: false
   FileView {
     id: storeFile
-    path: svc.cfg.notifyHistory ? svc.storePath : ""
+    path: svc.historyEnabled && svc.storeReady ? svc.storePath : ""
     printErrors: false
     atomicWrites: true
     onLoaded: {
-      if (svc.storeLoaded) return
+      if (!svc.historyEnabled || !svc.storeReady || svc.storeLoaded) return
+      const hadPendingRows = svc.rows.length > 0
       svc.storeLoaded = true
       svc.rows = NM.prune(svc.rows.concat(NM.parseStore(text(), 0)), svc.cfg.notifyHistoryLimit, Date.now())
+      if (hadPendingRows) svc.saveSoon()
     }
-    onLoadFailed: svc.storeLoaded = true
+    onLoadFailed: {
+      if (!svc.historyEnabled || !svc.storeReady || svc.storeLoaded) return
+      svc.storeLoaded = true
+      if (svc.rows.length) svc.saveSoon()
+    }
   }
   Timer { id: saveTimer; interval: 400; onTriggered: svc.flush() }
-  function saveSoon() { if (cfg.notifyHistory && storeLoaded) saveTimer.restart() }
+  function saveSoon() {
+    if (historyEnabled && storeLoaded) saveTimer.restart()
+    else if (historyEnabled && !storeReady) reconcileStore()
+  }
+
+  // The host's FileView atomic replace preserves the existing file mode.
+  // Prepare it once at 0600; serialize a removal with setup so a stale
+  // process cannot recreate the history after the setting was disabled.
   Process {
-    id: storeMaker
-    property string body: ""
-    command: ["sh", "-c", 'umask 077; mkdir -p "$1" && touch "$2" && chmod 600 "$2"', "sh", svc.island.agendaDir, svc.storePath]
-    onExited: storeFile.setText(body)
-  }
-  function flush() {
-    if (!cfg.notifyHistory) return
-    if (storeMaker.running) { saveTimer.restart(); return }
-    storeMaker.body = NM.serialise(rows)
-    storeMaker.running = true
-  }
-  // History switched off: nothing of it stays on disk.
-  Connections {
-    target: svc
-    function onCfgChanged() {
-      if (svc.cfg.notifyHistory) return
-      svc.storeLoaded = false
-      Quickshell.execDetached(["rm", "-f", svc.storePath])
+    id: storeWork
+    property string action: ""
+    onExited: code => {
+      const actionDone = action
+      if (actionDone === "remove") {
+        if (code !== 0) return
+        svc.purgeStore = false
+      }
+      if (actionDone === "prepare" && code === 0 && svc.historyEnabled && !svc.purgeStore)
+        svc.storeReady = true
+      if (code === 0) Qt.callLater(svc.reconcileStore)
     }
   }
+  function reconcileStore() {
+    if (storeWork.running) return
+    if (purgeStore) {
+      storeWork.action = "remove"
+      storeWork.command = ["rm", "-f", storePath]
+    } else {
+      if (!historyEnabled || storeReady) return
+      storeWork.action = "prepare"
+      storeWork.command = ["sh", "-c", 'umask 077; mkdir -p "$1" && touch "$2" && chmod 600 "$2"', "sh", island.agendaDir, storePath]
+    }
+    storeWork.running = true
+  }
+  function flush() {
+    if (historyEnabled && storeLoaded) storeFile.setText(NM.serialise(rows))
+  }
+  function configureStore() {
+    if (!historyEnabled) {
+      saveTimer.stop()
+      storeReady = false
+      storeLoaded = false
+      purgeStore = true
+    }
+    reconcileStore()
+  }
+  onHistoryEnabledChanged: configureStore()
+  Component.onCompleted: configureStore()
 
   // ---------------------------------------------------------------- probe
 
