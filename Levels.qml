@@ -23,7 +23,7 @@ Item {
   }
 
   function feedback(icon, value) {
-    if (island.osdEnabled && !island.isOpen && value >= 0)
+    if (island.osdLive && !island.isOpen && value >= 0)
       island.showOsd(JSON.stringify({icon: icon, value: value}))
   }
   Timer { id: ready; running: true; interval: 1200 }
@@ -59,7 +59,7 @@ Item {
   }
   // Keep the responsive fallback until backlight change events are verified
   // on supported drivers. A FileView notification can refresh even sooner.
-  readonly property bool relevant: maximum > 0 && (island.osdEnabled || island.isOpen)
+  readonly property bool relevant: maximum > 0 && (island.osdLive || island.isOpen)
   Timer {
     running: levels.relevant
     interval: 220

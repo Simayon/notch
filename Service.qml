@@ -111,6 +111,8 @@ Item {
   // only one plugin can own the "osd" IPC target, so Omarchy's has to be
   // disabled first (omarchy plugin disable omarchy.osd).
   readonly property bool osdEnabled: cfg.osd
+  property bool omarchyOsdDisabled: false
+  readonly property bool osdLive: osdEnabled && omarchyOsdDisabled
   readonly property bool batteryEnabled: cfg.battery
   // Click the date to pin Island, open a page or forward to the native clock.
   readonly property string clockClick: cfg.clockClick
@@ -340,9 +342,8 @@ Item {
     runThen(["omarchy", "plugin", "enable", "omarchy." + key], function(ok) {
       if (!ok && !retried) { root.restoreStock(key, done, true); return }
       if (!ok) root.takeoverProblem(key, "restore Omarchy's plugin")
-      if (ok && key === "notifications") {
-        root.writeMarker(false, function() { if (done) done(true) })
-      } else if (done) done(ok)
+      if (ok) root.writeMarker(key, false, function() { if (done) done(true) })
+      else if (done) done(false)
     })
   }
   function setTakeover(key, on) {
@@ -363,7 +364,7 @@ Item {
       if (notificationsLive) return true
       notifyFailed = false
       _probeTries = 0
-    } else if (osdEnabled) return true
+    } else if (osdLive) return true
     function disableStock() {
       root.runThen(["omarchy", "plugin", "disable", "omarchy." + key], function(ok) {
         if (!ok) {
@@ -379,12 +380,11 @@ Item {
         })
       })
     }
-    // Record a recovery hint before stopping the stock notification server.
-    if (notification) writeMarker(true, function(ok) {
+    // Record a recovery hint before stopping either stock plugin.
+    writeMarker(key, true, function(ok) {
       if (ok) disableStock()
       else root.takeoverProblem(key, "record a recovery marker")
     })
-    else disableStock()
     return true
   }
   function setOsd(on) { return setTakeover("osd", on) }
@@ -487,7 +487,12 @@ Item {
         root.settings = mine
         root.hasEntry = !!mine.id
         root.omarchyNotificationsDisabled = disabled.indexOf("omarchy.notifications") !== -1
-        if (!root._configRead) { root._configRead = true; orphanCheck.running = true }
+        root.omarchyOsdDisabled = disabled.indexOf("omarchy.osd") !== -1
+        if (!root._configRead) {
+          root._configRead = true
+          notificationMarkerCheck.running = true
+          osdMarkerCheck.running = true
+        }
         root.onBar = placed
         root.elsewhenEntry = elsewhen
         var bar = config.bar || {}
@@ -1310,7 +1315,7 @@ Item {
 
   IpcHandler {
     target: "osd"
-    enabled: root.osdEnabled
+    enabled: root.osdLive
     function show(payloadJson: string): string { return root.showOsd(payloadJson) ? "ok" : "invalid" }
     function close(): string { root.dismissPeek("osd"); return "ok" }
     function state(): string { return root.peeking && root.peekReason === "osd" ? "open" : "closed" }
@@ -1531,58 +1536,73 @@ Item {
     console.warn("island: the notification server did not answer; giving notifications back to Omarchy")
     _probeTries = 0
     notifyFailed = true
-    notificationRecovery.restart()
+    queueStockRecovery("notifications")
   }
 
-  // A marker for "the island took Omarchy's notifications". If it's there
-  // but the setting isn't (reset by hand, reinstall), Omarchy gets them
-  // back at startup.
+  // Markers survive a shell exit between disabling stock and saving ownership.
+  property var stockRecoveryQueue: []
+  function queueStockRecovery(key) {
+    if (!stockRecoveryQueue.includes(key)) stockRecoveryQueue = stockRecoveryQueue.concat(key)
+    stockRecovery.restart()
+  }
+  function recoverStock(key) {
+    if (key === "notifications" && notifyFailed) return setNotifications("off")
+    var disabled = key === "osd" ? omarchyOsdDisabled : omarchyNotificationsDisabled
+    if (!disabled) return writeMarker(key, false)
+    var wanted = key === "osd" ? osdEnabled : notificationsEnabled
+    return wanted || setTakeover(key, false)
+  }
   Timer {
-    id: notificationRecovery
+    id: stockRecovery
     interval: 100
-    onTriggered: if (!root.setNotifications("off")) restart()
+    onTriggered: {
+      if (root.stockRecoveryQueue.length === 0) return
+      if (!root.takeoverBusy() && root.recoverStock(root.stockRecoveryQueue[0]))
+        root.stockRecoveryQueue = root.stockRecoveryQueue.slice(1)
+      if (root.stockRecoveryQueue.length > 0) restart()
+    }
   }
-  function writeMarker(on, done) {
+  function writeMarker(key, on, done) {
+    var marker = agendaDir + "/" + key + ".takeover"
     return runThen(on
-      ? ["sh", "-c", 'mkdir -p "$1" && : > "$1/notifications.takeover"', "sh", agendaDir]
-      : ["rm", "-f", agendaDir + "/notifications.takeover"], done)
+      ? ["sh", "-c", 'mkdir -p "$1" && : > "$2"', "sh", agendaDir, marker]
+      : ["rm", "-f", marker], done)
   }
-  // Disabling or removing the island (omarchy plugin disable/remove, bar
-  // reset) drops its entry from shell.json, and with it the settings that
-  // hand the OSD and the notifications to it: Omarchy would be left with
-  // neither, and the island isn't loaded any more to notice. Omarchy has no
-  // uninstall hook, and from inside, being torn down for that looks the same
-  // as a shell restart; so a detached check looks a moment later, when the
-  // plugin folder may already be gone: entry still there, nothing to do;
-  // entry gone, Omarchy gets back what the island had.
+  // Teardown can mean restart, removal or disabling Notch. A detached
+  // check distinguishes them after the host finishes writing shell.json.
   readonly property string giveBackScript: '
     sleep 3
     cfg="$HOME/.config/omarchy/shell.json"; id=$1; state=$2; shift 2
-    kept=$(jq --arg id "$id" \'[.plugins[]?, (.bar.layout // {} | .[]? | arrays | .[])]
-      | any(if type == "object" then .id == $id else . == $id end)\' "$cfg" 2>/dev/null) || exit 0
-    [ "$kept" = false ] || exit 0
-    for p; do
-      if omarchy plugin enable "$p" >/dev/null 2>&1 && [ "$p" = omarchy.notifications ]; then
-        rm -f "$state/notifications.takeover"
+    active=$(jq --arg id "$id" \'((.disabledPlugins // []) | index($id) == null)
+      and ([.plugins[]?, (.bar.layout // {} | .[]? | arrays | .[])]
+      | any(if type == "object" then .id == $id else . == $id end))\' "$cfg" 2>/dev/null) || exit 0
+    [ "$active" = false ] || exit 0
+    for key in notifications osd; do
+      marker="$state/$key.takeover"
+      case " $* " in
+        *" $key "*) ;;
+        *) [ -e "$marker" ] || continue ;;
+      esac
+      if omarchy plugin enable "omarchy.$key" >/dev/null 2>&1; then
+        rm -f -- "$marker"
       fi
     done
   '
   Component.onDestruction: {
     var giveBack = []
-    if (osdEnabled) giveBack.push("omarchy.osd")
-    if (notificationsEnabled) giveBack.push("omarchy.notifications")
-    if (giveBack.length > 0)
-      Quickshell.execDetached(["sh", "-c", giveBackScript, "sh", pluginId, agendaDir].concat(giveBack))
+    if (osdEnabled) giveBack.push("osd")
+    if (notificationsEnabled) giveBack.push("notifications")
+    Quickshell.execDetached(["sh", "-c", giveBackScript, "sh", pluginId, agendaDir].concat(giveBack))
   }
   Process {
-    id: orphanCheck
+    id: notificationMarkerCheck
     command: ["test", "-e", root.agendaDir + "/notifications.takeover"]
-    onExited: (code) => {
-      if (code !== 0 || root.notificationsEnabled) return
-      if (!root.omarchyNotificationsDisabled) { root.writeMarker(false); return }
-      console.warn("island: notifications were left with the island; giving them back to Omarchy")
-      notificationRecovery.restart()
-    }
+    onExited: code => { if (code === 0) root.queueStockRecovery("notifications") }
+  }
+  Process {
+    id: osdMarkerCheck
+    command: ["test", "-e", root.agendaDir + "/osd.takeover"]
+    onExited: code => { if (code === 0) root.queueStockRecovery("osd") }
   }
 
   // The same IPC Omarchy's notifications plugin answers (names, arguments
@@ -1935,7 +1955,7 @@ Item {
         title: root.title, position: Math.round(root.position), length: Math.round(root.length),
         timerRunning: root.timerRunning, timerRemaining: Math.ceil(focusTimer.remainingAt(Date.now()) / 1000),
         timerPhase: root.timerPhase, timerRounds: root.timerRounds,
-        focusMinutes: root.focusMinutes, lang: root.lang, page: root.page, osd: root.osdEnabled,
+        focusMinutes: root.focusMinutes, lang: root.lang, page: root.page, osd: root.osdEnabled, osdLive: root.osdLive,
         battery: root.batteryLevel, charging: root.charging,
         notifications: root.notificationsLive ? "island" : (root.notificationsStandby ? "standby" : "off"),
         unread: root.unread, dnd: root.doNotDisturb, keyboard: root.keyboardGrab,
