@@ -1942,6 +1942,7 @@ Item {
         cornerActivity: root.cfg.ringActivity,
         monitor: root.cfg.monitor, monitorNames: root.monitorNames,
         monitorTargets: root.monitorTargets, panelScreen: root.panelScreen,
+        worldTicking: worldTick.running, worldZoneCheckedAt: root.zoneProbeAt,
         canApplyLayout: root.canApplyLayout, centerCue: root.centerCueKind, activeDownloads: root.activeDownloads,
         windows: islandWindows.instances.map(window => window.focusLayout()) })
     }
