@@ -32,7 +32,8 @@ PanelWindow {
         inwardGrowth: lyricPill.inwardGrowth, fullWidth: lyricPill.fullW, fullHeight: lyricPill.fullH },
       viewport: {width: width, height: height},
       cornerBounds: {x: lyricPill.x, y: lyricPill.y, width: lyricPill.width, height: lyricPill.height},
-      bodyAnchor: cornerBody ? "corner" : "clock",
+      bodyAnchor: lyricsSurface ? "lyrics" : cornerBody ? "corner" : "clock",
+      lyricsExpanded: lyricsExpanded,
       panelBounds: {x: body.x, y: body.y, width: body.width, height: body.height},
       hitBounds: {x: islandZone.x, y: islandZone.y, width: islandZone.width, height: islandZone.height},
       lensBounds: {x: dockLens.x, y: dockLens.y, width: dockLens.width, height: dockLens.height, inverted: dockLens.inverted},
@@ -104,12 +105,14 @@ PanelWindow {
   readonly property bool cornerBottom: fixedCorner ? selectedCorner.startsWith("bottom-") : edge === "bottom"
   readonly property bool cornerLeft: fixedCorner && selectedCorner.endsWith("-left")
   // Fixed placement is for the corner widget, not the main clock panel.
-  readonly property bool cornerBody: IslandGeometry.panelAtCorner(fixedCorner && corner, mode, island.openAnchor)
-  readonly property bool bodyVertical: vertical && !cornerBody
-  readonly property bool bodyBottom: cornerBody ? cornerBottom : edge === "bottom"
+  readonly property bool cornerBody: !lyricsSurface && IslandGeometry.panelAtCorner(fixedCorner && corner, mode, island.openAnchor)
+  readonly property bool bodyVertical: vertical && !cornerBody && !lyricsSurface
+  readonly property bool bodyBottom: lyricsSurface && corner ? cornerBottom : cornerBody ? cornerBottom : edge === "bottom"
   readonly property real cornerMarginX: (triangleCorner ? 0 : Style.space(9)) + Style.space(island.cfg.cornerMarginX ?? 0)
   readonly property real cornerMarginY: (triangleCorner ? 0 : Style.space(4) + gap) + Style.space(island.cfg.cornerMarginY ?? 0)
-  readonly property real bodyHeightLimit: cornerBody
+  readonly property real bodyHeightLimit: lyricsSurface && corner
+    ? Math.max(0, Math.min(maxDepth, height - lyricsReserve.height - cornerMarginY - Style.space(16)))
+    : cornerBody
     ? Math.max(0, Math.min(Style.space(640), height - cornerMarginY * 2 - (vertical ? 0 : barSize)))
     : vertical ? height - Style.space(40) : maxDepth
   function atCorner(w, h, extraY) {
@@ -212,14 +215,27 @@ PanelWindow {
     || (island.cfg.statusFullscreen === "critical" && urgentPeek))
   readonly property bool hasStrip: island.cfg.statusStrip
     && (!vertical || fixedCorner) && !island.barHidden && !inFullscreen
-  readonly property bool lyricStrip: hasStrip && mode === "peek" && island.peekReason === "lyrics"
+  property bool lyricsExpanded: false
+  readonly property bool lyricsSurface: lyricsExpanded || (mode === "peek" && island.peekReason === "lyrics")
+  readonly property bool lyricStrip: hasStrip && lyricsSurface
+  readonly property var lyricsReserve: atCorner(lyricPill.fullW, lyricPill.fullH)
+  function lyricsBox(w, h) {
+    const space = Style.space(10)
+    if (corner) return IslandGeometry.lyricsNextToCorner(lyricsReserve, width, height, w, h, space,
+      cornerLeft, cornerBottom, island.cfg.cornerLyrics === "above", openWidth)
+    return IslandGeometry.lyricsNextToClock(edge, width, height, clockCenter, clockLength,
+      barSize + gap, w, h, space, island.cfg.lyricsSide === "left", openWidth, notchDepth)
+  }
+  Connections {
+    target: win.island
+    function onPinnedChanged() { if (win.island.pinned) win.lyricsExpanded = false }
+  }
   // Corner mode: the status and lyric pills rest in the top-right corner
   // instead of widening the notch, and glide back for events.
   readonly property bool corner: island.cfg.cornerMode && hasStrip
   // Docked: resting in the corner. Events splash it out; it splashes back in after.
   readonly property bool cornerStrip: corner && (mode === "closed" || lyricStrip) && statusLoader.implicitWidth > 0
   readonly property bool cornerShow: cornerStrip
-  readonly property bool lyricDock: corner && lyricStrip && island.cfg.cornerLyrics === "above"
   readonly property bool sideOpen: corner && mode === "open" && island.openAnchor === "corner"
   readonly property bool droplet: corner && island.cfg.cornerDroplet
   // An eligible compact strip can discover dynamic icons even before it has a width.
@@ -243,6 +259,7 @@ PanelWindow {
   readonly property int dotsFrom: barSize + gap + Style.space(3)
     + (compact && !cornerGlanceShown ? targetHeight : 0) + (notchShown ? notchDepth : 0)
   onModeChanged: {
+    if (mode !== "open") lyricsExpanded = false
     if (mode === "open") keepOpen = true
     else if (mode === "peek") keepPeek = true
     if (mode !== "open") openRelease.restart()
@@ -278,7 +295,7 @@ PanelWindow {
 
   // The body centers on the clock but never runs off the screen; it glides
   // when a page change resizes it next to a screen corner.
-  readonly property real wantedCenter: (lyricDock || sideOpen)
+  readonly property real wantedCenter: sideOpen
     ? screenLength - Style.space(10) - ear - targetAlong / 2
     : IslandGeometry.clampCenter(clockCenter,
         Math.max(targetAlong, vertical ? 0 : openWidth) + 2 * ear, screenLength, Style.space(8))
@@ -452,8 +469,10 @@ PanelWindow {
     id: islandZone
     readonly property bool active: win.mode !== "closed" || win.compact
     readonly property real len: active ? Math.ceil(win.targetAlong) + (win.island.cfg.floating ? 0 : 2 * win.ear) : 0
-    readonly property var r: win.cornerBody
-      ? win.atCorner(active ? Math.ceil(win.targetWidth) : 0, active ? Math.ceil(win.targetHeight) : 0)
+    readonly property var lyricRect: win.lyricsSurface ? win.lyricsBox(Math.ceil(win.targetWidth), Math.ceil(win.targetHeight)) : null
+    readonly property var r: lyricRect
+      ? ({ x: lyricRect.x, y: lyricRect.y, width: Math.ceil(win.targetWidth), height: Math.ceil(win.targetHeight) })
+      : win.cornerBody ? win.atCorner(active ? Math.ceil(win.targetWidth) : 0, active ? Math.ceil(win.targetHeight) : 0)
       : win.place(win.bodyCenter - len / 2, len, win.barSize, active ? win.gap + Math.ceil(win.targetAcross) : 0)
     x: r.x; y: r.y; width: r.width; height: r.height
   }
@@ -505,7 +524,12 @@ PanelWindow {
   function openHoveredPeek() {
     // Claiming a display opens the panel and can synchronously dismiss a peek.
     const reason = island.peekReason
-    if (!requestHover()) return
+    if (reason === "lyrics") lyricsExpanded = true
+    if (!requestHover()) {
+      lyricsExpanded = false
+      return
+    }
+    if (reason === "lyrics") island.page = "home"
     if (reason === "notification" && island.pages.includes("notifications"))
       island.page = "notifications"
     else if (reason === "agent" || reason === "agentWaiting") island.page = "home"
@@ -524,7 +548,8 @@ PanelWindow {
         leaveTimer.stop()
         win.island.refreshAnchors()
         if (win.peeking && win.peekView?.interactiveNote) return
-        if (win.peeking) {
+        if (win.peeking && (win.island.peekReason !== "lyrics"
+          || islandZone.contains(islandZone.mapFromItem(win.contentItem, point.position)))) {
           win.openHoveredPeek()
         } else if (!win.compact || win.island.hoverOpen) enterTimer.restart()
       } else {
@@ -682,7 +707,7 @@ PanelWindow {
     // Use the same fixed corner as the collapsed badge, not the clock-side
     // position the hover/lyrics transition may still be animating from.
     readonly property var restBox: win.fixedCorner
-      ? win.atCorner(glance.implicitWidth, glance.implicitHeight, lyricPill.lyricBelow) : null
+      ? win.atCorner(glance.implicitWidth, glance.implicitHeight) : null
     x: Math.round(restBox ? restBox.x + (restBox.width - width) / 2
       : lyricPill.cornerX + (lyricPill.width - width) / 2)
     y: Math.round(restBox ? (win.cornerBottom ? restBox.y + restBox.height + crown - height : restBox.y - crown)
@@ -796,19 +821,17 @@ PanelWindow {
     readonly property real besideX: stacked ? (win.width - width) / 2
       : leftSide ? win.bodyCenter - offset * separation - width : win.bodyCenter + offset * separation
     // The corner pill's right edge lines up with the bar's (it sits Style.space(9) in from the screen edge, plus the bar border).
-    readonly property var fixedRect: win.fixedCorner ? win.atCorner(width, height, lyricBelow) : null
+    readonly property var fixedRect: win.fixedCorner ? win.atCorner(width, height) : null
     readonly property real cornerX: fixedRect ? fixedRect.x : win.width - win.cornerMarginX - width
     x: Math.round(besideX + (cornerX - besideX) * dock)
     readonly property real lyricHeight: win.peekView ? win.peekView.implicitHeight + 2 * Style.spacing.lg : height
     readonly property real depth: win.barSize + win.gap + (stacked ? lyricHeight + margin
       : Math.max(0, (lyricHeight - height) / 2))
     readonly property real homeY: win.edge === "bottom" ? win.height - depth - height : depth
-    // With lyrics docked above the pill, the pill sits below them.
-    readonly property real lyricBelow: win.lyricDock ? body.height + Style.space(8) : 0
     readonly property real cornerGap: Style.space(4) + Style.space(win.island.cfg.cornerMarginY ?? 0)
     readonly property real cornerY: fixedRect ? fixedRect.y
-      : win.edge === "bottom" ? win.height - win.barSize - win.gap - cornerGap - lyricBelow - height
-        : win.barSize + win.gap + cornerGap + lyricBelow
+      : win.edge === "bottom" ? win.height - win.barSize - win.gap - cornerGap - height
+        : win.barSize + win.gap + cornerGap
     y: Math.round(homeY + (cornerY - homeY) * dock)
     Behavior on y { enabled: lyricPill.shown && win.morph && !win.corner; NumberAnimation { duration: Style.duration(145); easing.type: Easing.OutCubic } }
     radius: down ? Math.min(width, height) / 2 * (1 - expand)
@@ -903,13 +926,14 @@ PanelWindow {
     readonly property real along: win.bodyVertical ? height : width
     readonly property real across: win.bodyVertical ? width : height
     readonly property real inset: win.barSize + win.gap
-    readonly property var fixedRect: win.cornerBody ? win.atCorner(width, height) : null
+    readonly property var fixedRect: win.lyricsSurface ? win.lyricsBox(width, height)
+      : win.cornerBody ? win.atCorner(width, height) : null
     x: fixedRect ? fixedRect.x : !win.vertical ? win.bodyCenter - width / 2 : win.edge === "right" ? win.width - inset - width : inset
     y: fixedRect ? fixedRect.y : win.vertical ? win.bodyCenter - height / 2 : win.edge === "bottom" ? win.height - inset - height : inset
 
     Rectangle {
       anchors.fill: parent
-      visible: (win.cornerBody || win.island.cfg.floating) && !win.cornerGlanceShown
+      visible: (win.lyricsSurface || win.cornerBody || win.island.cfg.floating) && !win.cornerGlanceShown
       radius: Math.min(width / 2, height / 2, win.radius)
       color: win.surface
       border.color: win.shellStroke
@@ -917,7 +941,7 @@ PanelWindow {
     }
 
     IslandShape {
-      visible: !win.cornerBody && !win.island.cfg.floating && bodyWidth > 0.5 && bodyHeight > 0.5
+      visible: !win.lyricsSurface && !win.cornerBody && !win.island.cfg.floating && bodyWidth > 0.5 && bodyHeight > 0.5
       edge: win.edge
       // A spring can dip just below zero while closing.
       bodyWidth: body.along
@@ -1014,7 +1038,7 @@ PanelWindow {
               }
               opacity: presence
               visible: presence > 0 && !(peekItem.reason === "notification" && !note)
-              transformOrigin: win.cornerBody
+              transformOrigin: (win.cornerBody || (win.lyricsSurface && win.corner))
                 ? (win.cornerLeft ? (win.cornerBottom ? Item.BottomLeft : Item.TopLeft)
                   : (win.cornerBottom ? Item.BottomRight : Item.TopRight))
                 : win.bodyBottom ? Item.Bottom : (win.edge === "left" ? Item.Left

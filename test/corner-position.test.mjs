@@ -61,3 +61,30 @@ test("a fixed corner does not move the main clock panel or its resting face", ()
   assert.equal(g.panelAtCorner(true, "peek", "clock"), true)
   assert.equal(g.panelAtCorner(false, "open", "corner"), false)
 })
+
+test("corner lyrics leave room for the droplet while the card grows in place", () => {
+  const g = load("IslandGeometry.js")
+  for (const corner of ["top-left", "top-right", "bottom-left", "bottom-right"]) {
+    const left = corner.endsWith("left"), bottom = corner.startsWith("bottom")
+    const pill = g.cornerBox(corner, "top", 1920, 1080, 110, 144, 9, 12, 35)
+    for (const stack of [false,true]) {
+      const small = g.lyricsNextToCorner(pill,1920,1080,220,44,10,left,bottom,stack,420)
+      const large = g.lyricsNextToCorner(pill,1920,1080,420,325,10,left,bottom,stack,420)
+      for (const [r,w,h] of [[small,220,44],[large,420,325]]) {
+        const overlaps = r.x < pill.x+pill.width && r.x+w > pill.x && r.y < pill.y+pill.height && r.y+h > pill.y
+        assert.equal(overlaps, false)
+      }
+      assert.ok(small.x >= large.x && small.x+220 <= large.x+420)
+      assert.ok(small.y >= large.y && small.y+44 <= large.y+325)
+    }
+  }
+})
+
+test("lyrics next to the top clock do not cover its resting pill", () => {
+  const g = load("IslandGeometry.js")
+  const small = g.lyricsNextToClock("top",1920,740,960,120,44,220,44,10,false,420,9)
+  const large = g.lyricsNextToClock("top",1920,740,960,120,44,420,320,10,false,420,9)
+  assert.equal(small.x, large.x)
+  assert.equal(small.y, large.y)
+  assert.ok(small.x > 1020)
+})

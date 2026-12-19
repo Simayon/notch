@@ -10,7 +10,7 @@ test("hover navigation remembers the original cue before panel ownership dismiss
   for (const [peekReason, expected] of [["notification", "notifications"], ["agentWaiting", "home"]]) {
     const island = { peekReason, pages: ["home", "focus", "notifications"], page: "focus" }
     vm.runInNewContext(method + "\nopenHoveredPeek()", {
-      island,
+      island, lyricsExpanded:false,
       requestHover() { island.peekReason = ""; return true }
     })
     assert.equal(island.page, expected)
@@ -19,6 +19,14 @@ test("hover navigation remembers the original cue before panel ownership dismiss
 
 test("a refused hover cannot change the already-owned panel", () => {
   const island = { peekReason: "notification", pages: ["home", "notifications"], page: "home" }
-  vm.runInNewContext(method + "\nopenHoveredPeek()", { island, requestHover: () => false })
+  vm.runInNewContext(method + "\nopenHoveredPeek()", { island, lyricsExpanded:false, requestHover: () => false })
   assert.equal(island.page, "home")
+})
+
+test("lyrics choose Home and keep their own anchor before the panel opens", () => {
+  const island = { peekReason: "lyrics", pages:["home", "focus"], page:"focus" }
+  const ctx = { island, lyricsExpanded:false, requestHover(){ assert.equal(ctx.lyricsExpanded,true); return true } }
+  vm.runInNewContext(method + "\nopenHoveredPeek()", ctx)
+  assert.equal(island.page,"home")
+  assert.equal(ctx.lyricsExpanded,true)
 })

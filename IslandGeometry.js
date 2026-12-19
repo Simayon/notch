@@ -61,6 +61,34 @@ function panelAtCorner(fixedCorner, mode, openAnchor) {
   return fixedCorner && (mode === "peek" || (mode === "open" && openAnchor === "corner"))
 }
 
+// Reserve the same side for collapsed lyrics and for the fully open card.
+function lyricsNextToCorner(pill, areaW, areaH, w, h, gap, left, bottom, stack, grownWidth) {
+  var sideRoom = left ? areaW - (pill.x + pill.width) : pill.x
+  var stacked = stack || sideRoom < grownWidth + 2 * gap
+  var x = stacked ? (left ? pill.x : pill.x + pill.width - w)
+    : left ? pill.x + pill.width + gap : pill.x - w - gap
+  var y = stacked ? (bottom ? pill.y - gap - h : pill.y + pill.height + gap)
+    : bottom ? pill.y + pill.height - h : pill.y
+  return { x: Math.max(0, Math.min(areaW - w, x)), y: Math.max(0, Math.min(areaH - h, y)) }
+}
+
+function lyricsNextToClock(edge, areaW, areaH, center, clockLength, inset, w, h, gap, preferLeft, grownWidth, pillDepth) {
+  var vertical = isVertical(edge)
+  var span = vertical ? areaH : areaW
+  var along = vertical ? h : w
+  var needed = vertical ? h : grownWidth
+  var leftEnd = center - clockLength / 2 - gap
+  var rightStart = center + clockLength / 2 + gap
+  var fitsLeft = leftEnd - needed >= gap
+  var fitsRight = rightStart + needed <= span - gap
+  var sideLeft = fitsLeft && (preferLeft || !fitsRight)
+  var beside = fitsLeft || fitsRight
+  var start = beside ? (sideLeft ? leftEnd - along : rightStart) : center - along / 2
+  var depth = inset + (beside ? 0 : pillDepth + gap)
+  var rectValue = rect(edge, areaW, areaH, start, along, depth, vertical ? w : h)
+  return { x: Math.max(0, Math.min(areaW - w, rectValue.x)), y: Math.max(0, Math.min(areaH - h, rectValue.y)) }
+}
+
 // Keeps a span of `len` centered on `center` inside [margin, total - margin],
 // so an island anchored to a clock near a screen corner stays on screen.
 function clampCenter(center, len, total, margin) {
