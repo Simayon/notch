@@ -77,6 +77,17 @@ Omarchy fetches the latest default branch, shows the changes, asks for confirmat
 git -C ~/.config/omarchy/plugins/simayon.notch remote set-url origin https://github.com/Simayon/notch.git
 ```
 
+## Idle resource use
+
+On a Lenovo LOQ running Omarchy, enabling Notch added about **22 MiB of RAM** and **1.6 percentage points of one CPU core** at idle.
+
+| Omarchy shell and helpers | RAM (PSS) | CPU (one core) |
+| --- | ---: | ---: |
+| Notch off, stock overlays enabled | 362 MiB | 0.4% |
+| Notch on | 384 MiB | 2.0% |
+
+These are short, eight-second idle samples from one laptop, not peak-load or battery-life measurements.
+
 ## Requirements and troubleshooting
 
 Use Omarchy with Hyprland and Quickshell. Audio uses PipeWire, media uses MPRIS, and device indicators use UPower and Bluetooth. Laptop brightness requires brightnessctl and a writable backlight. The plugin uses Omarchy commands, Bash, coreutils, findutils, jq, timedatectl and Nerd Fonts. Notifications and clipboard actions use libnotify and wl-clipboard. Lyrics and remote calendars use curl.
