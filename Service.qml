@@ -605,12 +605,13 @@ Item {
 
   // Opens the island on `name`, or closes it if it's already up there.
   function openOn(name, screen, anchor) {
-    if (pinned && page === name && (!monitorTargets.includes(screen) || panelScreen === screen)) {
+    if (pinned && page === name && (!anchor || openAnchor === anchor)
+        && (!monitorTargets.includes(screen) || panelScreen === screen)) {
       pinned = false
       return true
     }
-    ownership.pinAt(screen)
     if (anchor) openAnchor = anchor
+    ownership.pinAt(screen)
     showPage(name)
     return true
   }
@@ -1991,7 +1992,7 @@ Item {
     function ping(): string { return "ok" }
     function focusLayout(): string {
       return JSON.stringify({ source: String(Qt.resolvedUrl("Service.qml")),
-        revision: "corner-audit-1", timerActive: root.timerActive,
+        revision: "corner-clock-anchor-1", timerActive: root.timerActive,
         cornerActivity: root.cfg.ringActivity,
         monitor: root.cfg.monitor, monitorNames: root.monitorNames,
         monitorTargets: root.monitorTargets, panelScreen: root.panelScreen,

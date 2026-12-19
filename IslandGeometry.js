@@ -56,6 +56,11 @@ function cornerLabelBox(x, y, w, h, areaW, areaH, labelW, labelH, inset, stacked
     y: Math.round(clamp(labelY, 0, areaH - labelH)), width: width }
 }
 
+// Clock-triggered pages keep their bar anchor even with a fixed corner.
+function panelAtCorner(fixedCorner, mode, openAnchor) {
+  return fixedCorner && (mode === "peek" || (mode === "open" && openAnchor === "corner"))
+}
+
 // Keeps a span of `len` centered on `center` inside [margin, total - margin],
 // so an island anchored to a clock near a screen corner stays on screen.
 function clampCenter(center, len, total, margin) {

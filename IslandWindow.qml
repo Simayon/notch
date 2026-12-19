@@ -32,6 +32,7 @@ PanelWindow {
         inwardGrowth: lyricPill.inwardGrowth, fullWidth: lyricPill.fullW, fullHeight: lyricPill.fullH },
       viewport: {width: width, height: height},
       cornerBounds: {x: lyricPill.x, y: lyricPill.y, width: lyricPill.width, height: lyricPill.height},
+      bodyAnchor: cornerBody ? "corner" : "clock",
       panelBounds: {x: body.x, y: body.y, width: body.width, height: body.height},
       hitBounds: {x: islandZone.x, y: islandZone.y, width: islandZone.width, height: islandZone.height},
       lensBounds: {x: dockLens.x, y: dockLens.y, width: dockLens.width, height: dockLens.height, inverted: dockLens.inverted},
@@ -102,7 +103,8 @@ PanelWindow {
     ? (edge === "bottom" ? "bottom-right" : "top-right") : island.cfg.cornerPosition
   readonly property bool cornerBottom: fixedCorner ? selectedCorner.startsWith("bottom-") : edge === "bottom"
   readonly property bool cornerLeft: fixedCorner && selectedCorner.endsWith("-left")
-  readonly property bool cornerBody: fixedCorner && corner
+  // Fixed placement is for the corner widget, not the main clock panel.
+  readonly property bool cornerBody: IslandGeometry.panelAtCorner(fixedCorner && corner, mode, island.openAnchor)
   readonly property bool bodyVertical: vertical && !cornerBody
   readonly property bool bodyBottom: cornerBody ? cornerBottom : edge === "bottom"
   readonly property real cornerMarginX: (triangleCorner ? 0 : Style.space(9)) + Style.space(island.cfg.cornerMarginX ?? 0)

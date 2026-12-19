@@ -52,3 +52,12 @@ test("only Sideways and Drop-down are offered and the old down preference migrat
   assert.equal(settings.normalize({cornerExpand: "list"}).cornerExpand, "list")
   assert.equal(settings.normalize({cornerExpand: "side"}).cornerExpand, "side")
 })
+
+test("a fixed corner does not move the main clock panel or its resting face", () => {
+  const g = load("IslandGeometry.js")
+  assert.equal(g.panelAtCorner(true, "closed", "clock"), false)
+  assert.equal(g.panelAtCorner(true, "open", "clock"), false)
+  assert.equal(g.panelAtCorner(true, "open", "corner"), true)
+  assert.equal(g.panelAtCorner(true, "peek", "clock"), true)
+  assert.equal(g.panelAtCorner(false, "open", "corner"), false)
+})
