@@ -63,7 +63,7 @@ Item {
   UsbStorage {
     watching: root.cfg.cornerMode && root.cfg.statusStrip && root.cfg.cornerDroplet
     watchVideo: root.cfg.privacyDots
-    onVideoTopologyChanged: root.privacyLoaderItem?.refreshCameraPresence()
+    onVideoTopologyChanged: privacyLoader.item?.refreshCameraPresence()
     onCue: (kind, bytes) => {
       if (root.isOpen) return
       var capacity = kind === "usbAdded" ? UsbStorageModel.capacity(bytes) : ""
@@ -1067,8 +1067,6 @@ Item {
   // iCal links. Read only, like the external ones.
   property var icsEvents: []
   readonly property var allEvents: localEvents.concat(externalEvents, icsEvents)
-  // What the agenda peek is about: { title, time, minutes }.
-  property var agendaNote: null
 
   FileView {
     id: eventsFile
@@ -1174,10 +1172,10 @@ Item {
       if (_fired[due[i].key]) continue
       _fired[due[i].key] = true
       var ev = due[i].event
-      agendaNote = { title: ev.title, time: ev.time, minutes: due[i].minutes }
+      var note = { title: ev.title, time: ev.time, minutes: due[i].minutes }
       Quickshell.execDetached(["notify-send", "-a", "Island", "--", ev.title,
         due[i].minutes > 0 ? tr("eventIn", due[i].minutes) + " · " + ev.time : tr("eventNow")])
-      peek("agenda", 8000)
+      peek("agenda", 8000, "", note)
     }
     _reminderDeadline = AgendaModel.reminderDeadline(allEvents, now, reminderLead, _fired)
     agendaAlarm.interval = Math.max(25, _reminderDeadline - now.getTime())
@@ -1345,7 +1343,6 @@ Item {
   readonly property bool cameraInUse: cfg.privacyDots && cameraApps.length > 0
   readonly property var privacyNote: PrivacyModel.label({ mic: micInUse ? micApps : [], camera: cameraInUse ? cameraApps : [] })
   readonly property string privacyLabel: privacyNote ? tr(privacyNote.key, privacyNote.arg) : ""
-  readonly property var privacyLoaderItem: privacyLoader.item
   Loader {
     id: privacyLoader
     active: root.cfg.privacyDots

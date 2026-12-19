@@ -25,13 +25,14 @@ Row {
   readonly property string reason: presentation?.reason ?? ""
   readonly property var osd: reason === "osd" ? presentation.payload : null
   readonly property var agentNote: reason === "agent" || reason === "agentWaiting" ? presentation.payload : null
+  readonly property var agendaNote: reason === "agenda" ? presentation.payload : null
 
   // "notification" | "osd" | "agent" | "battery" | "download" | ...
   readonly property var note: reason === "notification" && island.notify ? island.notify.current : null
   readonly property string kind: note ? "notification"
     : reason === "osd" && osd ? "osd"
     : agentNote ? "agent"
-    : reason === "agenda" && island.agendaNote ? "agenda"
+    : agendaNote ? "agenda"
     : reason === "privacy" && island.privacyNote ? "privacy"
     : (reason === "battery" || reason === "batteryCritical") && island.hasBattery ? "battery"
     : reason === "downloadComplete" ? "download"
@@ -192,8 +193,8 @@ Row {
       : root.kind === "privacy" ? root.island.privacyLabel
       : root.kind === "agent" ? root.island.tr(root.agentNote.key, root.agentNote.arg)
         + (root.agentNote.label ? " · " + root.agentNote.label : "")
-      : root.kind === "agenda" ? root.island.agendaNote.title + "  ·  " + (root.island.agendaNote.minutes > 0
-        ? root.island.tr("eventIn", root.island.agendaNote.minutes) : root.island.tr("eventNow"))
+      : root.kind === "agenda" ? root.agendaNote.title + "  ·  " + (root.agendaNote.minutes > 0
+        ? root.island.tr("eventIn", root.agendaNote.minutes) : root.island.tr("eventNow"))
       : root.kind === "lyrics" ? (root.island.lyricLine !== "" ? root.island.lyricLine : "• • •")
       : root.showTimer ? root.island.tr(root.island.timerPhase) + "  " + IslandModel.clock(root.island.timerRemaining)
       : MediaModel.songLine(root.island.title, root.island.artist, root.island.cfg.songText)
