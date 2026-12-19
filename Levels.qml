@@ -49,16 +49,21 @@ Item {
     path: levels.maximum > 0 ? "/sys/class/backlight/" + levels.device + "/brightness" : ""
     preload: true
     blockLoading: false
+    watchChanges: levels.relevant
+    onFileChanged: if (!writer.running && levels.pending < 0) reload()
     onLoaded: {
       const value = Math.round(Number(text().trim()) * 100 / levels.maximum)
       if (levels.brightness >= 0 && levels.brightness !== value) levels.feedback("brightness", value)
       levels.brightness = value
     }
   }
-  // Kernel backlight drivers don't consistently emit file change signals.
+  // Some backlight drivers do not emit file change signals. Sample faster
+  // only while controls are visible; subscribed file changes remain immediate.
+  readonly property bool relevant: maximum > 0 && (island.osdEnabled || island.isOpen)
   Timer {
-    running: levels.maximum > 0 && (levels.island.osdEnabled || levels.island.isOpen)
-    interval: 220
+    running: levels.relevant
+    interval: levels.island.isOpen ? 220 : 750
+    triggeredOnStart: true
     repeat: true
     onTriggered: if (!writer.running && levels.pending < 0) backlight.reload()
   }

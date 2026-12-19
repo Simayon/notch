@@ -157,6 +157,25 @@ function minutesUntil(ev, on, now) {
   return Math.round((d.getTime() - now.getTime()) / 60000)
 }
 
+// Find the first not-yet-fired reminder today, or the next local midnight
+// so recurring events and daylight-saving changes are recalculated by day.
+function reminderDeadline(events, now, defaultLead, fired) {
+  var today = isoDate(now)
+  var next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime()
+  var list = eventsOn(events, today)
+  for (var i = 0; i < list.length; i++) {
+    var ev = list[i]
+    if (!ev.time || fired[today + "|" + ev.id + "|" + ev.time]) continue
+    var d = parseDate(today)
+    var parts = ev.time.split(":")
+    d.setHours(Number(parts[0]), Number(parts[1]), 0, 0)
+    var lead = ev.remind === null ? defaultLead : ev.remind
+    var at = d.getTime() - 60000 * lead
+    if (at > now.getTime() && at < next) next = at
+  }
+  return next
+}
+
 // Events of today whose reminder is due by `now` (lead minutes
 // before their time; lead from the event, else `defaultLead`). Each comes
 // with a key so a reminder fires once.

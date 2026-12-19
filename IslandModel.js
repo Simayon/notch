@@ -119,6 +119,11 @@ function zoneProbeCommand(zones) {
   return ["bash", "-c", 'for z in "$@"; do TZ="$z" date "+$z|%Z|%z"; done', "bash"].concat(zones)
 }
 
+// Refresh after a zone change, a wall-clock rewind, or thirty minutes.
+function zoneProbeDue(key, previousKey, now, previousAt) {
+  return key !== "" && (key !== previousKey || now < previousAt || now - previousAt >= 30 * 60000)
+}
+
 // Probe output → { "Asia/Tokyo": { abbr: "JST", offset: 540 }, ... }
 function parseZoneProbe(text) {
   var map = {}

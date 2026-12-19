@@ -901,6 +901,12 @@ Item {
     : (elsewhenEntry && (elsewhenEntry.hour24 === true || elsewhenEntry.hour24 === false) ? elsewhenEntry.hour24
       : String(locale.timeFormat(Locale.ShortFormat)).toLowerCase().indexOf("a") === -1)
   property var zoneProbe: ({})
+  property real zoneProbeAt: 0
+  property string zoneProbeKey: ""
+  readonly property var worldZones: worldCities.map(function(city) { return city.zone })
+    .filter(function(zone, i, zones) { return zones.indexOf(zone) === i }).sort()
+  readonly property string worldKey: worldZones.join("|")
+  readonly property bool worldVisible: isOpen && page === "world" && worldKey !== ""
   property real worldNow: Date.now()
   // True while some screen has the island open; the world clock only ticks
   // then.
@@ -914,31 +920,39 @@ Item {
     return rows
   }
 
-  function probeZones() {
-    if (worldCities.length === 0 || zoneProbeRun.running) return
-    zoneProbeRun.command = IslandModel.zoneProbeCommand(worldCities.map(function(c) { return c.zone }))
-    zoneProbeRun.running = true
+  function refreshWorld() {
+    worldTick.stop()
+    if (!worldVisible) return
+    var now = Date.now()
+    worldNow = now
+    if (!zoneProbeRun.running && IslandModel.zoneProbeDue(worldKey, zoneProbeKey, now, zoneProbeAt)) {
+      zoneProbeRun.key = worldKey
+      zoneProbeRun.result = null
+      zoneProbeRun.command = IslandModel.zoneProbeCommand(worldZones)
+      zoneProbeRun.running = true
+    }
+    worldTick.interval = IslandIdle.msUntilNextMinute(now) + 20
+    worldTick.restart()
   }
-  onWorldCitiesChanged: probeZones()
-  onIsOpenChanged: { if (isOpen) { clearFocusFinish(); worldNow = Date.now(); probeZones() }; refreshIconsForSettings() }
+  onWorldKeyChanged: refreshWorld()
+  onWorldVisibleChanged: refreshWorld()
+  onIsOpenChanged: { if (isOpen) clearFocusFinish(); refreshIconsForSettings() }
 
   Process {
     id: zoneProbeRun
-    stdout: StdioCollector { onStreamFinished: root.zoneProbe = IslandModel.parseZoneProbe(text) }
-  }
-  // Every minute on the minute while open; offsets again every half hour
-  // in case a city changed to or from summer time.
-  Timer {
-    running: root.isOpen && root.worldCities.length > 0
-    repeat: true
-    interval: 1000
-    property int _probeAt: 0
-    onTriggered: {
-      var now = Date.now()
-      if (Math.floor(now / 60000) !== Math.floor(root.worldNow / 60000)) root.worldNow = now
-      if (now - _probeAt > 30 * 60 * 1000) { _probeAt = now; root.probeZones() }
+    property string key: ""
+    property var result: null
+    stdout: StdioCollector { onStreamFinished: zoneProbeRun.result = IslandModel.parseZoneProbe(text) }
+    onExited: code => {
+      if (key !== root.worldKey) { root.refreshWorld(); return }
+      if (code === 0 && result && Object.keys(result).length > 0) {
+        root.zoneProbe = result
+        root.zoneProbeKey = key
+        root.zoneProbeAt = Date.now()
+      }
     }
   }
+  Timer { id: worldTick; onTriggered: root.refreshWorld() }
 
   Timer {
     interval: 20 * 60 * 1000
@@ -1044,24 +1058,35 @@ Item {
   // The island's own reminder: a glance and a notification when an event
   // is reminderLead minutes away. Each fires once per day.
   property var _fired: ({})
-  Timer {
-    interval: 20 * 1000
-    repeat: true
-    running: root.allEvents.length > 0
-    triggeredOnStart: true
-    onTriggered: {
-      var due = AgendaModel.dueReminders(root.allEvents, new Date(), root.cfg.reminderLead)
-      for (var i = 0; i < due.length; i++) {
-        if (root._fired[due[i].key]) continue
-        root._fired[due[i].key] = true
-        var ev = due[i].event
-        root.agendaNote = { title: ev.title, time: ev.time, minutes: due[i].minutes }
-        Quickshell.execDetached(["notify-send", "-a", "Island", "--", ev.title,
-          due[i].minutes > 0 ? root.tr("eventIn", due[i].minutes) + " · " + ev.time : root.tr("eventNow")])
-        root.peek("agenda", 8000)
-      }
+  property string _reminderDay: ""
+  onAllEventsChanged: scheduleReminders()
+  readonly property int reminderLead: cfg.reminderLead
+  onReminderLeadChanged: scheduleReminders()
+  function scheduleReminders() {
+    agendaAlarm.stop()
+    if (allEvents.length === 0) return
+    var now = new Date()
+    var day = AgendaModel.isoDate(now)
+    if (day !== _reminderDay) {
+      _fired = ({})
+      _reminderDay = day
     }
+    var due = AgendaModel.dueReminders(allEvents, now, reminderLead)
+    for (var i = 0; i < due.length; i++) {
+      if (_fired[due[i].key]) continue
+      _fired[due[i].key] = true
+      var ev = due[i].event
+      agendaNote = { title: ev.title, time: ev.time, minutes: due[i].minutes }
+      Quickshell.execDetached(["notify-send", "-a", "Island", "--", ev.title,
+        due[i].minutes > 0 ? tr("eventIn", due[i].minutes) + " · " + ev.time : tr("eventNow")])
+      peek("agenda", 8000)
+    }
+    var next = AgendaModel.reminderDeadline(allEvents, now, reminderLead, _fired)
+    // Recheck infrequently in case the wall clock or timezone changes.
+    agendaAlarm.interval = Math.max(25, Math.min(15 * 60000, next - now.getTime()))
+    agendaAlarm.restart()
   }
+  Timer { id: agendaAlarm; onTriggered: root.scheduleReminders() }
 
   function refreshExternal() {
     if (cfg.agendaCommand.trim() === "") { externalEvents = []; return }
