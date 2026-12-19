@@ -43,7 +43,7 @@ Item {
       width: parent.width
       text: row.view.tr("set_" + row.key)
       color: row.view.textColor
-      elide: Text.ElideRight
+      wrapMode: Text.WordWrap
       font.family: row.view.uiFont
       font.pixelSize: row.view.labelSize
       font.weight: Font.Medium

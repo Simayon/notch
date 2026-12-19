@@ -751,7 +751,8 @@
         "label": "Corner lyrics position",
         "options": [
           "center",
-          "above"
+          "above",
+          "lyrics-top"
         ],
         "defaultValue": "center"
       },

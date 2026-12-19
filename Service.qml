@@ -1310,7 +1310,7 @@ Item {
 
   // The last OSD Omarchy asked for, shown as a peek instead of its own card.
   // The section the settings window opens on.
-  property string settingsStart: "general"
+  property string settingsStart: IslandSettings.DEFAULT_SECTION
   Loader {
     id: preferences
     active: false
@@ -2006,7 +2006,7 @@ Item {
     function ping(): string { return "ok" }
     function focusLayout(): string {
       return JSON.stringify({ source: String(Qt.resolvedUrl("Service.qml")),
-        revision: "lyrics-push-stack-1", timerActive: root.timerActive,
+        revision: "settings-redesign-1", timerActive: root.timerActive,
         cornerActivity: root.cfg.ringActivity,
         monitor: root.cfg.monitor, monitorNames: root.monitorNames,
         monitorTargets: root.monitorTargets, panelScreen: root.panelScreen,
@@ -2022,9 +2022,9 @@ Item {
         var wanted = name.indexOf(":") > 0 ? name.slice(name.indexOf(":") + 1) : ""
         if (wanted !== "" && IslandSettings.SECTIONS.indexOf(wanted) === -1) return "invalid"
         root.refreshIcons()
-        root.settingsStart = wanted || "general"
+        root.settingsStart = wanted || IslandSettings.DEFAULT_SECTION
         preferences.active = true
-        if (preferences.item && wanted !== "") preferences.item.form.section = wanted
+        if (preferences.item && wanted !== "") preferences.item.form.navigate(wanted)
         return "ok"
       }
       if (!root.showPage(name)) return "invalid"

@@ -8,7 +8,13 @@
 // type: "bool" | "enum" | "int" | "string" | "tristate" (unset/true/false)
 //       | "weekday" (unset/1..7) | "cities" ([{name, zone}])
 
-var SECTIONS = ["general", "look", "corner", "open", "bar", "world", "agenda", "focus", "notify", "system"]
+var DEFAULT_SECTION = "look"
+var NAV_GROUPS = [
+  { id: "visual", sections: ["look", "corner", "media"] },
+  { id: "features", sections: ["focus", "notify", "agenda", "world"] },
+  { id: "advanced", sections: ["general", "open", "bar", "system"] }
+]
+var SECTIONS = NAV_GROUPS.reduce(function(out, group) { return out.concat(group.sections) }, [])
 
 var SCHEMA = [
   { key: "language", type: "enum", options: ["", "en", "es", "pt"], def: "", section: "general" },
@@ -121,7 +127,7 @@ var SCHEMA = [
 // Nerd Font glyphs for the sidebar.
 var SECTION_ICONS = {
   general: String.fromCodePoint(0xF0493), look: String.fromCodePoint(0xF03D8),
-  corner: String.fromCodePoint(0xF0E8F), open: String.fromCodePoint(0xF0CFD), bar: String.fromCodePoint(0xF0379),
+  media: String.fromCodePoint(0xF0387), corner: String.fromCodePoint(0xF0E8F), open: String.fromCodePoint(0xF0CFD), bar: String.fromCodePoint(0xF0379),
   world: String.fromCodePoint(0xF059F), agenda: String.fromCodePoint(0xF00ED),
   focus: String.fromCodePoint(0xF051B), notify: String.fromCodePoint(0xF009A),
   system: String.fromCodePoint(0xF061A)
@@ -132,18 +138,20 @@ var SECTION_ICONS = {
 var GROUPS = {
   general: [
     { id: "start", keys: ["language", "defaultPage"] },
-    { id: "media", keys: ["showMedia", "songText", "textAlign", "lyrics", "lyricsPeek", "openLyrics"] },
     { id: "panel", keys: ["calendarFirst", "showTimer", "showDock"] }
+  ],
+  media: [
+    { id: "nowPlaying", keys: ["showMedia", "mediaPreset", "@mediaPreview", "songText", "textAlign"] },
+    { id: "lyricsSettings", keys: ["lyrics", "lyricsPeek", "openLyrics", "cornerLyrics", "lyricsSide"] }
   ],
   look: [
     { id: "layout", keys: ["@layoutSetup", "@monitorSetup"] },
-    { id: "island", keys: ["openWidth", "floating", "defaultGlance", "mediaPreset", "@mediaPreview", "blur", "animations", "motionStyle"] },
+    { id: "island", keys: ["openWidth", "floating", "defaultGlance", "blur", "animations", "motionStyle"] },
     { id: "idle", keys: ["idleNotch", "idleIcon", "idleIconTint", "idleMotion"] },
-    { id: "strip", keys: ["statusStrip", "statusSurface", "statusOrder", "statusSpeed", "statusBattery", "statusAlerts", "statusFullscreen", "lyricsSide"] },
-    { id: "corner", keys: ["cornerMode"] }
+    { id: "strip", keys: ["statusStrip", "statusSurface", "statusOrder", "statusSpeed", "statusBattery", "statusAlerts", "statusFullscreen"] }
   ],
   corner: [
-    { id: "cplace", keys: ["cornerPosition", "cornerLyrics", "cornerMarginX", "cornerMarginY"] },
+    { id: "cplace", keys: ["@cornerEntry", "cornerMode", "cornerPosition", "cornerLyrics", "cornerMarginX", "cornerMarginY"] },
     { id: "cdroplet", keys: ["cornerDroplet", "cornerExpand", "cornerClick", "cornerHold", "cornerSize", "downloadPopout"] },
     { id: "cface", keys: ["cornerStyle", "cornerLabel", "@cornerPreview"] },
     { id: "crings", keys: ["ringBattery", "ringWifi", "ringBluetooth", "ringCount", "ringActivity", "ringVolume"] }
@@ -173,6 +181,29 @@ var GROUPS = {
     { id: "agents", keys: ["agents", "agentPeek", "agentPeekDuration", "agentDot", "agentStale"] },
     { id: "actions", keys: ["@systemActions"] }
   ]
+}
+
+// Search the pages people actually see, rather than the schema's storage
+// categories. A control shared by two pages gets one result per search.
+function searchGroups(query, describe) {
+  var words = String(query || "").toLowerCase().trim().split(/\s+/).filter(Boolean)
+  if (!words.length) return []
+  var seen = {}
+  var out = []
+  SECTIONS.forEach(function(section) {
+    var keys = []
+    GROUPS[section].forEach(function(group) {
+      group.keys.forEach(function(key) {
+        if (seen[key] || (key[0] === "@" && key !== "@layoutSetup" && key !== "@monitorSetup")) return
+        var label = String(describe(key, section)).toLowerCase()
+        if (!words.every(function(word) { return label.indexOf(word) >= 0 })) return
+        seen[key] = true
+        keys.push(key)
+      })
+    })
+    if (keys.length) out.push({ section: section, keys: keys })
+  })
+  return out
 }
 
 // A setting that only does something while another one is set: shown dimmed,

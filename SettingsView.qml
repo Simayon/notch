@@ -15,12 +15,15 @@ Item {
   id: root
 
   required property var island
-  property string section: "general"
+  property string section: IslandSettings.DEFAULT_SECTION
   property string query: ""
   readonly property bool searching: query.trim() !== ""
-  // The Corner page only exists while Corner mode is on.
-  readonly property var navSections: IslandSettings.SECTIONS.filter(function(s) { return s !== "corner" || island.cfg.cornerMode })
-  onNavSectionsChanged: if (navSections.indexOf(section) < 0) section = "look"
+  readonly property var navSections: IslandSettings.SECTIONS
+  readonly property bool motion: island.animate && island.cfg.motionStyle !== "minimal"
+  function navigate(next) {
+    searchInput.text = ""
+    section = next
+  }
 
   readonly property color textColor: Commons.Color.bar.text
   readonly property color dimColor: Util.alpha(Commons.Color.bar.text, 0.78)
@@ -35,7 +38,7 @@ Item {
   readonly property int groupSize: Style.font.subtitle
   readonly property int labelSize: Style.font.subtitle
   readonly property int hintSize: Style.font.body
-  readonly property real sideWidth: Style.space(210)
+  readonly property real sideWidth: Math.max(Style.space(160), Math.min(Style.space(222), width * 0.26))
 
   implicitWidth: Style.space(860)
   implicitHeight: Style.space(640)
@@ -50,6 +53,7 @@ Item {
       return [{ value: null, label: tr("opt_auto") }, { value: 1, label: tr("opt_mon") },
         { value: 6, label: tr("opt_sat") }, { value: 7, label: tr("opt_sun") }]
     return s.options.map(function(o) {
+      if (s.key === "cornerLyrics" && o === "center") return { value: o, label: tr("settings_lyrics_beside") }
       if (s.key === "cornerPosition" && o === "auto") return { value: o, label: tr("corner_followBar") }
       if (s.key === "language") return { value: o, label: o === "" ? tr("opt_auto") : (o === "pt" ? "Português" : (o === "es" ? "Español" : "English")) }
       return { value: o, label: tr("opt_" + o) }
@@ -73,22 +77,20 @@ Item {
 
   // What the page shows: the section's cards, or the search results grouped
   // by the section each setting lives in.
-  function matches(spec, words) {
-    var hay = (tr("set_" + spec.key) + " " + (has("hint_" + spec.key) ? tr("hint_" + spec.key) : "") + " " + spec.key).toLowerCase()
-    for (var i = 0; i < words.length; i++) if (hay.indexOf(words[i]) < 0) return false
-    return true
+  function searchableText(key, page) {
+    if (key === "@layoutSetup")
+      return tr("grp_layout") + " " + tr("layout_clock") + " " + tr("layout_corner") + " placement"
+    if (key === "@monitorSetup") return tr("set_monitor") + " display screen"
+    var spec = IslandSettings.spec(key)
+    var choices = spec.options ? optionsFor(spec).map(function(option) { return option.label }).join(" ") : ""
+    return [tr("set_" + key), tr("hint_" + key), tr("sec_" + page), key, choices].join(" ")
   }
   readonly property var groups: {
-    if (!searching) {
+    if (!searching)
       return (IslandSettings.GROUPS[section] || []).map(function(g) { return { title: tr("grp_" + g.id), keys: g.keys } })
-    }
-    var words = query.toLowerCase().split(/\s+/).filter(function(w) { return w !== "" })
-    var out = []
-    IslandSettings.SECTIONS.forEach(function(sec) {
-      var keys = IslandSettings.inSection(sec).filter(function(s) { return matches(s, words) }).map(function(s) { return s.key })
-      if (keys.length > 0) out.push({ title: tr("sec_" + sec), keys: keys })
+    return IslandSettings.searchGroups(query, searchableText).map(function(group) {
+      return { title: tr("sec_" + group.section), keys: group.keys }
     })
-    return out
   }
 
   readonly property string noteText: !island.hasEntry ? tr("note_noEntry")
@@ -101,8 +103,13 @@ Item {
       : (section === "system" && island.osdEnabled && !island.osdLive ? tr("note_osdStandby")
       : (island.settingsWriteFailed ? tr("note_settingsWriteFailed") : "")))))))
 
-  onSectionChanged: { flick.contentY = 0; pageIn.restart() }
-  onQueryChanged: { flick.contentY = 0; pageIn.restart() }
+  onSectionChanged: {
+    flick.contentY = 0
+    if (motion) pageIn.restart()
+    Qt.callLater(nav.reveal)
+  }
+  Component.onCompleted: Qt.callLater(nav.reveal)
+  onQueryChanged: { flick.contentY = 0; if (motion && pageIn.running) pageIn.complete() }
 
   Shortcut {
     sequence: "Ctrl+F"
@@ -158,10 +165,20 @@ Item {
     color: Util.alpha(root.textColor, 0.045)
 
     Column {
+      id: sidebarHeader
       x: Style.space(14)
-      y: Style.space(16)
+      y: Style.space(14)
       width: parent.width - 2 * x
-      spacing: Style.space(14)
+      spacing: Style.space(10)
+      Text {
+        width: parent.width
+        text: root.tr("settings_title")
+        elide: Text.ElideRight
+        color: root.textColor
+        font.family: root.uiFont
+        font.pixelSize: root.labelSize
+        font.weight: Font.Bold
+      }
 
       Rectangle {
         id: searchBox
@@ -182,6 +199,7 @@ Item {
         }
         TextInput {
           id: searchInput
+          objectName: "settingsSearch"
           anchors.left: searchIcon.right
           anchors.leftMargin: Style.space(8)
           anchors.right: clearButton.left
@@ -223,79 +241,114 @@ Item {
         }
       }
 
+    }
+
+    Flickable {
+      id: navScroll
+      anchors.top: sidebarHeader.bottom
+      anchors.topMargin: Style.space(8)
+      anchors.bottom: sidebarCredit.top
+      anchors.bottomMargin: Style.space(8)
+      x: sidebarHeader.x
+      width: sidebarHeader.width
+      contentWidth: width
+      contentHeight: nav.implicitHeight
+      clip: true
+      boundsBehavior: Flickable.StopAtBounds
+
       Column {
         id: nav
-        width: parent.width
-        spacing: Style.space(2)
+        width: navScroll.width
+        spacing: Style.space(8)
         Accessible.role: Accessible.PageTabList
         Accessible.name: root.tr("a11y_sections")
+        property var buttons: ({})
         function go(delta) {
           var next = IslandModel.stepChoice(root.navSections, root.section, delta)
-          if (next === root.section) return
-          root.section = next
-          var item = navItems.itemAt(root.navSections.indexOf(next))
+          root.navigate(next)
+          var item = buttons[next]
           if (item) item.forceActiveFocus()
         }
+        function reveal() {
+          var item = buttons[root.section]
+          if (!item) return
+          var y = item.mapToItem(nav, 0, 0).y
+          if (y < navScroll.contentY) navScroll.contentY = y
+          else if (y + item.height > navScroll.contentY + navScroll.height)
+            navScroll.contentY = y + item.height - navScroll.height
+        }
         Repeater {
-          id: navItems
-          model: root.navSections
-          Rectangle {
-            id: item
-            required property string modelData
-            readonly property bool active: !root.searching && root.section === modelData
+          model: IslandSettings.NAV_GROUPS
+          Column {
+            id: navGroup
+            required property var modelData
             width: nav.width
-            height: Style.space(40)
-            radius: Style.space(11)
-            color: active ? Util.alpha(Commons.Color.accent, 0.18)
-              : Util.alpha(root.textColor, navMouse.containsMouse ? 0.08 : 0)
-            Behavior on color { ColorAnimation { duration: Style.duration(140) } }
-            activeFocusOnTab: active
-            Keys.onUpPressed: nav.go(-1)
-            Keys.onDownPressed: nav.go(1)
-            Accessible.role: Accessible.PageTab
-            Accessible.name: root.tr("sec_" + modelData)
-            Accessible.checkable: true
-            Accessible.checked: active
-            Accessible.onPressAction: item.choose()
-            IslandFocusRing { radius: item.radius + Style.space(2) }
-            function choose() { searchInput.text = ""; root.section = modelData }
-            Rectangle {
-              visible: item.active
-              x: 0
-              anchors.verticalCenter: parent.verticalCenter
-              width: Style.space(3)
-              height: Style.space(16)
-              radius: width / 2
-              color: Commons.Color.accent
-            }
+            spacing: Style.space(3)
             Text {
-              id: glyph
-              x: Style.space(14)
-              anchors.verticalCenter: parent.verticalCenter
-              text: IslandSettings.SECTION_ICONS[item.modelData] || ""
-              color: item.active ? Commons.Color.accent : root.dimColor
-              font.family: Style.font.family
-              font.pixelSize: Style.font.title
-            }
-            Text {
-              anchors.left: glyph.right
-              anchors.leftMargin: Style.space(12)
-              anchors.right: parent.right
-              anchors.rightMargin: Style.space(8)
-              anchors.verticalCenter: parent.verticalCenter
-              elide: Text.ElideRight
-              text: root.tr("sec_" + item.modelData)
-              color: item.active ? root.textColor : root.dimColor
+              x: Style.space(8)
+              width: parent.width - x
+              text: root.tr("settings_nav_" + navGroup.modelData.id)
+              color: root.dimColor
               font.family: root.uiFont
-              font.pixelSize: root.labelSize
-              font.weight: item.active ? Font.DemiBold : Font.Medium
+              font.pixelSize: Style.font.caption
+              font.weight: Font.DemiBold
+              elide: Text.ElideRight
             }
-            MouseArea {
-              id: navMouse
-              anchors.fill: parent
-              hoverEnabled: true
-              cursorShape: Qt.PointingHandCursor
-              onClicked: item.choose()
+            Repeater {
+              model: navGroup.modelData.sections
+              Rectangle {
+                id: item
+                required property string modelData
+                objectName: "settingsNav_" + modelData
+                readonly property bool selected: !root.searching && root.section === modelData
+                width: nav.width
+                height: Style.space(33)
+                radius: Style.space(8)
+                color: selected ? Util.alpha(Commons.Color.accent, 0.18)
+                  : Util.alpha(root.textColor, navMouse.containsMouse ? 0.08 : 0)
+                Behavior on color { enabled: root.motion; ColorAnimation { duration: Style.duration(120) } }
+                activeFocusOnTab: selected || (root.searching && modelData === root.section)
+                Keys.onUpPressed: nav.go(-1)
+                Keys.onDownPressed: nav.go(1)
+                Keys.onSpacePressed: root.navigate(modelData)
+                Keys.onReturnPressed: root.navigate(modelData)
+                Accessible.role: Accessible.PageTab
+                Accessible.name: root.tr("sec_" + modelData)
+                Accessible.checkable: true
+                Accessible.checked: selected
+                Accessible.onPressAction: root.navigate(item.modelData)
+                IslandFocusRing { radius: item.radius + Style.space(2) }
+                Component.onCompleted: nav.buttons[modelData] = item
+                Text {
+                  id: glyph
+                  x: Style.space(9)
+                  anchors.verticalCenter: parent.verticalCenter
+                  text: IslandSettings.SECTION_ICONS[item.modelData] || ""
+                  color: item.selected ? Commons.Color.accent : root.dimColor
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.title
+                }
+                Text {
+                  anchors.left: glyph.right
+                  anchors.leftMargin: Style.space(9)
+                  anchors.right: parent.right
+                  anchors.rightMargin: Style.space(6)
+                  anchors.verticalCenter: parent.verticalCenter
+                  elide: Text.ElideRight
+                  text: root.tr("sec_" + item.modelData)
+                  color: root.textColor
+                  font.family: root.uiFont
+                  font.pixelSize: root.hintSize
+                  font.weight: item.selected ? Font.DemiBold : Font.Medium
+                }
+                MouseArea {
+                  id: navMouse
+                  anchors.fill: parent
+                  hoverEnabled: true
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: root.navigate(item.modelData)
+                }
+              }
             }
           }
         }
@@ -304,6 +357,7 @@ Item {
 
     // Who made it, small and quiet, at the very bottom.
     Text {
+      id: sidebarCredit
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.bottom: parent.bottom
@@ -320,6 +374,7 @@ Item {
 
   Flickable {
     id: flick
+    objectName: "settingsPageScroll"
     x: root.sideWidth
     width: parent.width - root.sideWidth
     height: parent.height
@@ -358,6 +413,20 @@ Item {
           lineHeight: 1.2
           font.family: root.uiFont
           font.pixelSize: root.labelSize
+        }
+      }
+
+      Flow {
+        width: parent.width
+        visible: !root.searching && root.section === "look"
+        spacing: Style.space(8)
+        Repeater {
+          model: ["corner", "media", "focus"]
+          Pill {
+            required property string modelData
+            label: root.tr("sec_" + modelData) + "  ›"
+            onClicked: root.navigate(modelData)
+          }
         }
       }
 
@@ -433,7 +502,8 @@ Item {
                   sourceComponent: modelData === "@layoutSetup" ? layoutSetupComp
                     : (modelData === "@monitorSetup" || modelData === "monitor") ? monitorSetupComp
                     : modelData === "@mediaPreview" ? (root.island.cfg.showMedia ? mediaPreviewComp : null)
-                    : modelData === "@cornerPreview" ? previewComp
+                    : modelData === "@cornerPreview" ? (root.island.cfg.cornerMode ? previewComp : null)
+                    : modelData === "@cornerEntry" ? (!root.island.cfg.cornerMode ? cornerEntryComp : null)
                     : modelData === "@systemActions" ? actionsComp : rowComp
                   // Read by the loaded item through its parent (the loader).
                   property string rowKey: modelData
@@ -473,40 +543,80 @@ Item {
         spacing: Style.space(10)
         Repeater {
           model: ["clock", "corner"]
-          Column {
+          Rectangle {
             id: choice
             required property string modelData
             readonly property bool corner: modelData === "corner"
+            readonly property bool selected: root.island.cfg.cornerMode === corner
             width: (parent.width - parent.spacing) / 2
-            spacing: Style.space(5)
-            Rectangle {
-              id: sample
-              width: parent.width; height: Style.space(68)
-              radius: Style.space(9)
-              color: Commons.Color.bar.background
-              border.color: Util.alpha(root.textColor, 0.12); border.width: 1
+            height: Style.space(144)
+            radius: Style.space(11)
+            enabled: root.island.canApplyLayout
+            activeFocusOnTab: enabled
+            color: Util.alpha(root.textColor, choiceMouse.containsMouse ? 0.10 : 0.035)
+            border.color: selected ? Commons.Color.accent : Util.alpha(root.textColor, 0.14)
+            border.width: 1
+            Accessible.role: Accessible.Button
+            Accessible.name: root.tr("layout_" + modelData)
+            Accessible.checkable: true
+            Accessible.checked: selected
+            Accessible.onPressAction: choose()
+            Keys.onSpacePressed: choose()
+            Keys.onReturnPressed: choose()
+            IslandFocusRing { radius: choice.radius + Style.space(2) }
+            function choose() { if (enabled) setup.saveFailed = !root.island.chooseLayout(modelData) }
+
+            Column {
+              anchors.fill: parent
+              anchors.margins: Style.space(10)
+              spacing: Style.space(7)
               Rectangle {
-                x: Style.space(7); y: Style.space(7)
-                width: parent.width - 2*x; height: Style.space(15); radius: height/2
-                color: Util.alpha(root.textColor, 0.14)
-              }
-              Rectangle {
-                x: choice.corner ? sample.width - width - Style.space(10) : (sample.width-width)/2
-                y: Style.space(23); width: Style.space(choice.corner ? 32 : 64); height: Style.space(32)
-                radius: Style.space(choice.corner ? 16 : 11)
-                color: Util.alpha(Commons.Color.accent, 0.18)
-                border.color: Commons.Color.accent; border.width: 1
-                Text {
-                  anchors.centerIn: parent
-                  text: choice.corner ? "2" : "9:41"
-                  color: root.textColor; font.family: root.uiFont; font.pixelSize: root.hintSize
+                id: sample
+                width: parent.width; height: Style.space(57)
+                radius: Style.space(7)
+                color: Commons.Color.bar.background
+                Rectangle {
+                  x: Style.space(7); y: Style.space(7)
+                  width: parent.width - 2*x; height: Style.space(11); radius: height/2
+                  color: Util.alpha(root.textColor, 0.16)
+                }
+                Rectangle {
+                  x: choice.corner ? sample.width - width - Style.space(10) : (sample.width-width)/2
+                  y: choice.corner ? Style.space(27) : Style.space(15)
+                  width: Style.space(choice.corner ? 24 : 57); height: Style.space(24)
+                  radius: Style.space(choice.corner ? 12 : 7)
+                  color: Util.alpha(Commons.Color.accent, 0.21)
+                  border.color: Commons.Color.accent; border.width: 1
+                  Text {
+                    anchors.centerIn: parent
+                    text: choice.corner ? "2" : "9:41"
+                    color: root.textColor; font.family: root.uiFont; font.pixelSize: Style.font.caption
+                  }
                 }
               }
+              Text {
+                width: parent.width
+                text: (choice.selected ? "✓  " : "") + root.tr("layout_" + choice.modelData)
+                color: choice.selected ? Commons.Color.accent : root.textColor
+                elide: Text.ElideRight
+                font.family: root.uiFont; font.pixelSize: root.labelSize; font.weight: Font.DemiBold
+              }
+              Text {
+                width: parent.width
+                text: root.tr("settings_layout_" + choice.modelData)
+                color: root.dimColor
+                wrapMode: Text.WordWrap
+                maximumLineCount: 3
+                elide: Text.ElideRight
+                font.family: root.uiFont; font.pixelSize: root.hintSize
+              }
             }
-            Pill {
-              label: root.tr("layout_" + choice.modelData)
-              enabled: root.island.canApplyLayout
-              onClicked: setup.saveFailed = !root.island.chooseLayout(choice.modelData)
+            MouseArea {
+              id: choiceMouse
+              anchors.fill: parent
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onClicked: choice.choose()
             }
           }
         }
@@ -522,6 +632,28 @@ Item {
         text: root.tr(setup.saveFailed ? "layout_saveFailed" : "layout_needsWriter")
         wrapMode: Text.WordWrap; color: root.dimColor
         font.family: root.uiFont; font.pixelSize: root.hintSize
+      }
+    }
+  }
+
+  Component {
+    id: cornerEntryComp
+    Column {
+      x: Style.space(14)
+      width: parent.width - 2 * x
+      height: implicitHeight + Style.space(16)
+      spacing: Style.space(8)
+      Item { width: 1; height: Style.space(4) }
+      Text {
+        width: parent.width
+        text: root.tr("settings_corner_disabled")
+        color: root.dimColor
+        wrapMode: Text.WordWrap
+        font.family: root.uiFont; font.pixelSize: root.hintSize
+      }
+      Pill {
+        label: root.tr("settings_go_layout")
+        onClicked: root.navigate("look")
       }
     }
   }
