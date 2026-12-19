@@ -57,12 +57,12 @@ Item {
       levels.brightness = value
     }
   }
-  // Some backlight drivers do not emit file change signals. Sample faster
-  // only while controls are visible; subscribed file changes remain immediate.
+  // Keep the responsive fallback until backlight change events are verified
+  // on supported drivers. A FileView notification can refresh even sooner.
   readonly property bool relevant: maximum > 0 && (island.osdEnabled || island.isOpen)
   Timer {
     running: levels.relevant
-    interval: levels.island.isOpen ? 220 : 750
+    interval: 220
     triggeredOnStart: true
     repeat: true
     onTriggered: if (!writer.running && levels.pending < 0) backlight.reload()

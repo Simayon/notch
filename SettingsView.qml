@@ -94,8 +94,10 @@ Item {
   readonly property string noteText: !island.hasEntry ? tr("note_noEntry")
     : (!island.omarchyTested ? tr("note_version", island.omarchyVersion)
       : (island.privateBlocked && (searching || section === "agenda") ? tr("note_privateBlocked")
+      : ((section === "system" || section === "notify") && island.takeoverError
+        ? tr(island.takeoverError === "osd" ? "note_osdHandoffFailed" : "note_notifyHandoffFailed")
       : ((section === "system" || section === "notify") && island.notifyFailed ? tr("note_notifyFailed")
-      : ((section === "system" || section === "notify") && island.notificationsStandby ? tr("note_notifyStandby") : ""))))
+      : ((section === "system" || section === "notify") && island.notificationsStandby ? tr("note_notifyStandby") : "")))))
 
   onSectionChanged: { flick.contentY = 0; pageIn.restart() }
   onQueryChanged: { flick.contentY = 0; pageIn.restart() }

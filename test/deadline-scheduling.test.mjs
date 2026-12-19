@@ -20,7 +20,13 @@ test("reminders wake for the next time, dedupe inside a window, and roll over lo
     {id:"c",date:"2026-12-19",time:"",title:"All day"}
   ])
   const at = (h, min) => new Date(2026, 11, 19, h, min)
-  assert.equal(m.reminderDeadline(events, at(11,40), 0, {}), at(11,50).getTime())
+  const next = m.reminderDeadline(events, at(11,40), 0, {})
+  assert.equal(next, at(11,50).getTime())
+  const lastCheck = at(11,40)
+  assert.equal(m.reminderNeedsRefresh(at(11,42), next, lastCheck.getTime(), lastCheck.getTimezoneOffset()), false)
+  assert.equal(m.reminderNeedsRefresh(at(11,58), next, lastCheck.getTime(), lastCheck.getTimezoneOffset()), true)
+  assert.equal(m.reminderNeedsRefresh(at(11,35), next, lastCheck.getTime(), lastCheck.getTimezoneOffset()), true)
+  assert.equal(m.reminderNeedsRefresh(at(11,42), next, lastCheck.getTime(), lastCheck.getTimezoneOffset() + 60), true)
   const due = m.dueReminders(events, at(11,58), 0)
   assert.equal(due.length, 1)
   const fired = {[due[0].key]:true}

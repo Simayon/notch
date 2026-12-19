@@ -1142,6 +1142,9 @@ Item {
   // is reminderLead minutes away. Each fires once per day.
   property var _fired: ({})
   property string _reminderDay: ""
+  property real _reminderDeadline: 0
+  property real _reminderCheckedAt: 0
+  property int _reminderZoneOffset: 0
   onAllEventsChanged: scheduleReminders()
   readonly property int reminderLead: cfg.reminderLead
   onReminderLeadChanged: scheduleReminders()
@@ -1149,6 +1152,8 @@ Item {
     agendaAlarm.stop()
     if (allEvents.length === 0) return
     var now = new Date()
+    _reminderCheckedAt = now.getTime()
+    _reminderZoneOffset = now.getTimezoneOffset()
     var day = AgendaModel.isoDate(now)
     if (day !== _reminderDay) {
       _fired = ({})
@@ -1164,12 +1169,24 @@ Item {
         due[i].minutes > 0 ? tr("eventIn", due[i].minutes) + " · " + ev.time : tr("eventNow")])
       peek("agenda", 8000)
     }
-    var next = AgendaModel.reminderDeadline(allEvents, now, reminderLead, _fired)
-    // Recheck infrequently in case the wall clock or timezone changes.
-    agendaAlarm.interval = Math.max(25, Math.min(15 * 60000, next - now.getTime()))
+    _reminderDeadline = AgendaModel.reminderDeadline(allEvents, now, reminderLead, _fired)
+    agendaAlarm.interval = Math.max(25, _reminderDeadline - now.getTime())
     agendaAlarm.restart()
   }
   Timer { id: agendaAlarm; onTriggered: root.scheduleReminders() }
+  // Qt timers can be paused by suspend. Check the wall clock without
+  // walking the agenda unless a deadline was crossed or the clock changed.
+  Timer {
+    interval: 20000
+    repeat: true
+    running: root.allEvents.length > 0
+    onTriggered: {
+      var now = new Date()
+      if (AgendaModel.reminderNeedsRefresh(now, root._reminderDeadline, root._reminderCheckedAt, root._reminderZoneOffset))
+        root.scheduleReminders()
+      else root._reminderCheckedAt = now.getTime()
+    }
+  }
 
   readonly property string agendaSource: cfg.agendaCommand.trim()
   onAgendaSourceChanged: {
@@ -1921,7 +1938,7 @@ Item {
     function ping(): string { return "ok" }
     function focusLayout(): string {
       return JSON.stringify({ source: String(Qt.resolvedUrl("Service.qml")),
-        revision: "corner-usb-capacity-1", timerActive: root.timerActive,
+        revision: "corner-optimized-1", timerActive: root.timerActive,
         cornerActivity: root.cfg.ringActivity,
         monitor: root.cfg.monitor, monitorNames: root.monitorNames,
         monitorTargets: root.monitorTargets, panelScreen: root.panelScreen,

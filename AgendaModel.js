@@ -176,6 +176,11 @@ function reminderDeadline(events, now, defaultLead, fired) {
   return next
 }
 
+function reminderNeedsRefresh(now, deadline, lastCheck, offset) {
+  var stamp = now.getTime()
+  return stamp >= deadline || stamp < lastCheck || now.getTimezoneOffset() !== offset
+}
+
 // Events of today whose reminder is due by `now` (lead minutes
 // before their time; lead from the event, else `defaultLead`). Each comes
 // with a key so a reminder fires once.
