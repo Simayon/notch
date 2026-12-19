@@ -62,6 +62,7 @@ var SCHEMA = [
   { key: "glassTransparency", type: "int", min: 0, max: 100, step: 5, def: 42, section: "look" },
   { key: "liquidTransparency", type: "int", min: 0, max: 100, step: 5, def: 100, section: "look" },
   { key: "liquidRim", type: "int", min: 0, max: 100, step: 5, def: 65, section: "look" },
+  { key: "liquidRefraction", type: "bool", def: false, section: "look" },
   { key: "liquidLegibility", type: "bool", def: true, section: "look" },
   { key: "statusOrder", type: "string", def: "wifi speed bluetooth clock alerts volume caps battery", section: "look" },
   { key: "statusSpeed", type: "enum", options: ["always", "transfer", "hover", "off"], def: "transfer", section: "look" },
@@ -151,7 +152,7 @@ var GROUPS = {
   ],
   look: [
     { id: "layout", keys: ["@layoutSetup", "@monitorSetup"] },
-    { id: "material", keys: ["statusSurface", "glassTransparency", "liquidTransparency", "liquidRim", "liquidLegibility", "blur"] },
+    { id: "material", keys: ["statusSurface", "glassTransparency", "liquidTransparency", "liquidRim", "liquidLegibility", "blur", "liquidRefraction", "@refractionSetup"] },
     { id: "island", keys: ["openWidth", "floating", "defaultGlance", "animations", "motionStyle"] },
     { id: "idle", keys: ["idleNotch", "idleIcon", "idleIconTint", "idleMotion"] },
     { id: "strip", keys: ["statusStrip", "statusOrder", "statusSpeed", "statusBattery", "statusAlerts", "statusFullscreen"] }

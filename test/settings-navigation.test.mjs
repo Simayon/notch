@@ -39,3 +39,9 @@ test("theme remains available with the status strip off", () => {
   assert.ok(settings.GROUPS.look.find(g => g.id === "material").keys.includes("statusSurface"))
   assert.equal(t("opt_followSystem"), "Follow System")
 })
+
+test("desktop refraction is explicitly opt-in", () => {
+  assert.equal(settings.spec("liquidRefraction").def, false)
+  assert.equal(settings.normalize({statusSurface:"liquid-glass"}).liquidRefraction,false)
+  assert.equal(settings.normalize({statusSurface:"liquid-glass",liquidRefraction:true}).liquidRefraction,true)
+})

@@ -19,6 +19,8 @@ Item {
   property string section: IslandSettings.DEFAULT_SECTION
   property string query: ""
   readonly property bool searching: query.trim() !== ""
+  readonly property bool refractionGuideVisible: !searching && section === "look"
+    && island.cfg.statusSurface === "liquid-glass"
   readonly property var navSections: IslandSettings.SECTIONS
   readonly property bool motion: island.animate && island.cfg.motionStyle !== "minimal"
   function navigate(next) {
@@ -64,7 +66,8 @@ Item {
 
   function showMaterialControl(key) {
     if (key === "glassTransparency") return island.cfg.statusSurface === "glass"
-    if (key === "liquidTransparency" || key === "liquidRim" || key === "liquidLegibility")
+    if (key === "liquidRefraction") return island.cfg.statusSurface === "liquid-glass" && island.liquidBackend
+    if (key === "liquidTransparency" || key === "liquidRim" || key === "liquidLegibility" || key === "@refractionSetup")
       return island.cfg.statusSurface === "liquid-glass"
     return true
   }
@@ -528,6 +531,7 @@ Item {
                     : modelData === "@mediaPreview" ? (root.island.cfg.showMedia ? mediaPreviewComp : null)
                     : modelData === "@cornerPreview" ? (root.island.cfg.cornerMode ? previewComp : null)
                     : modelData === "@cornerEntry" ? (!root.island.cfg.cornerMode ? cornerEntryComp : null)
+                    : modelData === "@refractionSetup" ? refractionSetupComp
                     : modelData === "@systemActions" ? actionsComp : rowComp
                   // Read by the loaded item through its parent (the loader).
                   property string rowKey: modelData
@@ -799,6 +803,96 @@ Item {
           color: Util.alpha(root.textColor, 0.6)
           font.family: root.uiFont
           font.pixelSize: Style.font.bodySmall
+        }
+      }
+    }
+  }
+
+  Component {
+    id: refractionSetupComp
+    Item {
+      id: setup
+      height: details.height + Style.space(28)
+      property bool expanded: false
+      property bool copied: false
+      Column {
+        id: details
+        x: Style.space(16); y: Style.space(14)
+        width: parent.width - 2 * x
+        spacing: Style.spacing.sm
+        Text {
+          width: parent.width
+          text: root.tr("refraction_title")
+          font.family: root.uiFont; font.pixelSize: root.labelSize; font.weight: Font.DemiBold
+          color: root.textColor
+        }
+        Text {
+          width: parent.width
+          wrapMode: Text.WordWrap
+          text: root.tr(root.island.liquidBackendChecking || !root.island.liquidBackendChecked ? "refraction_checking"
+            : !root.island.liquidBackend ? "refraction_fallback"
+            : root.island.cfg.liquidRefraction ? "refraction_enabled" : "refraction_available")
+          color: root.dimColor
+          font.family: root.uiFont; font.pixelSize: root.hintSize
+        }
+        Flow {
+          width: parent.width
+          spacing: Style.spacing.sm
+          Pill { label: root.tr("refraction_recheck"); onClicked: root.island.probeLiquidBackend() }
+          Pill {
+            label: root.tr(setup.expanded ? "refraction_hide" : "refraction_setup")
+            onClicked: { setup.expanded = !setup.expanded; setup.copied = false }
+          }
+        }
+        Text {
+          visible: setup.expanded
+          width: parent.width
+          wrapMode: Text.WordWrap
+          text: root.tr("refraction_prereq")
+          color: root.dimColor
+          font.family: root.uiFont; font.pixelSize: root.hintSize
+        }
+        Rectangle {
+          visible: setup.expanded
+          width: parent.width
+          height: installCommands.implicitHeight + Style.space(16)
+          radius: Style.space(8)
+          color: Util.alpha(root.textColor, 0.08)
+          TextEdit {
+            id: installCommands
+            x: Style.space(8); y: Style.space(8)
+            width: parent.width - 2 * x
+            text: "hyprpm add https://github.com/zaregototsukai/hyprliquid\n"
+              + "hyprpm enable hyprliquid\n"
+              + "hyprpm reload"
+            textFormat: TextEdit.PlainText
+            readOnly: true
+            selectByMouse: true
+            wrapMode: TextEdit.Wrap
+            color: root.textColor
+            font.family: "monospace"; font.pixelSize: root.hintSize
+          }
+        }
+        Flow {
+          visible: setup.expanded
+          width: parent.width
+          spacing: Style.spacing.sm
+          Pill {
+            label: root.tr(setup.copied ? "refraction_copied" : "refraction_copy")
+            onClicked: { installCommands.selectAll(); installCommands.copy(); installCommands.deselect(); setup.copied = true }
+          }
+          Pill {
+            label: root.tr("refraction_project")
+            onClicked: Qt.openUrlExternally("https://github.com/zaregototsukai/hyprliquid")
+          }
+        }
+        Text {
+          visible: setup.expanded
+          width: parent.width
+          wrapMode: Text.WordWrap
+          text: root.tr("refraction_next")
+          color: root.dimColor
+          font.family: root.uiFont; font.pixelSize: root.hintSize
         }
       }
     }

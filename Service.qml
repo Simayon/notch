@@ -451,14 +451,17 @@ Item {
   readonly property bool wantsBlur: cfg.blur && (wantsLiquid || cfg.statusSurface === "glass"
     || (cfg.statusSurface === "bar" && glassy))
   property bool liquidBackend: false
+  property bool liquidBackendChecked: false
+  readonly property bool liquidBackendChecking: liquidProbe.running
+  readonly property bool wantsRefraction: wantsLiquid && cfg.liquidRefraction === true
   property bool _blurApplied: false
   function syncBlur() {
     if (!wantsBlur && !_blurApplied && !liquidBackend) return
     _blurApplied = wantsBlur
     const n = wantsLiquid || cfg.statusSurface === "glass" ? 0 : 0.3
     const material = liquidBackend ? ', ["hyprliquid:effect"] = "'
-      + (wantsLiquid ? "liquid_glass" : "none") + '"'
-      + (wantsLiquid ? ', ["hyprliquid:vdf_map_mode"] = 1, ["hyprliquid:vdf_map_update_policy"] = "onchange"' : '') : ''
+      + (wantsRefraction ? "liquid_glass" : "none") + '"'
+      + (wantsRefraction ? ', ["hyprliquid:vdf_map_mode"] = 1, ["hyprliquid:vdf_map_update_policy"] = "onchange"' : '') : ''
     Quickshell.execDetached(["hyprctl", "eval",
       'if _G.notchLayerMaterial then pcall(function() _G.notchLayerMaterial:set_enabled(false) end) end; '
       + '_G.notchLayerMaterial = hl.layer_rule({ match = { namespace = "^omarchy-island$" }, blur = '
@@ -467,6 +470,7 @@ Item {
   function probeLiquidBackend() { if (wantsLiquid) liquidProbe.running = true }
   onWantsLiquidChanged: { syncBlur(); probeLiquidBackend() }
   onWantsBlurChanged: syncBlur()
+  onWantsRefractionChanged: { syncBlur(); if (wantsRefraction) probeLiquidBackend() }
   Process {
     id: liquidProbe
     command: ["hyprctl", "-j", "plugin", "list"]
@@ -476,6 +480,7 @@ Item {
         root.liquidBackend = code === 0 && JSON.parse(liquidPlugins.text)
           .some(plugin => String(plugin.name).toLowerCase() === "hyprliquid")
       } catch (_) { root.liquidBackend = false }
+      root.liquidBackendChecked = true
       root.syncBlur()
     }
   }
@@ -2062,7 +2067,9 @@ Item {
     function ping(): string { return "ok" }
     function focusLayout(): string {
       return JSON.stringify({ source: String(Qt.resolvedUrl("Service.qml")),
-        revision: "liquid-glass-material-1", liquidBackend: root.liquidBackend, timerActive: root.timerActive,
+        revision: "liquid-glass-setup-1", liquidBackend: root.liquidBackend,
+        refractionOptIn: root.wantsRefraction, refractionChecked: root.liquidBackendChecked,
+        refractionGuide: preferences.item?.form.refractionGuideVisible ?? false, timerActive: root.timerActive,
         cornerActivity: root.cfg.ringActivity,
         monitor: root.cfg.monitor, monitorNames: root.monitorNames,
         monitorTargets: root.monitorTargets, panelScreen: root.panelScreen,
