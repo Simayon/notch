@@ -24,11 +24,7 @@ Item {
   onLengthsChanged: if (session) session = FocusModel.resize(session, lengths)
   onSessionChanged: {
     now = Date.now()
-    alarm.stop()
-    if (session.running) {
-      alarm.interval = Math.max(1, session.deadline - now)
-      alarm.restart()
-    }
+    armAlarm()
     refreshDisplay()
   }
   onDisplayActiveChanged: refreshDisplay()
@@ -62,15 +58,22 @@ Item {
     session = FocusModel.advance(session, Date.now(), lengths)
     phaseEnded(finished, false, completedRounds, oldDeadline, oldTotal)
   }
+  function armAlarm() {
+    alarm.stop()
+    if (!session.running) return
+    alarm.interval = Math.max(1, session.deadline - Date.now())
+    alarm.start()
+  }
   function finish() {
     var finished = phase
     var completedRounds = rounds
     var oldDeadline = session.deadline
     var oldTotal = session.totalMs
     var next = FocusModel.finish(session, Date.now(), lengths)
-    if (next === session) return
+    if (next === session) return false
     session = next
     phaseEnded(finished, true, completedRounds, oldDeadline, oldTotal)
+    return true
   }
   function refreshDisplay() {
     display.stop()
@@ -82,6 +85,11 @@ Item {
     display.restart()
   }
   // One alarm runs while closed. Only a visible display wakes per second.
-  Timer { id: alarm; onTriggered: root.finish() }
+  Timer {
+    id: alarm
+    objectName: "focusDeadlineAlarm"
+    // A relative Qt timer can wake before the deadline if wall time rewinds.
+    onTriggered: if (!root.finish()) root.armAlarm()
+  }
   Timer { id: display; onTriggered: root.refreshDisplay() }
 }

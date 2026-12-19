@@ -39,6 +39,24 @@ TestCase {
     timer.reset()
   }
 
+  function test_hidden_alarm_rearms_after_an_early_wake() {
+    var timer = makeTimer()
+    timer.session = {phase:"focus", rounds:0, running:true,
+      deadline:Date.now()+400, leftMs:400, totalMs:400}
+    const alarm = findChild(timer, "focusDeadlineAlarm")
+    verify(alarm)
+    // Force the first relative alarm before its wall-clock deadline.
+    alarm.interval = 25
+    alarm.restart()
+    wait(120)
+    compare(timer.phase, "focus")
+    compare(ended.count, 0)
+    verify(alarm.running)
+    tryCompare(timer, "phase", "break", 1100)
+    compare(ended.count, 1)
+    timer.reset()
+  }
+
   function test_paused_timer_does_not_expire() {
     var timer = makeTimer()
     timer.session = {phase:"focus", rounds:0, running:false,

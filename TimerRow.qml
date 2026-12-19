@@ -3,8 +3,8 @@ import qs.Commons
 import qs.Commons as Commons
 import "IslandModel.js" as IslandModel
 
-// Focus timer: phase, remaining time and a thin progress line. Scroll over
-// the row to change the focus length while the timer is idle.
+// Focus timer: phase, remaining time and a thin progress line.
+// The Focus page owns the duration ruler.
 Item {
   id: root
 
@@ -56,7 +56,7 @@ Item {
         visible: !root.island.timerTest
         text: root.island.timerActive
           ? root.island.tr("minutes", Math.round(root.island.timerTotal / 60))
-          : root.island.tr("scrollToChange")
+          : root.island.tr("setDurationInFocus")
         color: root.dimColor
         font.family: Style.font.family
         font.pixelSize: Style.font.caption

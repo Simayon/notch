@@ -254,21 +254,22 @@ Item {
       ctx.clearRect(0, 0, w, h)
       if (root.restore < 1) {
         paintBody(ctx,w,h,lens,neck,true)
-        if (root.restore <= 0) return
-        ctx.save()
-        ctx.beginPath()
-        ctx.moveTo(w/2,cy)
-        ctx.arc(w/2,cy,w+h,-Math.PI/4,2*Math.PI*root.restore-Math.PI/4)
-        ctx.closePath()
-        ctx.clip()
-        paintBody(ctx,w,h,lens,neck,false)
-        ctx.restore()
+        if (root.restore > 0) {
+          ctx.save()
+          ctx.beginPath()
+          ctx.moveTo(w/2,cy)
+          ctx.arc(w/2,cy,w+h,-Math.PI/4,2*Math.PI*root.restore-Math.PI/4)
+          ctx.closePath()
+          ctx.clip()
+          paintBody(ctx,w,h,lens,neck,false)
+          ctx.restore()
+        }
       } else paintBody(ctx,w,h,lens,neck,false)
       if (root.docked && root.lensVisible) {
         if (root.simple) drawThermometer(ctx, w)
         else if (root.timerIcon) drawTimerIcon(ctx, w)
       }
-      if (root.docked && root.finishing && !root.standalone) drawFinish(ctx, w, h, p, root.island.focusFinish.style)
+      if (root.docked && root.finishing && !root.standalone && !root.silent) drawFinish(ctx, w, h, p, root.island.focusFinish.style)
     }
 
     function tone(c, gray) {
@@ -418,7 +419,7 @@ Item {
 
     function drawThermometer(ctx, w) {
       const p = root.finishProgress
-      const hot = "#ff4d55"
+      const hot = tone(Qt.rgba(1, 0.30, 0.33, 1), root.silent)
       const unit = Style.space(100) / 100
       ctx.save()
       ctx.translate(w / 2, root.crown + root.ringSize + unit * (root.inverted ? 53 : 6))
@@ -427,7 +428,7 @@ Item {
         ctx.translate(0, -4 * (1 - root.extension))
         ctx.globalAlpha = root.extension
         thermometerPath(ctx, 4.6, 9)
-        ctx.fillStyle = root.surface
+        ctx.fillStyle = tone(root.surface, root.silent)
         ctx.fill()
         ctx.save()
         thermometerPath(ctx, 2.9, 7.3)
