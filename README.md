@@ -4,7 +4,7 @@ Notch puts playback, laptop controls and notifications under the Omarchy clock. 
 
 ![Notch showing a two-line track title](preview.png)
 
-[Watch the 14-second preview](demo.mp4) · [MIT license](LICENSE)
+[Watch the walkthrough (2:13)](demo.mp4) · [MIT license](LICENSE)
 
 ## Install
 
