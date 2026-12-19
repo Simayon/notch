@@ -1118,26 +1118,30 @@ Item {
   }
   Timer { id: agendaAlarm; onTriggered: root.scheduleReminders() }
 
-  function refreshExternal() {
-    if (cfg.agendaCommand.trim() === "") { externalEvents = []; return }
-    if (agendaRun.running) return
-    agendaRun.command = ["bash", "-c", cfg.agendaCommand]
-    agendaRun.running = true
+  readonly property string agendaSource: cfg.agendaCommand.trim()
+  onAgendaSourceChanged: {
+    externalEvents = []
+    refreshExternal()
   }
-  Connections {
-    target: root
-    function onCfgChanged() { if (agendaRun.lastCommand !== root.cfg.agendaCommand) root.refreshExternal() }
+  function refreshExternal() {
+    if (agendaSource === "" || agendaRun.running) return
+    agendaRun.sourceKey = agendaSource
+    agendaRun.command = ["bash", "-c", agendaSource]
+    agendaRun.running = true
   }
   Process {
     id: agendaRun
-    property string lastCommand: ""
-    onStarted: lastCommand = root.cfg.agendaCommand
-    stdout: StdioCollector { onStreamFinished: root.externalEvents = AgendaModel.parseExternal(text) }
+    property string sourceKey: ""
+    stdout: StdioCollector { id: agendaOutput; waitForEnd: true }
+    onExited: code => {
+      if (sourceKey !== root.agendaSource) Qt.callLater(root.refreshExternal)
+      else if (code === 0) root.externalEvents = AgendaModel.parseExternal(agendaOutput.text)
+    }
   }
   Timer {
     interval: 15 * 60 * 1000
     repeat: true
-    running: root.cfg.agendaCommand !== ""
+    running: root.agendaSource !== ""
     onTriggered: root.refreshExternal()
   }
 
@@ -1150,14 +1154,16 @@ Item {
     if (icsRun.running) { icsRun.again = true; return }
     // The sources go in the environment, not the arguments: a private link in
     // argv is readable by every local process.
-    icsRun.environment = { "ISLAND_ICS_SOURCES": icsSourceList.join("\n") }
+    icsRun.sourceKey = icsKey
+    icsRun.environment = { "ISLAND_ICS_SOURCES": icsKey }
     icsRun.command = ["bash", decodeURIComponent(String(Qt.resolvedUrl("scripts/ics-fetch.sh")).replace(/^file:\/\//, ""))]
     icsRun.running = true
   }
   // Any setting rebuilds the list; only a real change reloads.
   readonly property string icsKey: icsSourceList.join("\n")
-  onIcsKeyChanged: refreshIcs()
+  onIcsKeyChanged: { icsEvents = []; refreshIcs() }
   Component.onCompleted: {
+    refreshExternal()
     refreshIcs()
     if (idleTicking) idleTick.arm()
     if (iconWanted) refreshIcons()
@@ -1166,11 +1172,12 @@ Item {
   Process {
     id: icsRun
     property bool again: false
-    stdout: StdioCollector {
-      onStreamFinished: {
-        root.icsEvents = IcsModel.parse(text, { now: new Date() })
-        if (icsRun.again) { icsRun.again = false; Qt.callLater(root.refreshIcs) }
-      }
+    property string sourceKey: ""
+    stdout: StdioCollector { id: icsOutput; waitForEnd: true }
+    onExited: code => {
+      if (code === 0 && sourceKey === root.icsKey)
+        root.icsEvents = IcsModel.parse(icsOutput.text, { now: new Date() })
+      if (again) { again = false; Qt.callLater(root.refreshIcs) }
     }
   }
   Timer {
