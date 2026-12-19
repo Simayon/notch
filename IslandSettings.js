@@ -58,7 +58,11 @@ var SCHEMA = [
   { key: "ringWifi", type: "bool", def: true, section: "corner" },
   { key: "statusBattery", type: "enum", options: ["inside", "beside"], def: "inside", section: "look" },
   { key: "statusAlerts", type: "enum", options: ["badge", "bell"], def: "badge", section: "look" },
-  { key: "statusSurface", type: "enum", options: ["bar", "black", "glass"], def: "bar", section: "look" },
+  { key: "statusSurface", type: "enum", options: ["bar", "black", "glass", "liquid-glass"], def: "bar", section: "look" },
+  { key: "glassTransparency", type: "int", min: 0, max: 100, step: 5, def: 42, section: "look" },
+  { key: "liquidTransparency", type: "int", min: 0, max: 100, step: 5, def: 100, section: "look" },
+  { key: "liquidRim", type: "int", min: 0, max: 100, step: 5, def: 65, section: "look" },
+  { key: "liquidLegibility", type: "bool", def: true, section: "look" },
   { key: "statusOrder", type: "string", def: "wifi speed bluetooth clock alerts volume caps battery", section: "look" },
   { key: "statusSpeed", type: "enum", options: ["always", "transfer", "hover", "off"], def: "transfer", section: "look" },
   { key: "statusFullscreen", type: "enum", options: ["all", "critical", "off"], def: "all", section: "look" },
@@ -147,7 +151,8 @@ var GROUPS = {
   ],
   look: [
     { id: "layout", keys: ["@layoutSetup", "@monitorSetup"] },
-    { id: "island", keys: ["statusSurface", "openWidth", "floating", "defaultGlance", "blur", "animations", "motionStyle"] },
+    { id: "material", keys: ["statusSurface", "glassTransparency", "liquidTransparency", "liquidRim", "liquidLegibility", "blur"] },
+    { id: "island", keys: ["openWidth", "floating", "defaultGlance", "animations", "motionStyle"] },
     { id: "idle", keys: ["idleNotch", "idleIcon", "idleIconTint", "idleMotion"] },
     { id: "strip", keys: ["statusStrip", "statusOrder", "statusSpeed", "statusBattery", "statusAlerts", "statusFullscreen"] }
   ],

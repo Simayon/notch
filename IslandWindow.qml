@@ -23,7 +23,7 @@ PanelWindow {
 
   function focusLayout() {
     return { screen: screenName, mode: mode, configuredCorner: configuredCorner,
-      theme: { mode: theme.mode, panel: String(theme.panel), panelAlpha: theme.panel.a, pillAlpha: theme.pill.a, ink: String(theme.ink),
+      theme: { mode: theme.mode, panel: String(theme.panel), panelAlpha: theme.panel.a, pillAlpha: theme.pill.a, rim: theme.rim, ink: String(theme.ink),
         faceInk: String(glance.palette.windowText), menuInk: String(statusLoader.item?.ink ?? "") },
       cornerPosition: island.cfg.cornerPosition, cornerBottom: cornerBottom,
       effectiveCorner: selectedCorner, dropletStyle: glance.look,
@@ -85,6 +85,10 @@ PanelWindow {
     systemGlassy: win.island.glassy
     systemBase: Commons.Color.bar.background
     systemInk: Commons.Color.bar.text
+    glassTransparency: win.island.cfg.glassTransparency ?? 42
+    liquidTransparency: win.island.cfg.liquidTransparency ?? 100
+    liquidRim: win.island.cfg.liquidRim ?? 65
+    liquidLegibility: win.island.cfg.liquidLegibility !== false
   }
   // One palette follows the visual tree of the layer window, including loaders
   // reparented between the bar and the floating corner pill.
@@ -92,7 +96,7 @@ PanelWindow {
   Binding { target: win.contentItem.palette; property: "window"; value: theme.base }
   readonly property color surface: compact ? theme.pill : theme.panel
   readonly property color shellStroke: Commons.Color.composed("island.border", "island.border-alpha",
-    theme.ink, theme.base.hslLightness > 0.5 ? 0.16 : 0.08)
+    theme.liquid ? "white" : theme.ink, theme.liquid ? theme.rim * 0.34 : theme.base.hslLightness > 0.5 ? 0.16 : 0.08)
   readonly property real shellStrokeWidth: Number(Commons.Color.pick("island.border-width", "1"))
   readonly property int openWidth: MediaModel.fitWidth(island.openWidth,
     screen ? screen.width - (vertical ? barSize : 0) : 1920, Style.space(100) / 100,
@@ -697,6 +701,14 @@ PanelWindow {
       color: win.surface
       border.color: win.shellStroke
       border.width: win.shellStrokeWidth
+      Loader {
+        anchors.fill: parent
+        active: parent.visible && theme.liquid && theme.rim > 0
+        sourceComponent: GlassRim {
+          radius: Math.min(width / 2, height / 2, win.radius)
+          intensity: theme.rim
+        }
+      }
     }
 
     IslandShape {
@@ -706,7 +718,7 @@ PanelWindow {
       bodyHeight: win.notchDepth
       radius: win.iconLook ? Style.space(6) : win.notchEar
       ear: win.notchEar
-      fillColor: theme.glass ? theme.pill : theme.edge
+      fillColor: theme.glass || theme.liquid ? theme.pill : theme.edge
       fillColorEnd: theme.pill
       fadeLength: win.notchDepth
       strokeColor: win.shellStroke
@@ -857,6 +869,14 @@ PanelWindow {
     surface: lyricPill.restSurface
     outline: win.shellStroke
     outlineWidth: win.shellStrokeWidth
+  }
+
+  Loader {
+    x: lyricPill.x; y: lyricPill.y
+    width: glance.implicitWidth; height: glance.implicitHeight
+    active: dockLens.visible && !dockLens.timerActive && theme.liquid && theme.rim > 0
+    opacity: dockLens.opacity
+    sourceComponent: GlassRim { radius: height / 2; intensity: theme.rim }
   }
 
   Rectangle {
@@ -1049,9 +1069,17 @@ PanelWindow {
     readonly property color restSurface: theme.pill
     readonly property real baseOpacity: Math.max(batteryMix, dockLens.engaged ? dockLens.panelMix
       : (win.droplet && glance.badgeFace) ? Math.min(1, Math.max(0, expand * 1.8)) : 1)
-    color: Qt.rgba(restSurface.r, restSurface.g, restSurface.b, restSurface.a * baseOpacity)
+    readonly property real readability: theme.liquid ? Math.max(expand, batteryMix, volumeMix) : 0
+    color: Qt.rgba(restSurface.r, restSurface.g, restSurface.b,
+      (restSurface.a + (theme.panel.a - restSurface.a) * readability) * baseOpacity)
     border.color: Qt.rgba(win.shellStroke.r, win.shellStroke.g, win.shellStroke.b, win.shellStroke.a * baseOpacity)
     border.width: win.shellStrokeWidth
+    Loader {
+      anchors.fill: parent
+      active: lyricPill.visible && theme.liquid && theme.rim > 0 && lyricPill.baseOpacity > 0
+      opacity: lyricPill.baseOpacity
+      sourceComponent: GlassRim { radius: lyricPill.radius; intensity: theme.rim }
+    }
     transformOrigin: Item.Center
     opacity: shown ? 1 : 0
     scale: win.morph ? pop : 1
@@ -1146,6 +1174,14 @@ PanelWindow {
       color: win.surface
       border.color: win.shellStroke
       border.width: win.shellStrokeWidth
+      Loader {
+        anchors.fill: parent
+        active: parent.visible && theme.liquid && theme.rim > 0
+        sourceComponent: GlassRim {
+          radius: Math.min(width / 2, height / 2, win.radius)
+          intensity: theme.rim
+        }
+      }
     }
 
     IslandShape {

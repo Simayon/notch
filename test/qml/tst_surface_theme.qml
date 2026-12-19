@@ -20,6 +20,22 @@ Item {
   }
   TestCase {
     name: "NotchSurface"
+    function test_liquid_transparency_and_readability() {
+      theme.mode = "liquid-glass"
+      verify(theme.pill.a < 0.02)
+      verify(theme.panel.a > 0.40 && theme.panel.a < 0.44)
+      theme.liquidLegibility = false
+      compare(theme.panel, theme.pill)
+      theme.liquidTransparency = 70
+      verify(Math.abs(theme.pill.a - 0.30) < 0.01)
+      theme.liquidTransparency = 100
+      theme.liquidLegibility = true
+      theme.mode = "glass"
+      theme.glassTransparency = 75
+      verify(Math.abs(theme.pill.a - 0.25) < 0.01)
+      theme.glassTransparency = 42
+      theme.mode = "bar"
+    }
     function test_live_switch_and_inherited_contrast() {
       compare(theme.panel, Qt.color("#fff5eb"))
       compare(child.item.color, Qt.color("#1e1912"))

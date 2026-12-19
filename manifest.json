@@ -111,7 +111,11 @@
       "weather": false,
       "ringCount": true,
       "downloadPopout": false,
-      "cornerClick": "panel"
+      "cornerClick": "panel",
+      "glassTransparency": 42,
+      "liquidTransparency": 100,
+      "liquidRim": 65,
+      "liquidLegibility": true
     },
     "schema": [
       {
@@ -653,13 +657,47 @@
       {
         "key": "statusSurface",
         "type": "enum",
+        "label": "Theme",
         "options": [
           "bar",
           "black",
-          "glass"
+          "glass",
+          "liquid-glass"
         ],
-        "label": "Indicator surface",
         "defaultValue": "bar"
+      },
+      {
+        "key": "glassTransparency",
+        "type": "integer",
+        "label": "Glass transparency",
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "defaultValue": 42
+      },
+      {
+        "key": "liquidTransparency",
+        "type": "integer",
+        "label": "Liquid Glass transparency",
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "defaultValue": 100
+      },
+      {
+        "key": "liquidRim",
+        "type": "integer",
+        "label": "Edge highlights",
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "defaultValue": 65
+      },
+      {
+        "key": "liquidLegibility",
+        "type": "boolean",
+        "label": "Keep expanded panels readable",
+        "defaultValue": true
       },
       {
         "key": "statusOrder",
@@ -724,7 +762,13 @@
         "key": "cornerPosition",
         "type": "enum",
         "label": "Screen corner",
-        "options": ["auto", "top-left", "top-right", "bottom-left", "bottom-right"],
+        "options": [
+          "auto",
+          "top-left",
+          "top-right",
+          "bottom-left",
+          "bottom-right"
+        ],
         "defaultValue": "auto"
       },
       {

@@ -62,8 +62,15 @@ Item {
     })
   }
 
+  function showMaterialControl(key) {
+    if (key === "glassTransparency") return island.cfg.statusSurface === "glass"
+    if (key === "liquidTransparency" || key === "liquidRim" || key === "liquidLegibility")
+      return island.cfg.statusSurface === "liquid-glass"
+    return true
+  }
+
   function suffixFor(key) {
-    if (key === "criticalBatteryPercent") return "%"
+    if (["criticalBatteryPercent", "glassTransparency", "liquidTransparency", "liquidRim"].includes(key)) return "%"
     if (key === "cornerHold" || key === "hoverDelay" || key === "peekDuration" || key === "notifyPeekDuration" || key === "agentPeekDuration" || key === "notifyKeyboardIdle") return " ms"
     if (key === "notifyHistoryLimit" || key === "longBreakEvery") return ""
     if (key === "focusMinutes" || key === "breakMinutes" || key === "longBreakMinutes") return " min"
@@ -89,10 +96,10 @@ Item {
   }
   readonly property var groups: {
     if (!searching)
-      return (IslandSettings.GROUPS[section] || []).map(function(g) { return { title: tr("grp_" + g.id), keys: g.keys } })
+      return (IslandSettings.GROUPS[section] || []).map(function(g) { return { title: tr("grp_" + g.id), keys: g.keys.filter(root.showMaterialControl) } })
     return IslandSettings.searchGroups(query, searchableText).map(function(group) {
-      return { title: tr("sec_" + group.section), keys: group.keys }
-    })
+      return { title: tr("sec_" + group.section), keys: group.keys.filter(root.showMaterialControl) }
+    }).filter(function(group) { return group.keys.length > 0 })
   }
 
   readonly property string noteText: !island.hasEntry ? tr("note_noEntry")

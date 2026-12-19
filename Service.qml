@@ -445,23 +445,45 @@ Item {
   property bool floatingIslands: false
   readonly property bool glassy: barLook === "glassy"
 
-  // The only Hyprland call the island makes; off with "blur": false.
-  readonly property bool wantsBlur: cfg.blur && (cfg.statusSurface === "glass" || (cfg.statusSurface === "bar" && glassy))
+  // Refraction, when available, is compositor-side and restricted to Notch.
+  // Do not install plugins or override the compositor's global blur variant.
+  readonly property bool wantsLiquid: cfg.statusSurface === "liquid-glass"
+  readonly property bool wantsBlur: cfg.blur && (wantsLiquid || cfg.statusSurface === "glass"
+    || (cfg.statusSurface === "bar" && glassy))
+  property bool liquidBackend: false
   property bool _blurApplied: false
   function syncBlur() {
-    if (!wantsBlur && !_blurApplied) return
+    if (!wantsBlur && !_blurApplied && !liquidBackend) return
     _blurApplied = wantsBlur
+    const n = wantsLiquid || cfg.statusSurface === "glass" ? 0 : 0.3
+    const material = liquidBackend ? ', ["hyprliquid:effect"] = "'
+      + (wantsLiquid ? "liquid_glass" : "none") + '"'
+      + (wantsLiquid ? ', ["hyprliquid:vdf_map_mode"] = 1, ["hyprliquid:vdf_map_update_policy"] = "onchange"' : '') : ''
     Quickshell.execDetached(["hyprctl", "eval",
-      'hl.layer_rule({ match = { namespace = "^omarchy-island$" }, blur = ' + (wantsBlur ? "true" : "false")
-        + ', ignore_alpha = 0.3 })'])
+      'if _G.notchLayerMaterial then pcall(function() _G.notchLayerMaterial:set_enabled(false) end) end; '
+      + '_G.notchLayerMaterial = hl.layer_rule({ match = { namespace = "^omarchy-island$" }, blur = '
+      + (wantsBlur ? "true" : "false") + ', ignore_alpha = ' + n + material + ' })'])
   }
-
+  function probeLiquidBackend() { if (wantsLiquid) liquidProbe.running = true }
+  onWantsLiquidChanged: { syncBlur(); probeLiquidBackend() }
   onWantsBlurChanged: syncBlur()
-
-  // A Hyprland reload (theme change, config edit) drops rules added at runtime.
+  Process {
+    id: liquidProbe
+    command: ["hyprctl", "-j", "plugin", "list"]
+    stdout: StdioCollector { id: liquidPlugins; waitForEnd: true }
+    onExited: code => {
+      try {
+        root.liquidBackend = code === 0 && JSON.parse(liquidPlugins.text)
+          .some(plugin => String(plugin.name).toLowerCase() === "hyprliquid")
+      } catch (_) { root.liquidBackend = false }
+      root.syncBlur()
+    }
+  }
   Connections {
     target: Hyprland
-    function onRawEvent(event) { if (event.name === "configreloaded") root.syncBlur() }
+    function onRawEvent(event) {
+      if (event.name === "configreloaded") { root.syncBlur(); root.probeLiquidBackend() }
+    }
   }
 
   function tr(key, arg) { return IslandModel.t(lang, key, arg) }
@@ -1284,6 +1306,7 @@ Item {
   Component.onCompleted: {
     refreshExternal()
     refreshIcs()
+    probeLiquidBackend()
     if (idleTicking) idleTick.arm()
     if (iconWanted) refreshIcons()
     if (motionActive) glanceTick.arm()
@@ -2039,7 +2062,7 @@ Item {
     function ping(): string { return "ok" }
     function focusLayout(): string {
       return JSON.stringify({ source: String(Qt.resolvedUrl("Service.qml")),
-        revision: "notch-surface-theme-1", timerActive: root.timerActive,
+        revision: "liquid-glass-material-1", liquidBackend: root.liquidBackend, timerActive: root.timerActive,
         cornerActivity: root.cfg.ringActivity,
         monitor: root.cfg.monitor, monitorNames: root.monitorNames,
         monitorTargets: root.monitorTargets, panelScreen: root.panelScreen,

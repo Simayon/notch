@@ -39,7 +39,7 @@ install -Dm644 ~/.config/omarchy/plugins/simayon.notch/island-settings.desktop ~
 
 ## Layout and Focus
 
-In **Notch Settings → Layout & Style → Theme**, choose **Follow System**, **Black**, or **Glass**. The clock notch, expanded panel, corner pill, and lyrics use that choice immediately. Glass is translucent and uses compositor blur when Notch's Blur option is enabled.
+In **Notch Settings → Layout & Style → Theme**, choose **Follow System**, **Black**, **Glass**, or **Liquid Glass**. The clock notch, expanded panel, corner pill, and lyrics use that choice immediately. Glass has adjustable transparency. Liquid Glass starts clear, with adjustable edge highlights and a readable-panel option. Backdrop blur follows Notch's Blur setting. Real desktop refraction is optional and needs a compatible [hyprliquid](https://github.com/zaregototsukai/hyprliquid) compositor plugin already loaded; otherwise Notch uses a clear surface and a simulated light-catching rim. It never captures the screen or changes Hyprland’s global blur variant.
 
 In **Settings → Look**, preview **Clock Notch** and **Corner Pill**, then select one to apply its settings together. **Undo layout change** restores the previous layout settings without touching other preferences. Use **Corner → Screen corner** to put the pill, its panel and its alerts in any corner. Bottom corners expand upward; left and right corners expand away from the nearest side. **Follow the bar** keeps the original placement. Pin Notch to a display by connector name, or keep **All displays**. If the selected display disconnects, Notch uses the first available connector by name and returns to the selected one when it reconnects.
 
