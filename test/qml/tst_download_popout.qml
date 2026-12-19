@@ -15,6 +15,23 @@ Item {
   TestCase {
     name: "DownloadPopout"
     when: windowShown
+    function init() {
+      popout.available = false
+      popout.cue = ""
+      popout.expectedCue = "downloadComplete"
+    }
+
+    function test_capacity_label_uses_its_own_cue() {
+      popout.available = true
+      popout.expectedCue = "usbAdded"
+      popout.cue = "downloadComplete"
+      compare(popout.visible, false)
+      popout.cue = "usbAdded"
+      compare(popout.visible, true)
+      popout.cue = "usbRemoved"
+      compare(popout.visible, false)
+      popout.expectedCue = "downloadComplete"
+    }
 
     function test_label_respects_setting_quiet_and_cue_lifetime() {
       popout.cue = "downloadComplete"

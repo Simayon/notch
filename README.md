@@ -59,7 +59,7 @@ done
 
 The Rings face shows a tray icon and active-download count. On completion it briefly shows a green check. Enable **Download completion label** in Corner settings for a small label beside the droplet. It stays quiet during Focus and Do Not Disturb.
 
-The corner droplet also shows a brief USB icon when a whole USB drive is connected or disconnected. USB mice and keyboards get matching icons, with the same connect/disconnect motion. It stays quiet during Focus and Do Not Disturb. Filesystem unmounts alone do not count as a disconnect.
+The corner droplet shows a brief USB icon when a whole USB drive is connected or disconnected, plus its total capacity on connect. The label follows the menu layout: Sideways grows inward across the screen; Drop-down stacks vertically and places the label above the droplet when there is room. USB mice and keyboards get matching icons, with the same connect/disconnect motion. It stays quiet during Focus and Do Not Disturb. Filesystem unmounts alone do not count as a disconnect.
 
 Notch only sees events an application sends. A download confined to a terminal or browser toolbar will not appear.
 

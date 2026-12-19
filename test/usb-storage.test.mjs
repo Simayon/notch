@@ -4,19 +4,23 @@ import { load } from "./load.mjs"
 
 const model = load("UsbStorageModel.js")
 const snapshot = (...devices) => model.drives(JSON.stringify({ blockdevices: devices }))
-const disk = { kname: "sdb", type: "disk", tran: "usb" }
+const disk = { kname: "sdb", type: "disk", tran: "usb", size: 32017047552 }
 const part = { kname: "sdb1", type: "part", tran: "usb" }
 const nvme = { kname: "nvme0n1", type: "disk", tran: "nvme" }
 
 test("USB cue follows only whole USB drives and ignores initial inventory", () => {
   const empty = snapshot(nvme)
   const plugged = snapshot(nvme, disk, part)
-  assert.deepEqual(Array.from(plugged), ["sdb"])
-  assert.equal(model.transition(null, plugged), "")
-  assert.equal(model.transition(empty, plugged), "usbAdded")
-  assert.equal(model.transition(plugged, snapshot(disk, nvme)), "")
-  assert.equal(model.transition(plugged, empty), "usbRemoved")
-  assert.equal(model.transition(plugged, model.drives("failed")), "")
+  assert.deepEqual(Array.from(plugged, drive => drive.name), ["sdb"])
+  assert.equal(model.transition(null, plugged), null)
+  assert.equal(model.capacity(model.transition(empty, plugged).bytes), "32 GB")
+  assert.equal(model.capacity(1500000000000), "1.5 TB")
+  assert.equal(model.capacity(0), "")
+  assert.equal(model.capacity(-1), "")
+  assert.equal(model.transition(empty, plugged).kind, "usbAdded")
+  assert.equal(model.transition(plugged, snapshot(disk, nvme)), null)
+  assert.equal(model.transition(plugged, empty).kind, "usbRemoved")
+  assert.equal(model.transition(plugged, model.drives("failed")), null)
 })
 
 test("USB cues stay quiet and yield to important alerts, but reflect a quick unplug", () => {

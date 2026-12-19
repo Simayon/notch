@@ -6,6 +6,7 @@ Rectangle {
   id: root
   property bool available: false
   property string cue: ""
+  property string expectedCue: "downloadComplete"
   property bool animate: false
   property alias text: label.text
   property color fill: Commons.Color.bar.background
@@ -16,14 +17,14 @@ Rectangle {
   implicitHeight: label.implicitHeight + Style.space(12)
   height: implicitHeight
   visible: available && opacity > 0 && width > 2 * pad
-  opacity: available && cue === "downloadComplete" ? 1 : 0
+  opacity: available && cue === expectedCue ? 1 : 0
   radius: height / 2
   color: fill
   border.color: outline
   Behavior on opacity {
     enabled: root.animate && root.available
     NumberAnimation {
-      duration: Style.duration(root.cue === "downloadComplete" ? 180 : 120)
+      duration: Style.duration(root.cue === root.expectedCue ? 180 : 120)
       easing.type: Easing.OutCubic
     }
   }

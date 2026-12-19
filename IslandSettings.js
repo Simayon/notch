@@ -35,7 +35,7 @@ var SCHEMA = [
   { key: "cornerPosition", type: "enum", options: ["auto", "top-left", "top-right", "bottom-left", "bottom-right"], def: "auto", section: "corner" },
   { key: "cornerDroplet", type: "bool", def: false, section: "corner" },
   { key: "cornerStyle", type: "enum", options: ["smart", "dashboard", "rings", "triangle", "rounded-square"], def: "smart", section: "corner" },
-  { key: "cornerExpand", type: "enum", options: ["side", "down", "list"], def: "side", section: "corner" },
+  { key: "cornerExpand", type: "enum", options: ["side", "list"], def: "side", section: "corner" },
   { key: "cornerLyrics", type: "enum", options: ["center", "above"], def: "center", section: "corner" },
   { key: "cornerSize", type: "enum", options: ["small", "regular", "large"], def: "regular", section: "corner" },
   { key: "cornerLabel", type: "bool", def: true, section: "corner" },
@@ -260,6 +260,7 @@ function normalizeOne(s, v) {
       return b === undefined ? s.def : b
     }
     case "enum":
+      if (s.key === "cornerExpand" && v === "down") v = "list"
       return s.options.indexOf(v) !== -1 ? v : s.def
     case "int": {
       var n = parseInt(v, 10)

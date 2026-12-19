@@ -36,7 +36,8 @@ PanelWindow {
       hitBounds: {x: islandZone.x, y: islandZone.y, width: islandZone.width, height: islandZone.height},
       lensBounds: {x: dockLens.x, y: dockLens.y, width: dockLens.width, height: dockLens.height, inverted: dockLens.inverted},
       clockFace: clockFace.visible, clockMorph: clockFace.lensVisible,
-      downloadPopout: downloadLabel.visible, dndRingRestore: glance.rings ? glance.restore : -1, cornerFace: glance.visible, ringsCenterFace: glance.rings ? glance.ringsCenterFace : "",
+      downloadPopout: downloadLabel.visible, usbCapacityLabel: usbLabel.visible ? usbLabel.text : "",
+      usbCapacityBounds: {x: usbLabel.x, y: usbLabel.y, width: usbLabel.width, height: usbLabel.height}, dndRingRestore: glance.rings ? glance.restore : -1, cornerFace: glance.visible, ringsCenterFace: glance.rings ? glance.ringsCenterFace : "",
       cornerLens: dockLens.visible && dockLens.lensVisible,
       faucetDrop: dockLens.visible && dockLens.lensVisible && !dockLens.standalone,
       thermometer: dockLens.visible && dockLens.thermometerVisible,
@@ -133,13 +134,13 @@ PanelWindow {
   readonly property real clockCenter: anchorInfo ? anchorInfo.center : screenLength / 2
   readonly property real clockLength: anchorInfo ? anchorInfo.length : Style.space(island.clockWidth)
 
-  readonly property bool downloadLabelAllowed: island.cfg.downloadPopout && droplet && cornerShow
+  readonly property bool cornerLabelAllowed: droplet && cornerShow
     && !island.cueQuiet && !peeking && lyricPill.small && lyricPill.shown
 
   DownloadPopout {
     id: downloadLabel
     z: 10
-    available: win.downloadLabelAllowed
+    available: win.cornerLabelAllowed && win.island.cfg.downloadPopout
     cue: win.island.centerCueKind
     animate: win.morph
     text: win.island.tr("downloadComplete")
@@ -152,6 +153,26 @@ PanelWindow {
     x: win.cornerLeft ? lyricPill.x + lyricPill.width + inset
       : Math.max(0, lyricPill.x - width - inset)
     y: Math.round(lyricPill.y + (lyricPill.height - height) / 2)
+  }
+
+  DownloadPopout {
+    id: usbLabel
+    z: 10
+    available: win.cornerLabelAllowed
+    expectedCue: "usbAdded"
+    cue: win.island.usbCapacity ? win.island.centerCueKind : ""
+    animate: win.morph
+    text: win.island.usbCapacity
+    fill: lyricPill.restSurface
+    outline: win.shellStroke
+    readonly property bool stacked: win.island.cfg.cornerExpand === "list"
+    readonly property real inset: Style.space(5) + Style.space(5) * opacity
+    readonly property var box: IslandGeometry.cornerLabelBox(lyricPill.x, lyricPill.y,
+      lyricPill.width, lyricPill.height, win.width, win.height, implicitWidth, height, inset,
+      stacked, win.cornerLeft, win.edge === "top" ? win.barSize : 0)
+    width: box.width
+    x: box.x
+    y: box.y
   }
 
   readonly property bool morph: island.animate && island.cfg.motionStyle !== "minimal"
@@ -728,14 +749,13 @@ PanelWindow {
     }
     // Every layout replaces the face with controls. Dropdowns also grow
     // inward on the vertical axis; the face is never a permanent header.
-    readonly property bool down: win.droplet && (win.island.cfg.cornerExpand === "down" || win.island.cfg.cornerExpand === "list")
+    readonly property bool down: win.droplet && win.island.cfg.cornerExpand === "list"
     readonly property real flip: win.cornerBottom ? -1 : 1
     readonly property real inwardGrowth: down ? 2 * (statusLoader.item?.iconGap ?? Style.space(6)) : 0
     readonly property real stripInlinePad: statusLoader.item?.inlinePad ?? Style.space(15)
     readonly property real stripCrossPad: statusLoader.item?.crossPad ?? Style.space(7)
-    readonly property bool list: down && win.island.cfg.cornerExpand === "list"
     readonly property real fullW: Math.max(win.droplet ? glance.implicitWidth : 0,
-      statusLoader.implicitWidth + 2 * (list ? stripCrossPad : stripInlinePad))
+      statusLoader.implicitWidth + 2 * (down ? stripCrossPad : stripInlinePad))
     readonly property real fullH: Math.max(statusLoader.implicitHeight + 2 * stripCrossPad,
       win.droplet ? glance.implicitHeight + inwardGrowth : 0)
     width: visible ? glance.implicitWidth + (fullW - glance.implicitWidth) * expand : 0
@@ -787,7 +807,7 @@ PanelWindow {
         : win.barSize + win.gap + cornerGap + lyricBelow
     y: Math.round(homeY + (cornerY - homeY) * dock)
     Behavior on y { enabled: lyricPill.shown && win.morph && !win.corner; NumberAnimation { duration: Style.duration(145); easing.type: Easing.OutCubic } }
-    radius: list ? Math.min(width, height) / 2 * (1 - expand)
+    radius: down ? Math.min(width, height) / 2 * (1 - expand)
       + Math.min(width / 2, Style.space(14)) * expand : Math.min(width, height) / 2
     clip: down
     readonly property color restSurface: win.island.cfg.statusSurface === "black" ? "black"

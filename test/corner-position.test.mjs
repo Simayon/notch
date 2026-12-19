@@ -31,3 +31,24 @@ test("corners clamp large offsets without rewriting old setups", () => {
   assert.equal(prefs.normalize({ cornerPosition: "bottom-right" }).cornerPosition, "bottom-right")
   assert.equal(prefs.normalize({ cornerPosition: "bad value" }).cornerPosition, "auto")
 })
+
+test("capacity label uses the selected axis and avoids the screen and bar edges", () => {
+  const g = load("IslandGeometry.js")
+  let b = g.cornerLabelBox(1865, 1023, 46, 46, 1920, 1080, 80, 28, 8, false, false)
+  assert.equal(b.x, 1777)
+  assert.equal(b.y, 1032)
+  b = g.cornerLabelBox(1865, 1023, 46, 46, 1920, 1080, 80, 28, 8, true, false)
+  assert.equal(b.x, 1840)
+  assert.equal(b.y, 987)
+  b = g.cornerLabelBox(9, 48, 46, 46, 1920, 1080, 80, 28, 8, true, true, 40)
+  assert.equal(b.x, 0)
+  assert.equal(b.y, 102)
+})
+
+test("only Sideways and Drop-down are offered and the old down preference migrates", () => {
+  const settings = load("IslandSettings.js")
+  assert.deepEqual(Array.from(settings.spec("cornerExpand").options), ["side", "list"])
+  assert.equal(settings.normalize({cornerExpand: "down"}).cornerExpand, "list")
+  assert.equal(settings.normalize({cornerExpand: "list"}).cornerExpand, "list")
+  assert.equal(settings.normalize({cornerExpand: "side"}).cornerExpand, "side")
+})

@@ -44,6 +44,18 @@ function cornerBox(position, barEdge, winW, winH, w, h, marginX, marginY, barSiz
     y: Math.round(Math.max(0, Math.min(winH - h, y))), width: w, height: h }
 }
 
+// Capacity labels follow the menu axis, but stay inside the visible surface.
+function cornerLabelBox(x, y, w, h, areaW, areaH, labelW, labelH, inset, stacked, left, safeTop) {
+  var clamp = function(value, min, max) { return Math.max(min, Math.min(value, max)) }
+  var capacityW = stacked ? areaW : left ? areaW - x - w - inset : x - inset
+  var width = clamp(labelW, 0, Math.max(0, capacityW))
+  var labelX = stacked ? x + (w - width) / 2 : left ? x + w + inset : x - width - inset
+  var above = y - labelH - inset
+  var labelY = !stacked ? y + (h - labelH) / 2 : above >= (safeTop || 0) ? above : y + h + inset
+  return { x: Math.round(clamp(labelX, 0, areaW - width)),
+    y: Math.round(clamp(labelY, 0, areaH - labelH)), width: width }
+}
+
 // Keeps a span of `len` centered on `center` inside [margin, total - margin],
 // so an island anchored to a clock near a screen corner stays on screen.
 function clampCenter(center, len, total, margin) {

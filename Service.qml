@@ -20,6 +20,7 @@ import "NotificationSecurity.js" as NotificationSecurity
 import "CuePolicy.js" as CuePolicy
 import "FocusMotion.js" as FocusMotion
 import "FocusModel.js" as FocusModel
+import "UsbStorageModel.js" as UsbStorageModel
 
 // Headless owner of the island state. One IslandWindow is mounted per screen;
 // they all read media and timer state from here, so two monitors never show
@@ -40,9 +41,15 @@ Item {
   property int centerCueSerial: 0
   readonly property string centerCueKind: cueState.active ? cueState.active.kind : ""
   property bool centerActive: false
+  property string usbCapacity: ""
   UsbStorage {
     watching: root.cfg.cornerMode && root.cfg.statusStrip && root.cfg.cornerDroplet
-    onCue: kind => { if (!root.isOpen) root.showCenterCue(kind, kind.endsWith("Added") ? 850 : 550) }
+    onCue: (kind, bytes) => {
+      if (root.isOpen) return
+      var capacity = kind === "usbAdded" ? UsbStorageModel.capacity(bytes) : ""
+      if (root.showCenterCue(kind, capacity ? 1900 : kind.endsWith("Added") ? 850 : 550))
+        root.usbCapacity = capacity
+    }
   }
   onPeekingChanged: if (!peeking && !centerActive) cueState = CuePolicy.clear(cueState)
 
@@ -1824,7 +1831,7 @@ Item {
     function ping(): string { return "ok" }
     function focusLayout(): string {
       return JSON.stringify({ source: String(Qt.resolvedUrl("Service.qml")),
-        revision: "corner-usb-input-1", timerActive: root.timerActive,
+        revision: "corner-usb-capacity-1", timerActive: root.timerActive,
         cornerActivity: root.cfg.ringActivity,
         monitor: root.cfg.monitor, monitorNames: root.monitorNames,
         monitorTargets: root.monitorTargets,

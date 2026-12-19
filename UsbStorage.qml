@@ -9,7 +9,7 @@ Item {
   property bool pending: false
   property var previousInput: null
   property bool pendingInput: false
-  signal cue(string kind)
+  signal cue(string kind, double bytes)
 
   function refresh() {
     if (!watching) return
@@ -78,7 +78,7 @@ Item {
       var next = code === 0 ? Storage.inputs(inputOutput.text) : null
       var kind = Storage.inputTransition(root.previousInput, next)
       if (next) root.previousInput = next
-      if (kind) root.cue(kind)
+      if (kind) root.cue(kind, 0)
       if (root.pendingInput) {
         root.pendingInput = false
         inputDebounce.restart()
@@ -88,7 +88,7 @@ Item {
 
   Process {
     id: snapshot
-    command: ["lsblk", "--json", "--nodeps", "--output", "KNAME,TYPE,TRAN"]
+    command: ["lsblk", "--json", "--nodeps", "--bytes", "--output", "KNAME,TYPE,TRAN,SIZE"]
     stdout: StdioCollector {
       id: snapshotOutput
       waitForEnd: true
@@ -96,9 +96,9 @@ Item {
     onExited: code => {
       if (!root.watching) return
       var next = code === 0 ? Storage.drives(snapshotOutput.text) : null
-      var kind = Storage.transition(root.previous, next)
+      var event = Storage.transition(root.previous, next)
       if (next) root.previous = next
-      if (kind) root.cue(kind)
+      if (event) root.cue(event.kind, event.bytes)
       if (root.pending) {
         root.pending = false
         debounce.restart()
