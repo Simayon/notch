@@ -5,6 +5,8 @@
 // in the existing models so the expanded view remains complete.
 var PRIORITY = {
   routine: 0,
+  usbAdded: 0.5,
+  usbRemoved: 0.5,
   focusComplete: 1,
   downloadComplete: 2,
   agentWaiting: 3,
@@ -50,6 +52,9 @@ function offer(state, cue, now) {
     incoming.id = active.id
     return { state: { active: incoming, seen: nextSeen }, result: "refreshed" }
   }
+  // An unplug can arrive during the short plug-in cue. Show the latest state.
+  if (active && active.priority === PRIORITY.usbAdded && incoming.priority === PRIORITY.usbAdded)
+    return { state: { active: incoming, seen: nextSeen }, result: "accepted" }
   if (active && incoming.priority <= active.priority)
     return { state: { active: active, seen: nextSeen }, result: "suppressed" }
 

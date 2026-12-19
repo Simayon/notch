@@ -21,6 +21,7 @@ Item {
   property real faceLine: 1
   readonly property bool triangle: look === "triangle"
   readonly property bool square: look === "rounded-square"
+  readonly property bool usb: usbCue.active
   readonly property bool badgeFace: triangle || square
 
   readonly property var sink: Pipewire.defaultAudioSink
@@ -177,7 +178,7 @@ Item {
       Item {
         id: smartFace
         anchors.fill: parent
-        visible: root.look === "smart"
+        visible: root.look === "smart" && !root.usb
         Item {
           id: art
           visible: root.shownPrimary === "media"
@@ -277,6 +278,7 @@ Item {
       }
       CornerRingsCenter {
         id: ringsCenter
+        opacity: root.usb ? 0 : 1
         anchors.centerIn: parent
         island: root.island
         rings: root.rings
@@ -294,7 +296,7 @@ Item {
       font.bold: true
       font.pixelSize: root.fs(Style.font.body)
       text: root.look === "smart" ? root.smartLabel : root.ringsLabel
-      opacity: root.look === "smart" ? smartFace.opacity : 1
+      opacity: root.usb ? 0 : root.look === "smart" ? smartFace.opacity : 1
     }
   }
 
@@ -324,6 +326,7 @@ Item {
       y: parent.height * (root.triangle ? (root.cornerBottom ? 0.71 : 0.29) : 0.5) - height / 2
       CornerRingsCenter {
         id: badge
+        opacity: root.usb ? 0 : 1
         anchors.centerIn: parent
         island: root.island
         scaleFactor: root.scale
@@ -333,7 +336,7 @@ Item {
       }
       Rectangle {
         anchors.centerIn: parent
-        visible: !badge.visible
+        visible: !root.usb && !badge.visible
         width: root.px(5); height: width; radius: width / 2
         color: root.island?.agentsWaiting && root.cfg.agentDot
           ? Commons.Color.warning : Util.alpha(Commons.Color.bar.text, 0.5)
@@ -348,10 +351,23 @@ Item {
     }
   }
 
+  UsbDriveCue {
+    id: usbCue
+    cue: root.island?.centerCueKind ?? ""
+    animate: root.animate
+    fromRight: root.cornerRight
+    description: active ? (root.island?.tr(connected ? "usbAdded" : "usbRemoved") ?? "") : ""
+    readonly property real cx: root.triangle ? root.width * (root.cornerRight ? 0.71 : 0.29)
+      : root.badgeFace || root.look === "dashboard" ? root.width / 2 : root.pad + root.gaugeSize / 2
+    readonly property real cy: root.triangle ? root.height * (root.cornerBottom ? 0.71 : 0.29) : root.height / 2
+    x: cx - width / 2
+    y: cy - height / 2
+  }
+
   // ---- dashboard
   Row {
     id: chips
-    visible: root.look === "dashboard"
+    visible: root.look === "dashboard" && !root.usb
     anchors.centerIn: parent
     spacing: root.px(10)
     Repeater {
