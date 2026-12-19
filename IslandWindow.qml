@@ -26,6 +26,8 @@ PanelWindow {
       effectiveCorner: selectedCorner, dropletStyle: glance.look,
       triangularMask: lyricPill.triangularMask, list: !!statusLoader.item?.vertical,
       menuLayout: island.cfg.cornerExpand, expansion: lyricPill.expand,
+      volumeOpen: cornerVolumeOpen, volumeMorph: lyricPill.volumeMix,
+      volumeBounds: volumeControls.item?.sliderRect() ?? null,
       faceOpacity: glance.visible ? glance.opacity : 0, menuOpacity: statusLoader.visible ? statusLoader.opacity : 0,
       stripMetrics: { cell: statusLoader.item?.cell ?? 0, gap: statusLoader.item?.iconGap ?? 0,
         icon: statusLoader.item?.iconSize ?? 0, gridWidth: statusLoader.implicitWidth, gridHeight: statusLoader.implicitHeight,
@@ -201,7 +203,7 @@ PanelWindow {
   // leave event, so a hover that was open would stay stuck open.
   function clearCornerHover() {
     enterTimer.stop(); leaveTimer.stop(); endHover()
-    holdTimer.stop(); lyricPill.hoverHold = false
+    holdTimer.stop(); lyricPill.hoverHold = false; cornerVolumeOpen = false
   }
   onEdgeChanged: clearCornerHover()
   onSelectedCornerChanged: clearCornerHover()
@@ -250,6 +252,9 @@ PanelWindow {
   // Docked: resting in the corner. Events splash it out; it splashes back in after.
   readonly property bool cornerStrip: corner && (mode === "closed" || lyricStrip) && statusLoader.implicitWidth > 0
   readonly property bool cornerShow: cornerStrip
+  property bool cornerVolumeOpen: false
+  onCornerShowChanged: if (!cornerShow) cornerVolumeOpen = false
+  onInFullscreenChanged: if (inFullscreen) cornerVolumeOpen = false
   readonly property bool sideOpen: corner && mode === "open" && island.openAnchor === "corner"
   readonly property bool droplet: corner && island.cfg.cornerDroplet
   // An eligible compact strip can discover dynamic icons even before it has a width.
@@ -770,7 +775,7 @@ PanelWindow {
     }
     // Droplet mode: a small circle that swells to the full pill under the pointer.
     property bool hoverHold: false
-    readonly property bool small: win.droplet && win.cornerStrip && !hoverHold
+    readonly property bool small: win.droplet && win.cornerStrip && !hoverHold && !win.cornerVolumeOpen
     readonly property bool triangularMask: win.triangleCorner && win.cornerShow && visible && expand < 0.04
     HoverHandler {
       id: pillHover
@@ -780,13 +785,21 @@ PanelWindow {
     }
     // The droplet itself: a click opens the notifications at the corner.
     TapHandler {
-      enabled: win.droplet && win.cornerStrip
+      enabled: win.droplet && win.cornerStrip && !win.cornerVolumeOpen && lyricPill.expand < 0.85
       gesturePolicy: TapHandler.WithinBounds
       onTapped: {
         win.island.openOn("notifications", win.screenName, "corner")
       }
     }
-    Timer { id: holdTimer; interval: win.island.cfg.cornerHold ?? 400; onTriggered: lyricPill.hoverHold = false }
+    Timer {
+      id: holdTimer
+      interval: win.island.cfg.cornerHold ?? 400
+      onTriggered: {
+        if (volumeControls.item?.dragging) return
+        lyricPill.hoverHold = false
+        win.cornerVolumeOpen = false
+      }
+    }
     // One continuous morph: 0 is the droplet, 1 the full pill. Size, corner
     // roundness and both faces all follow this single value, so the droplet
     // swells into the pill and settles back without a swap. Ease-out, no bounce.
@@ -806,8 +819,36 @@ PanelWindow {
       statusLoader.implicitWidth + 2 * (down ? stripCrossPad : stripInlinePad))
     readonly property real fullH: Math.max(statusLoader.implicitHeight + 2 * stripCrossPad,
       win.droplet ? glance.implicitHeight + inwardGrowth : 0)
-    width: visible ? glance.implicitWidth + (fullW - glance.implicitWidth) * expand : 0
-    height: visible ? glance.implicitHeight + (fullH - glance.implicitHeight) * expand : 0
+    // Keep the outer edge anchored; the same surface fattens into the slider.
+    property real volumeMix: win.cornerVolumeOpen ? 1 : 0
+    Behavior on volumeMix {
+      enabled: win.morph && lyricPill.shown
+      NumberAnimation { duration: Style.duration(245); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+    }
+    readonly property real volumeW: Math.max(fullW, Style.space(down ? 66 : 216))
+    readonly property real volumeH: Math.max(fullH, Style.space(down ? 164 : 54))
+    width: visible ? glance.implicitWidth + (fullW - glance.implicitWidth) * expand
+      + (volumeW - fullW) * volumeMix : 0
+    height: visible ? glance.implicitHeight + (fullH - glance.implicitHeight) * expand
+      + (volumeH - fullH) * volumeMix : 0
+
+    Loader {
+      id: volumeControls
+      anchors.fill: parent
+      z: 2
+      active: win.cornerVolumeOpen || lyricPill.volumeMix > 0
+      enabled: win.cornerVolumeOpen && lyricPill.volumeMix > 0.8
+      opacity: Math.min(1, Math.max(0, (lyricPill.volumeMix - 0.38) / 0.62))
+      sourceComponent: CornerVolume {
+        island: win.island
+        vertical: lyricPill.down
+        nearBottom: win.cornerBottom
+        nearLeft: win.cornerLeft
+        animate: win.morph
+        onBack: win.cornerVolumeOpen = false
+        onDraggingChanged: if (!dragging && !pillHover.hovered) holdTimer.restart()
+      }
+    }
     // The droplet's face leaves early and the pill's content arrives late, so
     // the two overlap while the shape is still moving.
     readonly property real faceOut: Math.min(1, Math.max(0, expand / 0.35))
@@ -853,9 +894,10 @@ PanelWindow {
         : win.barSize + win.gap + cornerGap
     y: Math.round(homeY + (cornerY - homeY) * dock)
     Behavior on y { enabled: lyricPill.shown && win.morph && !win.corner; NumberAnimation { duration: Style.duration(145); easing.type: Easing.OutCubic } }
-    radius: down ? Math.min(width, height) / 2 * (1 - expand)
+    readonly property real listRadius: down ? Math.min(width, height) / 2 * (1 - expand)
       + Math.min(width / 2, Style.space(14)) * expand : Math.min(width, height) / 2
-    clip: down
+    radius: listRadius + (Math.min(width, height) / 2 - listRadius) * volumeMix
+    clip: down || volumeMix > 0
     readonly property color restSurface: win.island.cfg.statusSurface === "black" ? "black"
       : win.island.cfg.statusSurface === "glass" ? Qt.rgba(win.shellBg.r, win.shellBg.g, win.shellBg.b, 0.58) : win.shellFillEnd
     readonly property real baseOpacity: dockLens.engaged ? dockLens.panelMix
@@ -998,8 +1040,9 @@ PanelWindow {
         anchors.centerIn: parent
         // The controls take over the same surface, not a second row under its face.
         readonly property bool resting: win.compact || win.lyricStrip || win.cornerShow
-        enabled: resting && lyricPill.expand > 0.85
-        opacity: resting ? (win.droplet ? lyricPill.contentIn : 1) : 0
+        enabled: resting && lyricPill.expand > 0.85 && !win.cornerVolumeOpen
+        opacity: resting ? (win.droplet ? lyricPill.contentIn : 1)
+          * (1 - Math.min(1, lyricPill.volumeMix / 0.64)) : 0
         visible: opacity > 0
         Behavior on opacity {
           enabled: win.island.animate
@@ -1011,6 +1054,18 @@ PanelWindow {
           nearby: stripHover.hovered
           screenName: win.screenName
           onChosen: enterTimer.stop()
+          onVolumeRequested: {
+            if (win.cornerShow && win.island.levels.volume >= 0) {
+              holdTimer.stop()
+              lyricPill.hoverHold = true
+              win.cornerVolumeOpen = true
+            }
+          }
+          onNetworkRequested: {
+            holdTimer.stop()
+            lyricPill.hoverHold = false
+            win.cornerVolumeOpen = false
+          }
           island: win.island
           resting: win.mode === "closed" || win.lyricStrip
           // Keep the hovered strip's geometry stable while transient peeks hide it.

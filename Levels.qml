@@ -23,7 +23,7 @@ Item {
   }
 
   function feedback(icon, value) {
-    if (island.osdLive && !island.isOpen && value >= 0)
+    if (island.osdLive && !island.isOpen && (icon === "brightness" || !island.cornerVolumeVisible) && value >= 0)
       island.showOsd(JSON.stringify({icon: icon, value: value}))
   }
   Timer { id: ready; running: true; interval: 1200 }

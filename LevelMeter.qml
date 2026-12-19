@@ -9,6 +9,7 @@ Controls.Slider {
   required property string glyph
   required property int deviceValue
   property bool animate: true
+  readonly property bool upright: orientation === Qt.Vertical
   signal adjust(int percent)
 
   from: 0
@@ -44,10 +45,17 @@ Controls.Slider {
     border.color: Commons.Color.accent
     clip: true
     Rectangle {
-      width: parent.width * root.visualPosition
-      height: parent.height
+      anchors.bottom: parent.bottom
+      anchors.left: root.mirrored && !root.upright ? undefined : parent.left
+      anchors.right: root.mirrored && !root.upright ? parent.right : undefined
+      width: root.upright ? parent.width : parent.width * root.position
+      height: root.upright ? parent.height * root.position : parent.height
       radius: height / 2
       color: Util.alpha(Commons.Color.accent, root.pressed ? 0.57 : 0.43)
+      Behavior on height {
+        enabled: root.upright && root.animate && !root.pressed
+        NumberAnimation { duration: Style.duration(110); easing.type: Easing.OutCubic }
+      }
       Behavior on width {
         enabled: root.animate && !root.pressed
         NumberAnimation { duration: Style.duration(110); easing.type: Easing.OutCubic }
@@ -56,7 +64,8 @@ Controls.Slider {
     Text {
       anchors.centerIn: parent
       textFormat: Text.PlainText
-      text: root.glyph + "  " + (root.enabled ? Math.round(root.value) + "%" : "—")
+      horizontalAlignment: Text.AlignHCenter
+      text: root.glyph + (root.upright ? "\n" : "  ") + (root.enabled ? Math.round(root.value) + "%" : "—")
       color: Commons.Color.bar.text
       font.family: Style.font.family
       font.pixelSize: Style.font.body

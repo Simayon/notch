@@ -1332,6 +1332,7 @@ Item {
     }
   }
 
+  readonly property bool cornerVolumeVisible: islandWindows.instances.some(window => window.cornerVolumeOpen)
   readonly property Levels levels: Levels { island: root }
 
   function showOsd(payloadJson) {
@@ -2005,7 +2006,7 @@ Item {
     function ping(): string { return "ok" }
     function focusLayout(): string {
       return JSON.stringify({ source: String(Qt.resolvedUrl("Service.qml")),
-        revision: "lyrics-album-player-1", timerActive: root.timerActive,
+        revision: "corner-volume-slider-1", timerActive: root.timerActive,
         cornerActivity: root.cfg.ringActivity,
         monitor: root.cfg.monitor, monitorNames: root.monitorNames,
         monitorTargets: root.monitorTargets, panelScreen: root.panelScreen,

@@ -60,6 +60,33 @@ Grid {
 
   required property bool nearby
   signal chosen()
+  signal volumeRequested()
+  signal networkRequested()
+
+  function activate(key) {
+    chosen()
+    if (key === "wifi" || key === "speed") {
+      networkRequested()
+      if (island.isOnBar("omarchy.network"))
+        Quickshell.execDetached(["omarchy-shell", "shell", "summon", "omarchy.network", ""])
+      else
+        Quickshell.execDetached(["omarchy-launch-tui", "--title=Wi-Fi", "nmtui", "connect"])
+      return
+    }
+    if (key === "volume" && cfg.cornerMode && resting) {
+      volumeRequested()
+      return
+    }
+    if (droplet && cfg.cornerClick !== "panel") {
+      island.openOn("notifications", screenName, "corner")
+      return
+    }
+    const panel = ({ bluetooth: "bluetooth", volume: "audio", battery: "power" })[key]
+    if (panel && island.isOnBar("omarchy." + panel))
+      Quickshell.execDetached(["omarchy-shell", "shell", "summon", "omarchy." + panel])
+    else if (key === "clock") island.clockClicked(screenName)
+    else island.openOn(key === "alerts" ? "notifications" : "home", screenName, cfg.cornerMode ? "corner" : "clock")
+  }
   PwObjectTracker { objects: strip.sink ? [strip.sink] : [] }
   SystemClock { id: clock; precision: SystemClock.Minutes }
 
@@ -210,25 +237,7 @@ Grid {
       TapHandler {
         parent: strip.droplet ? wrap : slot
         gesturePolicy: TapHandler.WithinBounds
-        onTapped: {
-          strip.chosen()
-          if (strip.droplet && strip.cfg.cornerClick !== "panel") {
-            strip.island.openAnchor = "corner"
-            strip.island.openOn("notifications", strip.screenName)
-            return
-          }
-          const key = slot.modelData
-          const panel = ({ wifi: "network", speed: "network", bluetooth: "bluetooth", volume: "audio", battery: "power" })[key]
-          if (panel && strip.island.isOnBar("omarchy." + panel))
-            Quickshell.execDetached(["omarchy-shell", "shell", "summon", "omarchy." + panel])
-          else if (panel === "network") Quickshell.execDetached(["omarchy-menu", "network"])
-          else if (key === "clock") strip.island.clockClicked(strip.screenName)
-          else {
-            // From the corner pill the list opens at the side, not from the clock.
-            if (strip.cfg.cornerMode) strip.island.openAnchor = "corner"
-            strip.island.openOn(key === "alerts" ? "notifications" : "home", strip.screenName)
-          }
-        }
+        onTapped: strip.activate(slot.modelData)
       }
       Text {
         id: labelText
