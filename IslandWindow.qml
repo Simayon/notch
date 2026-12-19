@@ -181,6 +181,10 @@ PanelWindow {
   function endHover() { island.leavePanel(screenName) }
   Connections {
     target: win.island
+    function onPanelCloseRequested() {
+      enterTimer.stop()
+      leaveTimer.stop()
+    }
     function onFocusTestStarted() {
       enterTimer.stop()
       leaveTimer.stop()
@@ -216,7 +220,9 @@ PanelWindow {
   readonly property bool lyricDock: corner && lyricStrip && island.cfg.cornerLyrics === "above"
   readonly property bool sideOpen: corner && mode === "open" && island.openAnchor === "corner"
   readonly property bool droplet: corner && island.cfg.cornerDroplet
-  readonly property bool compact: hasStrip && !island.cfg.cornerMode && !island.cfg.floating && mode === "closed" && statusLoader.implicitWidth > 0
+  // An eligible compact strip can discover dynamic icons even before it has a width.
+  readonly property bool compactEligible: hasStrip && !island.cfg.cornerMode && !island.cfg.floating && mode === "closed"
+  readonly property bool compact: compactEligible && statusLoader.implicitWidth > 0
   readonly property string mode: expanded ? "open" : (peeking ? "peek" : "closed")
 
   // Closed island: a sliver of the bar under the clock (the notch), and with
@@ -956,7 +962,7 @@ PanelWindow {
         }
         HoverHandler { id: stripHover }
         sourceComponent: StatusStrip {
-          consuming: statusLoader.resting && statusLoader.visible && statusLoader.opacity > 0
+          consuming: win.compactEligible || (statusLoader.resting && statusLoader.visible && statusLoader.opacity > 0)
           nearby: stripHover.hovered
           screenName: win.screenName
           onChosen: enterTimer.stop()

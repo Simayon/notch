@@ -43,6 +43,12 @@ Item {
   }
   function hoverPanel(screen) { return ownership.enterHover(screen, wantsKeyboard) }
   function leavePanel(screen) { ownership.leaveHover(screen) }
+  signal panelCloseRequested()
+  function closePanel() {
+    panelCloseRequested()
+    ownership.close()
+    dismissPeek()
+  }
   function togglePanelFrom(screen) {
     if (pinned && (!monitorTargets.includes(screen) || panelScreen === screen)) pinned = false
     else {
@@ -878,7 +884,7 @@ Item {
   // Launchers for Omarchy's tools. The island lets go first and the command
   // waits a moment, so a screenshot or the picker doesn't catch the island.
   function runAction(command) {
-    pinned = false
+    closePanel()
     Quickshell.execDetached(["sh", "-c", "sleep 0.4; exec \"$@\"", "sh"].concat(command))
   }
   function screenshot() { runAction(["omarchy-capture-screenshot"]) }
@@ -1909,7 +1915,7 @@ Item {
     target: "island"
     function toggle(): string { root.pinned = !root.pinned; return root.pinned ? "open" : "closed" }
     function open(): string { root.pinned = true; return "ok" }
-    function close(): string { root.pinned = false; root.dismissPeek(); return "ok" }
+    function close(): string { root.closePanel(); return "ok" }
     function peek(): string { root.peek("ipc"); return "ok" }
     // Opens the island and takes the keyboard to walk it with Tab; again
     // (or Esc) lets go and closes it. "off" when the setting is off.

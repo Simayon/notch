@@ -14,6 +14,18 @@ Item {
       panel.hoverScreen = ""
     }
 
+    function test_close_releases_hover_and_pin() {
+      verify(panel.enterHover("eDP-1", false))
+      panel.close()
+      compare(panel.owner, "")
+      verify(panel.enterHover("DP-1", false))
+      panel.pinAt("DP-1")
+      panel.close()
+      compare(panel.owner, "")
+      compare(panel.pinned, false)
+      compare(panel.hoverScreen, "")
+    }
+
     function test_hover_handoff_ignores_old_windows_delayed_leave() {
       verify(panel.enterHover("eDP-1", false))
       compare(panel.owner, "eDP-1")

@@ -30,6 +30,11 @@ QtObject {
     if (hoverScreen && hoverScreen !== owner) hoverScreen = ""
   }
 
+  function close() {
+    hoverScreen = ""
+    pinned = false
+  }
+
   function enterHover(screen, keyboardBusy) {
     if (!targets.includes(screen) || ((pinned || keyboardBusy) && owner && owner !== screen)) return false
     hoverScreen = screen

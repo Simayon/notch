@@ -36,6 +36,7 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.name: label
     Accessible.onPressAction: button.clicked()
+    onLabelChanged: if (activeFocus || mouse.containsMouse) root.hint = label
     onActiveFocusChanged: {
       if (activeFocus) root.hint = button.label
       else if (root.hint === button.label) root.hint = ""
@@ -104,20 +105,20 @@ Item {
     spacing: Style.spacing.sm
 
     Repeater {
-      model: root.showToggles ? [
-        { glyph: "󰔎", label: "nightLight", on: root.island.nightLight, action: "toggleNightLight" },
-        { glyph: "󰂛", label: "doNotDisturb", on: root.island.doNotDisturb, action: "toggleDoNotDisturb" },
-        { glyph: "󰅶", label: "stayAwake", on: root.island.stayAwake, action: "toggleStayAwake" },
-        { glyph: "󰻂", label: root.island.recording ? "stopRecording" : "recording",
-          on: root.island.recording, action: "toggleRecording" },
-        { glyph: "󰢌", label: "reminders", on: root.island.reminderCount > 0, action: "openReminders" }
-      ] : []
+      model: [
+        { glyph: "󰔎", label: "nightLight", state: "nightLight", action: "toggleNightLight" },
+        { glyph: "󰂛", label: "doNotDisturb", state: "doNotDisturb", action: "toggleDoNotDisturb" },
+        { glyph: "󰅶", label: "stayAwake", state: "stayAwake", action: "toggleStayAwake" },
+        { glyph: "󰻂", label: "recording", state: "recording", action: "toggleRecording" },
+        { glyph: "󰢌", label: "reminders", state: "reminderCount", action: "openReminders" }
+      ]
 
       DockButton {
         required property var modelData
+        visible: root.showToggles
         glyph: modelData.glyph
-        label: root.island.tr(modelData.label)
-        on: modelData.on
+        label: root.island.tr(modelData.label === "recording" && on ? "stopRecording" : modelData.label)
+        on: !!root.island[modelData.state]
         onClicked: root.island[modelData.action]()
       }
     }
@@ -152,17 +153,20 @@ Item {
     id: pill
     readonly property bool hasWeather: !!root.island.weather
     // What's left of the row once the buttons are in, inside the padding.
-    readonly property real room: root.width - buttons.width - Style.spacing.lg - 2 * Style.spacing.xl
+    readonly property real availableWidth: Math.max(0, root.width - buttons.width - Style.spacing.lg)
+    readonly property real room: Math.max(0, availableWidth - 2 * Style.spacing.xl)
+    readonly property bool showingWeather: root.hint === "" && hasWeather && room >= icon.width + temp.width + info.spacing
+    property real desiredWidth: info.implicitWidth + 2 * Style.spacing.xl
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
     height: root.buttonSize
-    width: info.implicitWidth + 2 * Style.spacing.xl
+    width: Math.min(availableWidth, desiredWidth)
     radius: Style.space(10)
     color: Util.alpha(root.textColor, weatherMouse.containsMouse && root.hint === "" ? 0.12 : 0.07)
-    visible: hasWeather || root.hint !== ""
+    visible: showingWeather || (root.hint !== "" && room > 0)
     clip: true
     Behavior on color { ColorAnimation { duration: Style.duration(120) } }
-    Behavior on width { NumberAnimation { duration: Style.duration(240); easing.type: Easing.OutCubic } }
+    Behavior on desiredWidth { NumberAnimation { duration: Style.duration(240); easing.type: Easing.OutCubic } }
 
     // Swapping between the weather and a button's name fades the new text
     // up from just below.
@@ -184,7 +188,7 @@ Item {
       Glyph {
         id: icon
         anchors.verticalCenter: parent.verticalCenter
-        visible: root.hint === ""
+        visible: pill.showingWeather
         text: root.island.weatherGlyph
         color: root.textColor
         font.family: Style.font.family
@@ -193,7 +197,7 @@ Item {
       Text {
         id: temp
         anchors.verticalCenter: parent.verticalCenter
-        visible: root.hint === ""
+        visible: pill.showingWeather
         text: pill.hasWeather ? root.island.weather.temp : ""
         color: root.textColor
         font.family: Style.font.family
@@ -216,7 +220,7 @@ Item {
       id: weatherMouse
       anchors.fill: parent
       hoverEnabled: true
-      enabled: pill.hasWeather
+      enabled: pill.showingWeather
       cursorShape: Qt.PointingHandCursor
       onClicked: root.island.openWeather()
     }
