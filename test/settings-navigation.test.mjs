@@ -48,8 +48,11 @@ test("desktop refraction is explicitly opt-in", () => {
 })
 
 
-test("refraction install steps refresh headers first and stop on failure", () => {
+test("optional refraction points to upstream setup rather than providing commands", () => {
   const view = readFileSync(new URL("../SettingsView.qml", import.meta.url), "utf8")
-  const guide = view.slice(view.indexOf("id: installCommands"), view.indexOf("textFormat: TextEdit.PlainText",view.indexOf("id: installCommands")))
-  assert.match(guide, /hyprpm update &&[^\n]*\n[^\n]*hyprpm add [^\n]* &&[^\n]*\n[^\n]*hyprpm enable hyprliquid &&[^\n]*\n[^\n]*hyprpm reload/)
+  const guide = view.slice(view.indexOf("id: refractionSetupComp"), view.indexOf("id: actionsComp"))
+  assert.match(guide, /Qt\.openUrlExternally\("https:\/\/wiki\.hypr\.land\/hyprland-plugins\/using-plugins\/"\)/)
+  assert.match(guide, /Qt\.openUrlExternally\("https:\/\/github\.com\/zaregototsukai\/hyprliquid"\)/)
+  assert.doesNotMatch(guide, /installCommands|hyprpm |execDetached/)
+  assert.doesNotMatch(t("refraction_prereq"), /sudo |pacman /)
 })

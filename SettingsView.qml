@@ -819,7 +819,6 @@ Item {
       implicitHeight: details.implicitHeight + Style.space(28)
       clip: true
       property bool expanded: false
-      property bool copied: false
       Column {
         id: details
         x: Style.space(16); y: Style.space(14)
@@ -846,7 +845,7 @@ Item {
           Pill { label: root.tr("refraction_recheck"); onClicked: root.island.probeLiquidBackend() }
           Pill {
             label: root.tr(setup.expanded ? "refraction_hide" : "refraction_setup")
-            onClicked: { setup.expanded = !setup.expanded; setup.copied = false }
+            onClicked: setup.expanded = !setup.expanded
           }
         }
         Text {
@@ -857,35 +856,13 @@ Item {
           color: root.dimColor
           font.family: root.uiFont; font.pixelSize: root.hintSize
         }
-        Rectangle {
-          visible: setup.expanded
-          width: parent.width
-          height: installCommands.implicitHeight + Style.space(16)
-          radius: Style.space(8)
-          color: Util.alpha(root.textColor, 0.08)
-          TextEdit {
-            id: installCommands
-            x: Style.space(8); y: Style.space(8)
-            width: parent.width - 2 * x
-            text: "hyprpm update &&\n"
-              + "hyprpm add https://github.com/zaregototsukai/hyprliquid &&\n"
-              + "hyprpm enable hyprliquid &&\n"
-              + "hyprpm reload"
-            textFormat: TextEdit.PlainText
-            readOnly: true
-            selectByMouse: true
-            wrapMode: TextEdit.Wrap
-            color: root.textColor
-            font.family: "monospace"; font.pixelSize: root.hintSize
-          }
-        }
         Flow {
           visible: setup.expanded
           width: parent.width
           spacing: Style.spacing.sm
           Pill {
-            label: root.tr(setup.copied ? "refraction_copied" : "refraction_copy")
-            onClicked: { installCommands.selectAll(); installCommands.copy(); installCommands.deselect(); setup.copied = true }
+            label: root.tr("refraction_docs")
+            onClicked: Qt.openUrlExternally("https://wiki.hypr.land/hyprland-plugins/using-plugins/")
           }
           Pill {
             label: root.tr("refraction_project")
