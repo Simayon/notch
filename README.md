@@ -31,10 +31,10 @@ To add the settings window to your application launcher, run this once.
 install -Dm644 ~/.config/omarchy/plugins/simayon.notch/island-settings.desktop ~/.local/share/applications/island-settings.desktop
 ```
 
-1. In **Look**, enable **Status indicators** for the compact strip on a horizontal bar. Pick a motion style, a surface and the side for indicators during lyrics. Use hover-only speed to keep the strip quiet.
+1. In **Layout & Style**, enable **Status indicators** for the compact strip on a horizontal bar. Pick a motion style, a surface and the side for indicators during lyrics. Use hover-only speed to keep the strip quiet.
 2. In **System**, enable the OSD to show volume and brightness feedback in Notch. Drag a control on Home or scroll over it. A slow wheel click moves one point. The brightness slider stops at 5%.
-3. In **System**, enable notifications to let Notch take over from the desktop notification service. Open the bell to see recent notifications. History is stored locally by default. Under **Open**, choose Notifications for the clock click if you want the date to open this list.
-4. In **General**, optionally enable synced lyrics and the lyrics glance. This sends track metadata to LRCLIB. When lyrics are available the status strip moves beside them.
+3. In **System**, enable notifications to let Notch take over from the desktop notification service. Open the bell to see recent notifications. History is stored locally by default. Under **Opening**, choose Notifications for the clock click if you want the date to open this list.
+4. In **Music & Lyrics**, optionally enable synced lyrics and the lyrics glance. This sends track metadata to LRCLIB. When lyrics are available the status strip moves beside them.
 5. In **World**, optionally enable weather. This asks wttr.in for conditions every 20 minutes and sends your location from Omarchy's weather setting, or your IP address. It is off by default.
 
 ## Layout and Focus
@@ -43,9 +43,9 @@ In **Notch Settings → Layout & Style → Theme**, choose **Follow System**, **
 
 To opt in, choose **Liquid Glass → Optional edge refraction → Show install steps** in Notch Settings. The guide provides copyable [Hyprland plugin manager](https://wiki.hypr.land/hyprland-plugins/using-plugins/) commands and links to the plugin source. Notch does not install or enable compositor plugins itself. Once hyprliquid is loaded, choose **Check again**, then turn on **Use real refraction**. Turning it off reverts just Notch to its dependency-free surface.
 
-In **Settings → Look**, preview **Clock Notch** and **Corner Pill**, then select one to apply its settings together. **Undo layout change** restores the previous layout settings without touching other preferences. Use **Corner → Screen corner** to put the pill, its panel and its alerts in any corner. Bottom corners expand upward; left and right corners expand away from the nearest side. **Follow the bar** keeps the original placement. Pin Notch to a display by connector name, or keep **All displays**. If the selected display disconnects, Notch uses the first available connector by name and returns to the selected one when it reconnects.
+In **Settings → Layout & Style**, preview **Clock Notch** and **Corner Pill**, then select one to apply its settings together. **Undo layout change** restores the previous layout settings without touching other preferences. Use **Corner → Screen corner** to put the pill, its panel and its alerts in any corner. Bottom corners expand upward; left and right corners expand away from the nearest side. **Follow the bar** keeps the original placement. Pin Notch to a display by connector name, or keep **All displays**. If the selected display disconnects, Notch uses the first available connector by name and returns to the selected one when it reconnects.
 
-**Default glance** chooses what the Rings face shows between alerts. Turn on **Corner → Timer and music ring** to show song and timer cues in Rings; turning it off leaves unread counts and alerts visible. **Now Playing style** previews Album Sleeve and Compact without controlling playback. Turn off **Now playing** in **General** to hide media and lyrics across Notch without stopping playback. In **Focus**, drag or scroll the ruler to choose the duration.
+**Default glance** chooses what the Rings face shows between alerts. Turn on **Corner → Timer and music ring** to show song and timer cues in Rings; turning it off leaves unread counts and alerts visible. **Now Playing style** previews Album Sleeve and Compact without controlling playback. Turn off **Now playing** in **Music & Lyrics** to hide media and lyrics across Notch without stopping playback. In **Focus**, drag or scroll the ruler to choose the duration.
 
 ## Download notifications
 
@@ -90,6 +90,12 @@ At idle, Notch adds about **22 MiB of RAM** and uses about **1.6% of one CPU cor
 Use Omarchy with Hyprland and Quickshell. Audio uses PipeWire, media uses MPRIS, and device indicators use UPower and Bluetooth. Laptop brightness requires brightnessctl and a writable backlight. The plugin uses Omarchy commands, Bash, coreutils, findutils, jq, timedatectl and Nerd Fonts. Notifications and clipboard actions use libnotify and wl-clipboard. Lyrics and remote calendars use curl.
 
 If the panel is missing, run `omarchy plugin list` and check for `simayon.notch`. Run `omarchy-shell island page home` to open it directly. If notifications are missing, check System settings and Do Not Disturb.
+
+A clean reinstall starts with defaults, not your old preferences. To re-create a centered setup:
+
+- In **Opening**, set **Hang from** to **Center**. This also works with a third-party clock widget.
+- In **System**, enable Notch notifications to bring back the notification page and corner bell. To open the page from the top bar, choose **Notifications** for the clock click in **Opening**.
+- In **Layout & Style**, leave `alerts` in **Indicator order** and remove `clock` if you don't want a second clock in the corner menu.
 
 ## Uninstall
 

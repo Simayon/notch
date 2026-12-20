@@ -72,3 +72,28 @@ test("private settings are never passed to the legacy subprocess", () => {
   assert.equal(c.command, undefined)
   assert.equal(c.settings.icsSources, undefined)
 })
+
+test("each ordinary setting updates the normalized config immediately and preserves unrelated preferences", () => {
+  const c = fixture()
+  const { SCHEMA, normalize, isDefault } = c.IslandSettings
+  for (const s of SCHEMA) {
+    // These settings use the separate service handoff, covered by takeover tests.
+    if (s.key === "notifications" || s.key === "osd") continue
+    const choices = {
+      bool: [true, false],
+      enum: s.options,
+      int: [s.min, s.max, s.def],
+      string: ["test-value", s.def],
+      tristate: [true, false, null],
+      weekday: [1, 6, 7, null],
+      cities: [[{ name: "Test City", zone: "Asia/Kolkata" }], []]
+    }[s.type]
+    for (const value of choices) {
+      c.settings = { id: "simayon.notch", preserved: "unrelated" }
+      assert.equal(c.saveSetting(s.key, value), true, s.key)
+      assert.deepEqual(JSON.parse(JSON.stringify(normalize(c.settings)[s.key])), value, s.key)
+      assert.equal(Object.hasOwn(c.settings, s.key), !isDefault(s.key, value), s.key)
+      assert.equal(c.settings.preserved, "unrelated", s.key)
+    }
+  }
+})
