@@ -464,18 +464,26 @@ Item {
   property bool liquidBackendChecked: false
   readonly property bool liquidBackendChecking: liquidProbe.running
   readonly property bool wantsRefraction: wantsLiquid && cfg.liquidRefraction === true
-  property bool _blurApplied: false
+  readonly property bool refractionActive: wantsRefraction && liquidBackend
+  property bool _materialApplied: false
   function syncBlur() {
-    if (!wantsBlur && !_blurApplied && !liquidBackend) return
-    _blurApplied = wantsBlur
+    if (!wantsBlur && !_materialApplied && !liquidBackend) return
+    _materialApplied = wantsBlur || liquidBackend
+    const refract = wantsRefraction && liquidBackend
+    // Hyprliquid needs the sharp compositor backdrop to make the lens
+    // visible. The regular blur is the fallback, not another glass layer.
+    const rounded = Math.max(18, Math.min(32, Math.round(Style.cornerRadius || 0)))
     const n = wantsLiquid || cfg.statusSurface === "glass" ? 0 : 0.3
     const material = liquidBackend ? ', ["hyprliquid:effect"] = "'
-      + (wantsRefraction ? "liquid_glass" : "none") + '"'
-      + (wantsRefraction ? ', ["hyprliquid:vdf_map_mode"] = 1, ["hyprliquid:vdf_map_update_policy"] = "onchange"' : '') : ''
+      + (refract ? "liquid_glass" : "none") + '"'
+      + (refract ? ', ["hyprliquid:corner_radius"] = ' + rounded + ', ["hyprliquid:z_radius"] = ' + rounded
+        + ', ["hyprliquid:glass_ior"] = 1.12, ["hyprliquid:glass_thickness"] = 550.0'
+        + ', ["hyprliquid:highlight_style"] = 4, ["hyprliquid:vdf_map_mode"] = 1'
+        + ', ["hyprliquid:vdf_map_update_policy"] = "onchange"' : '') : ''
     Quickshell.execDetached(["hyprctl", "eval",
       'if _G.notchLayerMaterial then pcall(function() _G.notchLayerMaterial:set_enabled(false) end) end; '
       + '_G.notchLayerMaterial = hl.layer_rule({ match = { namespace = "^omarchy-island$" }, blur = '
-      + (wantsBlur ? "true" : "false") + ', ignore_alpha = ' + n + material + ' })'])
+      + (wantsBlur && !refract ? "true" : "false") + ', ignore_alpha = ' + n + material + ' })'])
   }
   function probeLiquidBackend() { if (wantsLiquid) liquidProbe.running = true }
   onWantsLiquidChanged: { syncBlur(); probeLiquidBackend() }
@@ -2138,7 +2146,7 @@ Item {
     function focusLayout(): string {
       return JSON.stringify({ source: String(Qt.resolvedUrl("Service.qml")),
         revision: "focus-hardware-feedback-1", liquidBackend: root.liquidBackend,
-        refractionOptIn: root.wantsRefraction, refractionChecked: root.liquidBackendChecked,
+        refractionOptIn: root.wantsRefraction, refractionActive: root.refractionActive, refractionChecked: root.liquidBackendChecked,
         refractionGuide: preferences.item?.form.refractionGuideVisible ?? false, timerActive: root.timerActive,
         cornerActivity: root.cfg.ringActivity,
         monitor: root.cfg.monitor, monitorNames: root.monitorNames,

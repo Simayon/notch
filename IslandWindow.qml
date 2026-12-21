@@ -24,7 +24,7 @@ PanelWindow {
 
   function focusLayout() {
     return { screen: screenName, mode: mode, configuredCorner: configuredCorner,
-      theme: { mode: theme.mode, panel: String(theme.panel), panelAlpha: theme.panel.a, pillAlpha: theme.pill.a, rim: theme.rim, frosted: theme.frostedBackdrop, ink: String(theme.ink),
+      theme: { mode: theme.mode, panel: String(theme.panel), panelAlpha: theme.panel.a, pillAlpha: theme.pill.a, rim: theme.rim, frosted: theme.frostedBackdrop, refractive: theme.refractiveBackdrop, ink: String(theme.ink),
         faceInk: String(glance.palette.windowText), menuInk: String(statusLoader.item?.ink ?? "") },
       cornerPosition: island.cfg.cornerPosition, cornerBottom: cornerBottom,
       effectiveCorner: selectedCorner, dropletStyle: glance.look,
@@ -91,7 +91,8 @@ PanelWindow {
     liquidTransparency: win.island.cfg.liquidTransparency ?? 100
     liquidRim: win.island.cfg.liquidRim ?? 65
     liquidLegibility: win.island.cfg.liquidLegibility !== false
-    frostedBackdrop: liquid && win.island.wantsBlur
+    refractiveBackdrop: liquid && win.island.refractionActive
+    frostedBackdrop: liquid && win.island.wantsBlur && !refractiveBackdrop
   }
   // One palette follows the visual tree of the layer window, including loaders
   // reparented between the bar and the floating corner pill.

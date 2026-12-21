@@ -70,11 +70,17 @@ Item {
       verify(theme.panel.a < regular)
       verify(theme.rimReflection < theme.rim)
       verify(theme.pill.a < 0.02)
+      const frosted = theme.panel.a
+      theme.frostedBackdrop = false
+      theme.refractiveBackdrop = true
+      verify(theme.panel.a > 0.10 && theme.panel.a < frosted)
+      verify(theme.rimReflection < theme.rim * 0.5)
       theme.liquidTransparency = 45
       verify(Math.abs(theme.panel.a - 0.55) < 0.01)
       theme.liquidLegibility = false
       compare(theme.panel, theme.pill)
       theme.frostedBackdrop = false
+      theme.refractiveBackdrop = false
       theme.liquidLegibility = true
       theme.liquidTransparency = 100
       theme.mode = "bar"
