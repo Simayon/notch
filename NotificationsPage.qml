@@ -4,7 +4,7 @@ import qs.Commons
 import qs.Commons as Commons
 import "NotificationModel.js" as NM
 
-// Live and retained messages share one newest-first timeline per sender.
+// Each sender is grouped separately in Active and History.
 // Silence, mark read, close all and clear the history along the top.
 Column {
   id: root
@@ -15,7 +15,7 @@ Column {
   enabled: !island.captureDemo
   readonly property var live: !island.captureDemo && notify ? notify.liveRows : []
   readonly property var earlier: island.captureDemo ? island.captureRows : (notify ? notify.historyRows : [])
-  readonly property var groups: NM.groupByApp(island.captureDemo ? earlier : (notify ? notify.rows : []))
+  readonly property var groups: NM.sectionGroups(live, earlier)
   readonly property color textColor: palette.windowText
   readonly property color dimColor: Util.alpha(palette.windowText, 0.72)
   // Groups folded by hand; big groups start folded.
@@ -57,22 +57,26 @@ Column {
       onClicked: root.island.toggleDoNotDisturb()
     }
     IslandPill {
-      visible: !!root.notify && root.notify.unread > 0
+      enabled: !!root.notify && root.notify.unread > 0
+      opacity: enabled ? 1 : 0.45
       label: root.island.tr("nt_markRead")
-      onClicked: root.notify.markAllRead()
+      onClicked: if (enabled) root.notify.markAllRead()
     }
     IslandPill {
-      visible: root.live.length > 0
+      enabled: root.live.length > 0
+      opacity: enabled ? 1 : 0.45
       label: root.island.tr("nt_dismissAll")
       onClicked: {
+        if (!enabled) return
         root.notify.dismissAll()
         root.island.closePanel()
       }
     }
     IslandPill {
-      visible: root.earlier.length > 0
+      enabled: root.earlier.length > 0
+      opacity: enabled ? 1 : 0.45
       label: root.island.tr("nt_clear")
-      onClicked: root.notify.clearHistory()
+      onClicked: if (enabled) root.notify.clearHistory()
     }
   }
 
@@ -127,12 +131,13 @@ Column {
       required property var modelData
       island: root.island
       group: modelData
+      sectionTitle: modelData.sectionTitle ? root.island.tr(modelData.sectionTitle) : ""
       width: list.width - Style.space(12)
       now: root.now
       folded: NM.isFolded(root.folds, modelData)
       onFoldToggled: {
         const next = Object.assign({}, root.folds)
-        next[modelData.key] = !folded
+        next[modelData.foldKey] = !folded
         root.folds = next
       }
     }

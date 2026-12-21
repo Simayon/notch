@@ -450,6 +450,19 @@ function groupByApp(rows) {
   return groups
 }
 
+// Keep app groups on their own side of the active/history divider, with
+// independent fold state for the same app in each section.
+function sectionGroups(live, history) {
+  function section(rows, name) {
+    return groupByApp(rows).map(function(group, index) {
+      group.foldKey = name + ":" + group.key
+      group.sectionTitle = index === 0 ? name : ""
+      return group
+    })
+  }
+  return section(live, "nt_active").concat(section(history, "nt_history"))
+}
+
 // Live rows always stay; closed ones go after RETENTION_MS or beyond `limit`
 // rows in all. Transient rows are never kept once closed.
 function prune(rows, limit, now) {
@@ -537,7 +550,7 @@ function relativeTime(ts, now) {
 
 // Big groups start folded until folded or unfolded by hand.
 function isFolded(folds, group) {
-  var hand = folds ? folds[group.key] : undefined
+  var hand = folds ? folds[group.foldKey || group.key] : undefined
   return hand !== undefined ? !!hand : group.rows.length > 3
 }
 

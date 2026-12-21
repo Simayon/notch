@@ -11,6 +11,7 @@ Column {
   required property var island
   required property var group
   property bool folded: false
+  property string sectionTitle: ""
   property real now: Date.now()
   signal foldToggled()
 
@@ -27,6 +28,17 @@ Column {
   }
 
   spacing: Style.spacing.sm
+
+  Text {
+    visible: root.sectionTitle !== ""
+    width: parent.width
+    text: root.sectionTitle
+    textFormat: Text.PlainText
+    color: root.textColor
+    font.family: Style.font.family
+    font.pixelSize: Style.font.body
+    font.bold: true
+  }
 
   Item {
     width: parent.width
