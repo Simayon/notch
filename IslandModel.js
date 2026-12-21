@@ -157,12 +157,20 @@ function worldRow(city, probe, nowMs, hour24) {
     name: city.name,
     zone: city.zone,
     abbr: p.abbr,
+    offsetMinutes: p.offset,
+    minuteOfDay: hour * 60 + minute,
     time: hour24 ? pad2(hour) + ":" + pad2(minute) : h12 + ":" + pad2(minute),
     meridiem: hour24 ? "" : (hour < 12 ? "am" : "pm"),
     dayDelta: delta,
     night: hour < 6 || hour >= 19,
     diffMinutes: diff
   }
+}
+
+// A time-bar drag switches the display instant, not the system clock.
+function worldScrubMinutes(cityMinute, fraction) {
+  if (!isFinite(fraction) || !isFinite(cityMinute)) return 0
+  return Math.max(0, Math.min(1439, Math.round(fraction * 1439))) - cityMinute
 }
 
 // "+3 h", "-5:30 h", "" for the same time as here.

@@ -1059,7 +1059,7 @@ Item {
   readonly property var worldZones: worldCities.map(function(city) { return city.zone })
     .filter(function(zone, i, zones) { return zones.indexOf(zone) === i }).sort()
   readonly property string worldKey: worldZones.join("|")
-  readonly property bool worldVisible: isOpen && !lyricsPlayerOpen && page === "world" && worldKey !== ""
+  readonly property bool worldVisible: isOpen && !lyricsPlayerOpen && page === "world"
   property real worldNow: Date.now()
   // True while some screen has the island open; the world clock only ticks
   // then.
@@ -1086,7 +1086,7 @@ Item {
     if (!worldVisible) return
     var now = Date.now()
     worldNow = now
-    if (!zoneProbeRun.running && IslandModel.zoneProbeDue(worldKey, zoneProbeKey, now, zoneProbeAt)) {
+    if (worldKey !== "" && !zoneProbeRun.running && IslandModel.zoneProbeDue(worldKey, zoneProbeKey, now, zoneProbeAt)) {
       zoneProbeRun.key = worldKey
       zoneProbeRun.result = null
       zoneProbeRun.command = IslandModel.zoneProbeCommand(worldZones)

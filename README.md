@@ -112,3 +112,8 @@ For documentation captures, `scripts/capture-docs.sh` uses synthetic notificatio
 and agenda entries in memory. It requires the updated Notch notification service
 to be active and does not replace either personal data file. Use a clear workspace
 and review the resulting full-screen media before sharing it.
+
+Notch’s World tab uses the installed Omarchy Elsewhen hero, daylight strips, and
+interactive globe when available (Elsewhen by Jason Fried, MIT). City and time
+settings still come from Notch or the existing Elsewhen bar widget. Older Omarchy
+builds fall back to Notch’s clock cards; no companion plugin is required.
