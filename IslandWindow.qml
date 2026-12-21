@@ -40,7 +40,7 @@ PanelWindow {
         inwardGrowth: lyricPill.inwardGrowth, fullWidth: lyricPill.fullW, fullHeight: lyricPill.fullH },
       viewport: {width: width, height: height},
       cornerBounds: {x: lyricPill.x, y: lyricPill.y, width: lyricPill.width, height: lyricPill.height},
-      bodyAnchor: lyricsSurface ? "lyrics" : cornerBody ? "corner" : "clock",
+      bodyAnchor: lyricsBody ? "lyrics" : cornerBody ? "corner" : "clock",
       cornerReturning: cornerReturning, clockNotchVisible: notchShown,
       lyricsExpanded: lyricsExpanded, lyricsPlayer: lyricsPlayerVisible,
       lyricsStacked: stackedLyrics, lyricsRail: lyricsRail,
@@ -131,13 +131,13 @@ PanelWindow {
   readonly property bool cornerBottom: fixedCorner ? selectedCorner.startsWith("bottom-") : edge === "bottom"
   readonly property bool cornerLeft: fixedCorner && selectedCorner.endsWith("-left")
   // Fixed placement is for the corner widget, not the main clock panel.
-  readonly property bool cornerBody: !lyricsSurface && (cornerReturning
+  readonly property bool cornerBody: !lyricsBody && (cornerReturning
     || IslandGeometry.panelAtCorner(corner, fixedCorner, mode, island.openAnchor))
   // A queued lyric glance must not steal the panel's origin mid-collapse.
   readonly property bool cornerReturning: corner && !expanded && morph
     && cornerPanelSeed !== null && body.width > 0.5 && body.height > 0.5
-  readonly property bool bodyVertical: vertical && !cornerBody && !lyricsSurface
-  readonly property bool bodyBottom: lyricsSurface && corner ? (!pushLyrics && (stackedLyrics ? !cornerBottom : cornerBottom))
+  readonly property bool bodyVertical: vertical && !cornerBody && !lyricsBody
+  readonly property bool bodyBottom: lyricsBody && corner ? (!pushLyrics && (stackedLyrics ? !cornerBottom : cornerBottom))
     : cornerBody ? cornerBottom : edge === "bottom"
   property var cornerPanelSeed: null
   function cornerPanelBox(w, h) {
@@ -153,7 +153,7 @@ PanelWindow {
     ? Math.max(0, Math.min(Style.space(176), height - (vertical ? 0 : barSize)
       - 2 * cornerMarginY - (pushLyrics ? lyricsPushGap : lyricsGap) - Math.max(lyricPill.fullH, lyricPill.volumeH) - Style.space(8))) : 0
   readonly property real lyricsInset: stackedLyrics && lyricsRail > 0 ? lyricsRail + lyricsGap : 0
-  readonly property real bodyHeightLimit: lyricsSurface && corner
+  readonly property real bodyHeightLimit: lyricsBody && corner
     ? (stackedLyrics || pushLyrics ? lyricsRail : Math.max(0, Math.min(maxDepth, height - lyricsReserve.height - cornerMarginY - Style.space(16))))
     : cornerBody
     ? Math.max(0, Math.min(Style.space(640), height - cornerMarginY * 2 - lyricsInset - (vertical ? 0 : barSize)))
@@ -271,6 +271,7 @@ PanelWindow {
   }
 
   readonly property bool morph: island.animate && island.cfg.motionStyle !== "minimal"
+  onMorphChanged: if (!morph && !lyricsSurface) lyricsOrigin = false
 
   // Appearance controls paint, not motion. Keep one timing path so switching
   // materials never adds an extra transform or fades the controls twice.
@@ -329,16 +330,16 @@ PanelWindow {
   property bool lyricsExpanded: false
   property real lyricsHoverWidth: 0
   readonly property bool lyricsPlayerVisible: expanded && lyricsExpanded && island.hasMedia
-  property bool keepLyricsPlayer: false
-  onLyricsPlayerVisibleChanged: {
-    if (lyricsPlayerVisible) {
-      lyricsRelease.stop()
-      keepLyricsPlayer = true
-    } else if (morph) lyricsRelease.restart()
-    else keepLyricsPlayer = false
-  }
-  Timer { id: lyricsRelease; interval: Style.duration(85); onTriggered: win.keepLyricsPlayer = false }
+  // Preserve the lyrics origin through the last frame of a close. The
+  // logical target (hover, focus, input) still changes immediately.
+  property bool lyricsOrigin: false
   readonly property bool lyricsSurface: lyricsExpanded || (mode === "peek" && island.peekReason === "lyrics")
+  readonly property bool lyricsBody: lyricsSurface || (mode === "closed" && lyricsOrigin && morph
+    && (body.width > 0.5 || body.height > 0.5))
+  onLyricsSurfaceChanged: if (lyricsSurface) lyricsOrigin = true
+  readonly property real playerWidth: Math.min(openWidth, Math.max(Style.space(246), lyricsHoverWidth))
+  readonly property bool keepLyricsPlayer: lyricsPlayerVisible
+    || (morph && mode === "closed" && lyricsOrigin && body.resizing && !!island.hasMedia)
   readonly property bool lyricStrip: hasStrip && lyricsSurface
   readonly property bool lyricsPushActive: pushLyrics && corner && lyricsSurface
   readonly property bool lyricsPushExclusive: lyricsPushActive && lyricsExpanded
@@ -349,7 +350,7 @@ PanelWindow {
     Math.max(lyricPill.fullH, lyricPill.volumeH), lyricsPushGap)
   readonly property var lyricsReserve: atCorner(lyricPill.fullW, lyricPill.fullH, lyricsInset)
   function lyricsBox(w, h) {
-    if (lyricsPushActive) {
+    if (pushLyrics && corner) {
       const box = atCorner(w, h)
       return { x: box.x, y: Math.round(lyricsPushY) }
     }
@@ -400,6 +401,7 @@ PanelWindow {
   onModeChanged: {
     if (mode !== "open") lyricsExpanded = false
     if (mode === "peek" || (mode === "open" && island.openAnchor !== "corner")) cornerPanelSeed = null
+    if ((mode !== "closed" || !morph) && !lyricsSurface) lyricsOrigin = false
     if (mode === "open" && !lyricsExpanded) keepOpen = true
     else if (mode === "peek") keepPeek = true
     if (mode !== "open") openRelease.restart()
@@ -428,7 +430,7 @@ PanelWindow {
   readonly property Item activeView: mode === "open" ? (lyricsExpanded ? lyricsPlayerLoader.item : openView)
     : (mode === "peek" ? peekView : null)
   readonly property real targetWidth: cornerGlanceShown ? cornerGlanceWidth : compact ? Math.min(openWidth, statusLoader.implicitWidth + Style.space(32)) : !activeView ? 0
-    : (lyricsPlayerVisible ? Math.min(openWidth, Math.max(Style.space(246), lyricsHoverWidth))
+    : (lyricsPlayerVisible ? playerWidth
       : mode === "open" ? openWidth : Math.min(openWidth, activeView.implicitWidth + 2 * Style.spacing.xxl))
   readonly property real targetHeight: cornerGlanceShown ? cornerRingHeight
     : compact ? statusLoader.implicitHeight + Style.space(14) : !activeView ? 0
@@ -678,6 +680,7 @@ PanelWindow {
     // Claiming a display opens the panel and can synchronously dismiss a peek.
     const reason = island.peekReason
     if (reason === "lyrics") {
+      // The compact card and the expanded player share their resting width.
       lyricsHoverWidth = targetWidth
       lyricsExpanded = true
     }
@@ -1199,12 +1202,18 @@ PanelWindow {
     Axis { id: heightAxis; goal: win.targetHeight }
     readonly property bool closing: win.mode === "closed"
     readonly property bool osdMotion: win.mode === "peek" && win.island.peekReason === "osd"
-    // Let the detached card settle a little longer without stretching clock or OSD motion.
+    // Keep each surface on one short, non-bouncy curve. The lyrics card
+    // opens in place; the clock grows from its edge and returns to it.
     readonly property real rate: (win.cornerReturning ? 37 : win.cornerBody && !closing ? 34
-      : osdMotion ? 43 : closing ? 49 : 46) * (win.soft ? 0.9 : 1)
+      : osdMotion ? 43 : win.lyricsBody ? 39 : win.mode === "peek" ? 46 : closing ? 42 : 35) * (win.soft ? 0.9 : 1)
+    readonly property real reveal: win.targetHeight > 0
+      ? Math.max(0, Math.min(1, height / win.targetHeight)) : 1
     readonly property bool resizing: animated && (horizontal.moving || heightAxis.moving)
     readonly property bool animated: win.morph
-    onResizingChanged: if (!resizing && win.mode === "closed") win.cornerPanelSeed = null
+    onResizingChanged: if (!resizing && win.mode === "closed") {
+      win.cornerPanelSeed = null
+      win.lyricsOrigin = false
+    }
     onAnimatedChanged: if (horizontal && heightAxis) { horizontal.settle(); heightAxis.settle() }
     Component.onCompleted: { horizontal.settle(); heightAxis.settle() }
     FrameAnimation {
@@ -1221,14 +1230,14 @@ PanelWindow {
     readonly property real along: win.bodyVertical ? height : width
     readonly property real across: win.bodyVertical ? width : height
     readonly property real inset: win.barSize + win.gap
-    readonly property var fixedRect: win.lyricsSurface ? win.lyricsBox(width, height)
+    readonly property var fixedRect: win.lyricsBody ? win.lyricsBox(width, height)
       : win.cornerBody ? win.cornerPanelBox(width, height) : null
     x: fixedRect ? fixedRect.x : !win.vertical ? win.bodyCenter - width / 2 : win.edge === "right" ? win.width - inset - width : inset
     y: fixedRect ? fixedRect.y : win.vertical ? win.bodyCenter - height / 2 : win.edge === "bottom" ? win.height - inset - height : inset
 
     Rectangle {
       anchors.fill: parent
-      visible: (win.lyricsSurface || win.cornerBody || win.island.cfg.floating) && !win.cornerGlanceShown
+      visible: (win.lyricsBody || win.cornerBody || win.island.cfg.floating) && !win.cornerGlanceShown
       radius: Math.min(width / 2, height / 2, win.radius)
       color: win.surface
       border.color: win.shellStroke
@@ -1245,7 +1254,7 @@ PanelWindow {
     }
 
     IslandShape {
-      visible: !win.lyricsSurface && !win.cornerBody && !win.island.cfg.floating && bodyWidth > 0.5 && bodyHeight > 0.5
+      visible: !win.lyricsBody && !win.cornerBody && !win.island.cfg.floating && bodyWidth > 0.5 && bodyHeight > 0.5
       edge: win.edge
       // A spring can dip just below zero while closing.
       bodyWidth: body.along
@@ -1381,20 +1390,18 @@ PanelWindow {
             inlineLyrics: false
             readonly property bool shown: win.lyricsPlayerVisible
             enabled: shown
-            width: Math.max(0, (shown ? win.targetWidth : body.width) - 2 * win.lyricsPad)
+            // Do not reflow metadata, album art, or transport during the
+            // reveal. Only the parent mask changes size.
+            width: Math.max(0, win.playerWidth - 2 * win.lyricsPad)
             x: (body.width - width) / 2 - inner.x
             y: win.bodyBottom ? inner.height - height - win.lyricsPad : win.lyricsPad
-            opacity: shown ? 1 : 0
-            Behavior on opacity {
+            property real presence: shown ? 1 : 0
+            Behavior on presence {
               enabled: win.morph
-              NumberAnimation {
-                duration: Style.duration(lyricsPlayer.shown ? 180 : 85)
-                easing.type: Easing.OutCubic
-              }
+              NumberAnimation { duration: Style.duration(lyricsPlayer.shown ? 125 : 100); easing.type: Easing.OutCubic }
             }
-            transform: Translate {
-              y: !win.morph ? 0 : Style.space(5) * (1 - lyricsPlayer.opacity) * (win.bodyBottom ? 1 : -1)
-            }
+            opacity: presence * (shown && win.morph ? Math.min(1, body.reveal * 1.65) : 1)
+            visible: presence > 0
           }
         }
 
@@ -1408,16 +1415,17 @@ PanelWindow {
               island: win.island
               x: (body.width - width) / 2 - inner.x
               enabled: shown
-              y: win.bodyBottom ? inner.height - win.targetHeight + win.pad : win.pad
+              y: win.bodyBottom ? inner.height - implicitHeight - win.pad : win.pad
               width: Math.max(0, win.openWidth - 2 * win.pad)
               maxHeight: Math.max(0, win.bodyHeightLimit - 2 * win.pad)
               shown: win.mode === "open" && !win.lyricsExpanded
-              opacity: shown ? 1 : 0
-              visible: opacity > 0
-              Behavior on opacity {
-                enabled: win.island.animate
-                NumberAnimation { duration: Style.duration(openItem.shown ? 145 : 80); easing.type: Easing.OutCubic }
+              property real presence: shown ? 1 : 0
+              Behavior on presence {
+                enabled: win.morph
+                NumberAnimation { duration: Style.duration(openItem.shown ? 135 : 100); easing.type: Easing.OutCubic }
               }
+              opacity: presence * (shown && win.morph && !win.cornerBody ? Math.min(1, body.reveal * 1.55) : 1)
+              visible: presence > 0
             }
           }
         }
