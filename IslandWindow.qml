@@ -42,6 +42,9 @@ PanelWindow {
       cornerBounds: {x: lyricPill.x, y: lyricPill.y, width: lyricPill.width, height: lyricPill.height},
       bodyAnchor: lyricsBody ? "lyrics" : cornerBody ? "corner" : "clock",
       cornerReturning: cornerReturning, clockNotchVisible: notchShown,
+      clockBounds: {x: clockZone.x, y: clockZone.y, width: clockZone.width, height: clockZone.height},
+      cornerSurfacePainted: lyricPill.visible && lyricPill.opacity > 0,
+      renderedPage: openView && openView.visible ? openView.page : "",
       lyricsExpanded: lyricsExpanded, lyricsPlayer: lyricsPlayerVisible,
       lyricsStacked: stackedLyrics, lyricsRail: lyricsRail,
       lyricsPushActive: lyricsPushActive, lyricsPushY: lyricsPushY,
@@ -286,7 +289,7 @@ PanelWindow {
   // materials never adds an extra transform or fades the controls twice.
   function interactionTime(ms) { return Style.duration(Math.round(ms * (soft ? 1.2 : 1))) }
   readonly property bool soft: island.cfg.motionStyle === "soft"
-  function requestHover() { return island.hoverPanel(screenName) }
+  function requestHover(initialPage) { return island.hoverPanel(screenName, initialPage) }
   function endHover() { island.leavePanel(screenName) }
   Connections {
     target: win.island
@@ -517,7 +520,7 @@ PanelWindow {
     Region { item: worldZone }
     Region { item: weatherZone }
     Region { item: islandZone }
-    Region { item: lyricPill.triangularMask || win.lyricsPushExclusive ? null : lyricPill }
+    Region { item: !lyricPill.enabled || lyricPill.triangularMask || win.lyricsPushExclusive ? null : lyricPill }
     Region { item: waitingChip.visible && waitingChip.enabled ? waitingChip : null }
     TriangleBand { band: 0 }
     TriangleBand { band: 1 }
@@ -701,14 +704,13 @@ PanelWindow {
       lyricsHoverWidth = targetWidth
       lyricsExpanded = true
     }
-    if (!requestHover()) {
+    const page = reason === "notification" && island.pages.includes("notifications") ? "notifications"
+      : reason === "agent" || reason === "agentWaiting" ? "home" : ""
+    if (!requestHover(page)) {
       lyricsExpanded = false
       return
     }
     if (reason === "lyrics" && lyricsPushActive) dismissDropletHover()
-    if (reason === "notification" && island.pages.includes("notifications"))
-      island.page = "notifications"
-    else if (reason === "agent" || reason === "agentWaiting") island.page = "home"
   }
 
   HoverHandler {
@@ -939,9 +941,8 @@ PanelWindow {
     id: lyricPill
     readonly property int margin: Style.space(10)
     readonly property bool shown: (win.lyricStrip || win.cornerShow) && statusLoader.implicitWidth > 0
-    // 1 while resting in the corner, 0 beside the notch. It never travels:
-    // the pill splashes out in one place and splashes in at the other.
-    readonly property real dock: win.cornerStrip ? 1 : 0
+    // Keep the corner anchor until the outgoing pixels are gone.
+    readonly property real dock: win.corner && (win.cornerStrip || opacity > 0) ? 1 : 0
     // Splash: pops in with an overshoot, shrinks away quickly.
     property real pop: 1
     // Ease out on the way in, ease in on the way out, no bounce.
@@ -951,7 +952,7 @@ PanelWindow {
       duration: win.interactionTime(110); easing.type: Easing.InCubic }
     onShownChanged: if (win.morph) { if (shown) { popOut.stop(); popIn.restart() } else { popIn.stop(); popOut.restart() } }
     // Corner to beside-the-body while staying visible: splash in again at the new spot.
-    readonly property bool atCorner: win.cornerStrip
+    readonly property bool atCorner: dock > 0
     onAtCornerChanged: if (win.morph && shown) { popOut.stop(); popIn.restart() }
     property real separation: shown ? 1 : 0
     Behavior on separation {
@@ -964,7 +965,7 @@ PanelWindow {
     }
     // Droplet mode: a small circle that swells to the full pill under the pointer.
     property bool hoverHold: false
-    readonly property bool small: win.droplet && win.cornerStrip && !hoverHold && !win.cornerVolumeOpen
+    readonly property bool small: win.droplet && dock > 0 && !hoverHold && !win.cornerVolumeOpen
     readonly property bool triangularMask: win.triangleCorner && win.cornerShow && visible && expand < 0.04 && batteryMix === 0 && !win.lyricsPushExclusive
     HoverHandler {
       id: pillHover

@@ -23,7 +23,15 @@ Column {
     notifications: "NotificationsPage.qml",
     settings: "SettingsView.qml"
   })
-  readonly property string page: island.page
+  property string page: "home"
+  // The service resets its selection before the closing fade ends.
+  Binding {
+    target: root
+    property: "page"
+    when: root.shown && root.island.isOpen
+    value: root.island.page
+    restoreMode: Binding.RestoreNone
+  }
   readonly property bool onHome: page === "home" || !sources[page]
 
   spacing: Style.spacing.lg
@@ -54,6 +62,7 @@ Column {
     PageTabs {
       id: tabs
       island: root.island
+      selectedPage: root.page
       anchors.right: parent.right
     }
   }

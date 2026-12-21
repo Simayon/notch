@@ -35,8 +35,12 @@ QtObject {
     pinned = false
   }
 
+  function canHover(screen, keyboardBusy) {
+    return targets.includes(screen) && !((pinned || keyboardBusy) && owner && owner !== screen)
+  }
+
   function enterHover(screen, keyboardBusy) {
-    if (!targets.includes(screen) || ((pinned || keyboardBusy) && owner && owner !== screen)) return false
+    if (!canHover(screen, keyboardBusy)) return false
     hoverScreen = screen
     return true
   }

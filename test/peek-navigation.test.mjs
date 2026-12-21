@@ -11,7 +11,12 @@ test("hover navigation remembers the original cue before panel ownership dismiss
     const island = { peekReason, pages: ["home", "focus", "notifications"], page: "focus" }
     vm.runInNewContext(method + "\nopenHoveredPeek()", {
       island, lyricsExpanded:false,
-      requestHover() { island.peekReason = ""; return true }
+      requestHover(initialPage) {
+        assert.equal(initialPage, expected)
+        island.page = initialPage
+        island.peekReason = ""
+        return true
+      }
     })
     assert.equal(island.page, expected)
   }

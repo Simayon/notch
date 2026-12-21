@@ -41,7 +41,11 @@ Item {
     targets: root.monitorTargets
     focused: Hyprland.focusedMonitor?.name ?? ""
   }
-  function hoverPanel(screen) { return ownership.enterHover(screen, wantsKeyboard) }
+  function hoverPanel(screen, initialPage) {
+    if (!ownership.canHover(screen, wantsKeyboard)) return false
+    if (initialPage) showPage(initialPage)
+    return ownership.enterHover(screen, wantsKeyboard)
+  }
   function leavePanel(screen) { ownership.leaveHover(screen) }
   signal panelCloseRequested()
   signal cornerPanelRequested(string screen)
@@ -688,10 +692,10 @@ Item {
       pinned = false
       return true
     }
+    showPage(name)
     if (anchor === "corner") cornerPanelRequested(screen)
     if (anchor) openAnchor = anchor
     ownership.pinAt(screen)
-    showPage(name)
     return true
   }
 

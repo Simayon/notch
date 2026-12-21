@@ -9,6 +9,7 @@ Row {
   id: root
 
   required property var island
+  property string selectedPage: island.page
 
   readonly property bool quiet: !!island.notify && island.notify.doNotDisturb
   readonly property var glyphs: ({ home: "󰋜", focus: "󰔛", calendar: "󰃭", world: "󰇧",
@@ -34,7 +35,7 @@ Row {
     Rectangle {
       id: tab
       required property string modelData
-      readonly property bool active: root.island.page === modelData
+      readonly property bool active: root.selectedPage === modelData
       width: Style.space(26)
       height: Style.space(22)
       radius: Style.space(7)
