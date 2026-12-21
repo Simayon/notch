@@ -96,16 +96,18 @@ Column {
       Loader {
         id: loader
         width: parent.width
-        // Opening straight onto a page (the clock's calendar, the weather's
-        // world) builds it over a few frames while the island grows, not
-        // in the frame the click lands; a tab change while open is at once.
-        asynchronous: !root.shown
+        // The outer view is already prewarmed. Don't switch this loader
+        // from asynchronous to synchronous mid-load: Qt can restart the
+        // page without the initial properties supplied by setSource().
         visible: !root.onHome && status === Loader.Ready
         function load() {
           var file = root.sources[root.page]
           if (!file) { setSource(""); return }
           var url = Qt.resolvedUrl(file)
-          if (String(source) === String(url)) return
+          if (String(source) === String(url)) {
+            if (status !== Loader.Error) return
+            setSource("")
+          }
           const props = { island: root.island }
           if (root.page === "notifications") props.viewportHeight = Qt.binding(() => flick.listHeight)
           setSource(String(url), props)
