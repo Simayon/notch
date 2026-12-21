@@ -11,6 +11,8 @@ Shape {
   preferredRendererType: Shape.CurveRenderer
   visible: !resizing && width >= 4 && height >= 4 && intensity > 0
 
+  readonly property real bevel: Math.min(2.7, Math.min(width, height) * 0.16)
+
   function roundedPath(inset) {
     const x = inset, y = inset, w = width - 2 * inset, h = height - 2 * inset
     const r = Math.max(0, Math.min(radius - inset, w / 2, h / 2))
@@ -26,12 +28,15 @@ Shape {
     fillRule: ShapePath.OddEvenFill
     fillGradient: LinearGradient {
       x1: 0; y1: 0
-      x2: rim.width * 0.45; y2: rim.height
-      GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.82 * rim.intensity) }
-      GradientStop { position: 0.32; color: Qt.rgba(1, 1, 1, 0.13 * rim.intensity) }
-      GradientStop { position: 0.68; color: Qt.rgba(0, 0, 0, 0.22 * rim.intensity) }
-      GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0.46 * rim.intensity) }
+      x2: rim.width * 0.34; y2: rim.height
+      // A narrow upper glint, shaded side, then a weaker reflected lower lip.
+      GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.85 * rim.intensity) }
+      GradientStop { position: 0.17; color: Qt.rgba(0.92, 0.97, 1, 0.46 * rim.intensity) }
+      GradientStop { position: 0.42; color: Qt.rgba(1, 1, 1, 0.06 * rim.intensity) }
+      GradientStop { position: 0.71; color: Qt.rgba(0, 0, 0, 0.36 * rim.intensity) }
+      GradientStop { position: 0.88; color: Qt.rgba(0, 0, 0, 0.14 * rim.intensity) }
+      GradientStop { position: 1; color: Qt.rgba(0.94, 0.98, 1, 0.51 * rim.intensity) }
     }
-    PathSvg { path: rim.visible ? rim.roundedPath(0.35) + " " + rim.roundedPath(1.55) : "" }
+    PathSvg { path: rim.visible ? rim.roundedPath(0.35) + " " + rim.roundedPath(rim.bevel) : "" }
   }
 }

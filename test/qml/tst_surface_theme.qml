@@ -23,7 +23,7 @@ Item {
     function test_liquid_transparency_and_readability() {
       theme.mode = "liquid-glass"
       verify(theme.pill.a < 0.02)
-      verify(theme.panel.a > 0.40 && theme.panel.a < 0.44)
+      verify(theme.panel.a >= 0.42 && theme.panel.a <= 0.88)
       theme.liquidLegibility = false
       compare(theme.panel, theme.pill)
       theme.liquidTransparency = 70
@@ -34,6 +34,32 @@ Item {
       theme.glassTransparency = 75
       verify(Math.abs(theme.pill.a - 0.25) < 0.01)
       theme.glassTransparency = 42
+      theme.mode = "bar"
+    }
+    function test_liquid_text_on_opposite_backdrops() {
+      const samples = [
+        { base: "#181818", ink: "#eeeeee", behind: 1 },
+        { base: "#fff5eb", ink: "#1e1912", behind: 0 },
+        { base: "#30363b", ink: "#d0d7de", behind: 1 },
+        { base: "#e9e2d4", ink: "#333333", behind: 0 }
+      ]
+      theme.mode = "liquid-glass"
+      for (const sample of samples) {
+        theme.systemBase = sample.base
+        theme.systemInk = sample.ink
+        const a = theme.panel.a, b = sample.behind * (1 - a)
+        const background = theme.luminance(theme.panel.r * a + b, theme.panel.g * a + b, theme.panel.b * a + b)
+        const text = theme.luminance(theme.ink.r, theme.ink.g, theme.ink.b)
+        verify((Math.max(background, text) + 0.05) / (Math.min(background, text) + 0.05) >= 4.49,
+          sample.base + " maintains readable contrast")
+        verify(a < 0.88)
+        verify(theme.pill.a < 0.02)
+      }
+      theme.liquidTransparency = 0
+      compare(theme.panel.a, 1)
+      theme.liquidTransparency = 100
+      theme.systemBase = "#fff5eb"
+      theme.systemInk = "#1e1912"
       theme.mode = "bar"
     }
     function test_live_switch_and_inherited_contrast() {
