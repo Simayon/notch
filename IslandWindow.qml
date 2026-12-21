@@ -1199,7 +1199,9 @@ PanelWindow {
     Axis { id: heightAxis; goal: win.targetHeight }
     readonly property bool closing: win.mode === "closed"
     readonly property bool osdMotion: win.mode === "peek" && win.island.peekReason === "osd"
-    readonly property real rate: (osdMotion ? 43 : closing ? 49 : 46) * (win.soft ? 0.9 : 1)
+    // Let the detached card settle a little longer without stretching clock or OSD motion.
+    readonly property real rate: (win.cornerReturning ? 37 : win.cornerBody && !closing ? 34
+      : osdMotion ? 43 : closing ? 49 : 46) * (win.soft ? 0.9 : 1)
     readonly property bool resizing: animated && (horizontal.moving || heightAxis.moving)
     readonly property bool animated: win.morph
     onResizingChanged: if (!resizing && win.mode === "closed") win.cornerPanelSeed = null
