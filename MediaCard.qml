@@ -25,7 +25,7 @@ Column {
 
   // A new track nudges the cover and slides the titles in.
   readonly property string trackKey: island.title + "\u0000" + island.artist
-  onTrackKeyChanged: if (visible && island.animate) Qt.callLater(startTrack)
+  onTrackKeyChanged: if (visible && island.animate && island.refractionActive !== true) Qt.callLater(startTrack)
   function startTrack() { if (visible) trackIn.restart() }
 
   ParallelAnimation {
@@ -57,7 +57,7 @@ Column {
         visible: status === Image.Ready
         // Covers load late; fade them in with a slight zoom instead of
         // popping over the placeholder.
-        onStatusChanged: if (status === Image.Ready) coverIn.restart()
+        onStatusChanged: if (status === Image.Ready && root.island.refractionActive !== true) coverIn.restart()
         ParallelAnimation {
           id: coverIn
           NumberAnimation { target: cover; property: "opacity"; from: 0; to: 1; duration: root.motion(180); easing.type: Easing.OutCubic }

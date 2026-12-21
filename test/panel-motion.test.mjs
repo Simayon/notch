@@ -6,11 +6,11 @@ import vm from "node:vm"
 const qml = read.readFileSync(new URL("../IslandWindow.qml", import.meta.url), "utf8")
 
 test("the panel spring preserves position and velocity when a close reverses", () => {
-  const source = qml.match(/      function step\(dt, rate\) \{([\s\S]+?)\n      \}/)[1]
+  const source = qml.match(/      function step\(dt, rate, distanceLimit, speedLimit\) \{([\s\S]+?)\n      \}/)[1]
   const axis = { position: 0, velocity: 0, goal: 330, get moving() { return this.position !== this.goal || !!this.velocity },
     settle() { axis.position = axis.goal; axis.velocity = 0 } }
   const context = vm.createContext(axis)
-  const frame = new vm.Script(`(function (dt, rate) {${source}})(1 / 60, 35)`)
+  const frame = new vm.Script(`(function (dt, rate, distanceLimit, speedLimit) {${source}})(1 / 60, 35, 0.35, 12)`)
   for (let i = 0; i < 8; i++) frame.runInContext(context)
   assert.ok(axis.position > 0 && axis.position < 330)
   assert.ok(axis.velocity > 0)
@@ -21,6 +21,34 @@ test("the panel spring preserves position and velocity when a close reverses", (
   for (let i = 0; i < 26; i++) frame.runInContext(context)
   assert.equal(axis.position, 0)
   assert.equal(axis.velocity, 0)
+})
+
+test("native glass settles sooner without overshooting or stopping above a pixel", () => {
+  const source = qml.match(/      function step\(dt, rate, distanceLimit, speedLimit\) \{([\s\S]+?)\n      \}/)[1]
+  function frames(refresh, rate, distance, speed, size) {
+    const axis = { position: 0, velocity: 0, goal: size,
+      get moving() { return this.position !== this.goal || !!this.velocity },
+      settle() { axis.position = axis.goal; axis.velocity = 0 } }
+    const frame = new vm.Script(`(function(dt, rate, distanceLimit, speedLimit){${source}})(${1 / refresh}, ${rate}, ${distance}, ${speed})`)
+    const ctx = vm.createContext(axis)
+    let count = 0
+    while (axis.moving && count < 100) {
+      const before = axis.position
+      frame.runInContext(ctx)
+      assert.ok(axis.position >= before && axis.position <= size)
+      count++
+    }
+    assert.equal(axis.position, size)
+    assert.equal(axis.velocity, 0)
+    return count
+  }
+  for (const refresh of [60, 120, 144]) {
+    for (const size of [130, 330, 620]) {
+      const normal = frames(refresh, 35, 0.35, 12, size)
+      const glass = frames(refresh, 35 * 1.45, 0.85, 46, size)
+      assert.ok(glass <= normal * 0.75)
+    }
+  }
 })
 
 test("a closing lyrics card keeps its own origin without keeping its input open", () => {

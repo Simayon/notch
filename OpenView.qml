@@ -81,7 +81,7 @@ Column {
       ParallelAnimation {
         id: pageIn
         NumberAnimation { target: content; property: "slide"; to: 0; duration: Style.duration(185); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
-        NumberAnimation { target: content; property: "opacity"; to: 1; duration: Style.duration(160); easing.type: Easing.OutCubic }
+        NumberAnimation { target: content; property: "opacity"; to: 1; duration: Style.duration(root.island.refractionActive === true ? 105 : 160); easing.type: Easing.OutCubic }
       }
       height: root.onHome ? home.height : (loader.item ? loader.item.height : fallback.height)
 
@@ -140,7 +140,7 @@ Column {
     lastPage = page
     if (!island.animate || !shown) return
     pageIn.stop()
-    content.slide = island.cfg.motionStyle === "minimal" ? 0 : dir * Style.space(9)
+    content.slide = island.refractionActive === true || island.cfg.motionStyle === "minimal" ? 0 : dir * Style.space(9)
     content.opacity = 0.25
     pageIn.restart()
   }

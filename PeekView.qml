@@ -158,7 +158,7 @@ Row {
   Text {
     anchors.verticalCenter: parent.verticalCenter
     id: caption
-    onTextChanged: if (root.visible && root.hasCover && root.island.animate) crossfade.restart()
+    onTextChanged: if (root.visible && root.hasCover && root.island.animate && root.island.refractionActive !== true) crossfade.restart()
     NumberAnimation {
       id: crossfade
       target: caption

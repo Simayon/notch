@@ -1197,14 +1197,14 @@ PanelWindow {
       property real velocity: 0
       readonly property bool moving: position !== goal || velocity !== 0
       function settle() { velocity = 0; position = goal }
-      function step(dt, rate) {
+      function step(dt, rate, distanceLimit, speedLimit) {
         if (!moving) return
         const error = position - goal
         const decay = Math.exp(-rate * dt)
         const impulse = (velocity + rate * error) * dt
         const offset = (error + impulse) * decay
         const nextSpeed = (velocity - rate * impulse) * decay
-        if (Math.abs(offset) < 0.35 && Math.abs(nextSpeed) < 12) {
+        if (Math.abs(offset) < distanceLimit && Math.abs(nextSpeed) < speedLimit) {
           settle()
           return
         }
@@ -1226,6 +1226,13 @@ PanelWindow {
     // opens in place; the clock grows from its edge and returns to it.
     readonly property real rate: (win.cornerReturning ? 37 : win.cornerBody && !closing ? 34
       : osdMotion ? 43 : win.lyricsBody ? 39 : win.mode === "peek" ? 46 : closing ? 42 : 35) * (win.soft ? 0.9 : 1)
+    // Sub-pixel spring tails can keep the full-screen lens map busy even
+    // after movement is no longer visible. Give the native glass a shorter
+    // critically damped transition and stop just under one logical pixel.
+    readonly property bool nativeLens: theme.refractiveBackdrop
+    readonly property real motionRate: rate * (nativeLens ? 1.45 : 1)
+    readonly property real distanceLimit: nativeLens ? 0.85 : 0.35
+    readonly property real speedLimit: nativeLens ? 46 : 12
     readonly property real reveal: win.targetHeight > 0
       ? Math.max(0, Math.min(1, height / win.targetHeight)) : 1
     readonly property bool resizing: animated && (horizontal.moving || heightAxis.moving)
@@ -1240,8 +1247,8 @@ PanelWindow {
       running: body.resizing
       onTriggered: {
         const dt = Math.min(0.08, frameTime > 0 ? frameTime : 1 / 120)
-        horizontal.step(dt, body.rate * 1.08)
-        heightAxis.step(dt, body.rate)
+        horizontal.step(dt, body.motionRate * 1.08, body.distanceLimit, body.speedLimit)
+        heightAxis.step(dt, body.motionRate, body.distanceLimit, body.speedLimit)
       }
     }
     // Keep pointer regions pixel-aligned, but do not round the moving edges.
@@ -1384,7 +1391,7 @@ PanelWindow {
               Behavior on presence {
                 enabled: win.island.animate
                 NumberAnimation {
-                  duration: Style.duration(peekItem.shown ? 145 : 85)
+                  duration: Style.duration(body.nativeLens ? (peekItem.shown ? 105 : 65) : (peekItem.shown ? 145 : 85))
                   easing.type: Easing.Bezier
                   easing.bezierCurve: Style.easeOut
                 }
@@ -1419,7 +1426,7 @@ PanelWindow {
             property real presence: shown ? 1 : 0
             Behavior on presence {
               enabled: win.morph
-              NumberAnimation { duration: Style.duration(lyricsPlayer.shown ? 125 : 100); easing.type: Easing.OutCubic }
+              NumberAnimation { duration: Style.duration(body.nativeLens ? (lyricsPlayer.shown ? 100 : 70) : (lyricsPlayer.shown ? 125 : 100)); easing.type: Easing.OutCubic }
             }
             opacity: presence * (shown && win.morph ? Math.min(1, body.reveal * 1.65) : 1)
             visible: presence > 0
@@ -1443,7 +1450,7 @@ PanelWindow {
               property real presence: shown ? 1 : 0
               Behavior on presence {
                 enabled: win.morph
-                NumberAnimation { duration: Style.duration(openItem.shown ? 135 : 100); easing.type: Easing.OutCubic }
+                NumberAnimation { duration: Style.duration(body.nativeLens ? (openItem.shown ? 105 : 70) : (openItem.shown ? 135 : 100)); easing.type: Easing.OutCubic }
               }
               opacity: presence * (shown && win.morph && !win.cornerBody ? Math.min(1, body.reveal * 1.55) : 1)
               visible: presence > 0
