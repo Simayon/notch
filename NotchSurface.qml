@@ -8,6 +8,7 @@ QtObject {
 
   property int glassTransparency: 42
   property int liquidTransparency: 100
+  property int liquidPanelTint: 100
   property int liquidRim: 65
   property bool liquidLegibility: true
   property bool frostedBackdrop: false
@@ -35,8 +36,8 @@ QtObject {
   readonly property real contrastTint: liquid && liquidLegibility ? readableAlpha(0, liquidTint) : 0
   // Let a blurred backdrop lend the glass its color. Without blur, keep
   // the stronger readability tint because the background retains detail.
-  readonly property real panelTint: Math.max(liquidAlpha,
-    contrastTint * (refractiveBackdrop ? 0.38 : frostedBackdrop ? 0.56 : 1))
+  readonly property real panelTint: Math.max(0.01, Math.max(liquidAlpha,
+    contrastTint * (refractiveBackdrop ? 0.38 : frostedBackdrop ? 0.56 : 1)) * liquidPanelTint / 100)
   readonly property color panel: liquid
     ? Qt.rgba(liquidTint.r, liquidTint.g, liquidTint.b,
       panelTint)

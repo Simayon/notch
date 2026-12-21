@@ -90,6 +90,7 @@ PanelWindow {
     glassTransparency: win.island.cfg.glassTransparency ?? 42
     liquidTransparency: win.island.cfg.liquidTransparency ?? 100
     liquidRim: win.island.cfg.liquidRim ?? 65
+    liquidPanelTint: win.island.cfg.liquidPanelTint ?? 100
     liquidLegibility: win.island.cfg.liquidLegibility !== false
     refractiveBackdrop: liquid && win.island.refractionActive
     frostedBackdrop: liquid && win.island.wantsBlur && !refractiveBackdrop

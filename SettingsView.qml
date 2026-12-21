@@ -79,13 +79,13 @@ Item {
     if (!searching && (key === "units" || key === "forecast")) return island.cfg.weather
     if (key === "glassTransparency") return island.cfg.statusSurface === "glass"
     if (key === "liquidRefraction") return island.cfg.statusSurface === "liquid-glass" && island.liquidBackend
-    if (key === "liquidTransparency" || key === "liquidRim" || key === "liquidLegibility" || key === "@refractionSetup")
+    if (key === "liquidTransparency" || key === "liquidPanelTint" || key === "liquidRim" || key === "liquidLegibility" || key === "@refractionSetup")
       return island.cfg.statusSurface === "liquid-glass"
     return true
   }
 
   function suffixFor(key) {
-    if (["criticalBatteryPercent", "glassTransparency", "liquidTransparency", "liquidRim"].includes(key)) return "%"
+    if (["criticalBatteryPercent", "glassTransparency", "liquidTransparency", "liquidPanelTint", "liquidRim"].includes(key)) return "%"
     if (key === "cornerHold" || key === "hoverDelay" || key === "peekDuration" || key === "notifyPeekDuration" || key === "agentPeekDuration" || key === "notifyKeyboardIdle") return " ms"
     if (key === "notifyHistoryLimit" || key === "longBreakEvery") return ""
     if (key === "focusMinutes" || key === "breakMinutes" || key === "longBreakMinutes") return " min"

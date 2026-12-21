@@ -71,6 +71,7 @@ var SCHEMA = [
   { key: "statusSurface", type: "enum", options: ["bar", "black", "glass", "liquid-glass"], def: "bar", section: "look" },
   { key: "glassTransparency", type: "int", min: 0, max: 100, step: 5, def: 42, section: "look" },
   { key: "liquidTransparency", type: "int", min: 0, max: 100, step: 5, def: 100, section: "look" },
+  { key: "liquidPanelTint", type: "int", min: 0, max: 100, step: 5, def: 100, section: "look" },
   { key: "liquidRim", type: "int", min: 0, max: 100, step: 5, def: 65, section: "look" },
   { key: "liquidRefraction", type: "bool", def: false, section: "look" },
   { key: "liquidLegibility", type: "bool", def: true, section: "look" },
@@ -159,7 +160,7 @@ var GROUPS = {
     { id: "cplace", keys: ["cornerPosition", "cornerStyle", "@cornerPreview"] }
   ],
   appearance: [
-    { id: "material", keys: ["statusSurface", "glassTransparency", "liquidTransparency"] },
+    { id: "material", keys: ["statusSurface", "glassTransparency", "liquidTransparency", "liquidPanelTint"] },
     { id: "motion", keys: ["motionStyle"] },
     { id: "glassDetails", advanced: true, keys: ["liquidRim", "liquidLegibility", "blur", "liquidRefraction", "@refractionSetup"] },
     { id: "idle", advanced: true, keys: ["idleNotch", "idleIcon", "idleIconTint", "idleMotion", "animations"] }

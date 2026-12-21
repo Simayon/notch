@@ -85,6 +85,28 @@ Item {
       theme.liquidTransparency = 100
       theme.mode = "bar"
     }
+    function test_panel_tint_is_independent_of_pill() {
+      theme.mode = "liquid-glass"
+      theme.liquidTransparency = 80
+      const pill = theme.pill.a
+      for (const mode of ["unfiltered", "frosted", "refractive"]) {
+        theme.frostedBackdrop = mode === "frosted"
+        theme.refractiveBackdrop = mode === "refractive"
+        theme.liquidPanelTint = 100
+        const full = theme.panel.a
+        theme.liquidPanelTint = 50
+        verify(Math.abs(theme.panel.a * 2 - full) < 0.001)
+        compare(theme.pill.a, pill)
+        theme.liquidPanelTint = 0
+        verify(theme.panel.a < 0.02)
+        compare(theme.pill.a, pill)
+      }
+      theme.liquidPanelTint = 100
+      theme.liquidTransparency = 100
+      theme.frostedBackdrop = false
+      theme.refractiveBackdrop = false
+      theme.mode = "bar"
+    }
     function test_live_switch_and_inherited_contrast() {
       compare(theme.panel, Qt.color("#fff5eb"))
       compare(child.item.color, Qt.color("#1e1912"))
