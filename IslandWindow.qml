@@ -98,7 +98,7 @@ PanelWindow {
   Binding { target: win.contentItem.palette; property: "window"; value: theme.base }
   readonly property color surface: compact ? theme.pill : theme.panel
   readonly property color shellStroke: Commons.Color.composed("island.border", "island.border-alpha",
-    theme.liquid ? "white" : theme.ink, theme.liquid ? theme.rim * 0.34 : theme.base.hslLightness > 0.5 ? 0.16 : 0.08)
+    theme.liquid ? "white" : theme.ink, theme.liquid ? theme.rim * 0.19 : theme.base.hslLightness > 0.5 ? 0.16 : 0.08)
   readonly property real shellStrokeWidth: Number(Commons.Color.pick("island.border-width", "1"))
   readonly property int openWidth: MediaModel.fitWidth(island.openWidth,
     screen ? screen.width - (vertical ? barSize : 0) : 1920, Style.space(100) / 100,
@@ -1116,7 +1116,10 @@ PanelWindow {
     readonly property real baseOpacity: Math.max(batteryMix, dockLens.engaged ? dockLens.panelMix
       : (win.droplet && glance.badgeFace) ? Math.min(1, Math.max(0, expand * 1.8)) : 1)
     readonly property real readability: theme.liquid ? Math.max(expand, batteryMix, volumeMix) : 0
-    color: Qt.rgba(restSurface.r, restSurface.g, restSurface.b,
+    color: Qt.rgba(
+      restSurface.r + (theme.panel.r - restSurface.r) * readability,
+      restSurface.g + (theme.panel.g - restSurface.g) * readability,
+      restSurface.b + (theme.panel.b - restSurface.b) * readability,
       (restSurface.a + (theme.panel.a - restSurface.a) * readability) * baseOpacity)
     border.color: Qt.rgba(win.shellStroke.r, win.shellStroke.g, win.shellStroke.b, win.shellStroke.a * baseOpacity)
     border.width: win.shellStrokeWidth

@@ -21,23 +21,33 @@ QtObject {
   readonly property color ink: black ? "white" : systemInk
   readonly property color base: black ? "black" : systemBase
   readonly property color edge: liquid ? tint(liquidAlpha) : glass ? tint(Math.max(0.01, glassAlpha - (1 - glassAlpha) * 0.43)) : translucent ? tint(Math.min(base.a, 0.35)) : base
-  readonly property color panel: liquid ? tint(liquidLegibility ? readableAlpha(liquidAlpha) : liquidAlpha)
+  // Use a mostly neutral readability tint so a colored theme doesn't turn
+  // clear glass into a large wash of the theme's background color.
+  readonly property color liquidTint: {
+    if (!liquid || !liquidLegibility) return base
+    const neutral = luminance(ink.r, ink.g, ink.b) > luminance(base.r, base.g, base.b) ? 0 : 1
+    const lift = neutral * 0.65
+    return Qt.rgba(lift + base.r * 0.35, lift + base.g * 0.35, lift + base.b * 0.35, 1)
+  }
+  readonly property color panel: liquid
+    ? Qt.rgba(liquidTint.r, liquidTint.g, liquidTint.b,
+      liquidLegibility ? readableAlpha(liquidAlpha, liquidTint) : liquidAlpha)
     : glass ? tint(glassAlpha + (1 - glassAlpha) / 3) : translucent ? tint(Math.min(base.a, 0.88)) : base
   readonly property color pill: liquid ? tint(liquidAlpha) : glass ? tint(glassAlpha) : panel
 
   // Estimate the worst backdrop from the theme, not desktop pixels. This
   // only recalculates when a theme or preference changes, not during motion.
-  function readableAlpha(alpha) {
+  function readableAlpha(alpha, tintColor) {
     const inkLight = luminance(ink.r, ink.g, ink.b)
-    const baseLight = luminance(base.r, base.g, base.b)
+    const baseLight = luminance(tintColor.r, tintColor.g, tintColor.b)
     const brighterInk = inkLight > baseLight
     const backdrop = brighterInk ? 1 : 0
-    let low = Math.max(0.42, alpha)
+    let low = alpha
     let high = Math.max(low, 0.88)
     for (let i = 0; i < 8; ++i) {
       const a = (low + high) / 2
       const b = backdrop * (1 - a)
-      const light = luminance(base.r * a + b, base.g * a + b, base.b * a + b)
+      const light = luminance(tintColor.r * a + b, tintColor.g * a + b, tintColor.b * a + b)
       const contrast = (Math.max(light, inkLight) + 0.05) / (Math.min(light, inkLight) + 0.05)
       const correctSide = brighterInk ? light < inkLight : light > inkLight
       if (!correctSide || contrast < 4.5) low = a

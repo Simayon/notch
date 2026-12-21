@@ -52,7 +52,7 @@ Item {
         const text = theme.luminance(theme.ink.r, theme.ink.g, theme.ink.b)
         verify((Math.max(background, text) + 0.05) / (Math.min(background, text) + 0.05) >= 4.49,
           sample.base + " maintains readable contrast")
-        verify(a < 0.88)
+        verify(a > 0.30 && a < 0.72)
         verify(theme.pill.a < 0.02)
       }
       theme.liquidTransparency = 0
