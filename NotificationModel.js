@@ -450,17 +450,14 @@ function groupByApp(rows) {
   return groups
 }
 
-// Keep app groups on their own side of the active/history divider, with
-// independent fold state for the same app in each section.
-function sectionGroups(live, history) {
-  function section(rows, name) {
-    return groupByApp(rows).map(function(group, index) {
-      group.foldKey = name + ":" + group.key
-      group.sectionTitle = index === 0 ? name : ""
-      return group
-    })
-  }
-  return section(live, "nt_active").concat(section(history, "nt_history"))
+// Mark Read drops active cards. Close All keeps read snapshots, using
+// the same retention rules as ordinary notification history.
+function afterInboxAction(rows, archive) {
+  if (!archive) return rows.filter(function(row) { return !row.live })
+  return rows.map(function(row) {
+    if (!row.live) return row
+    return Object.assign({}, row, closedFields(row), { read: true, hasProgress: false })
+  })
 }
 
 // Live rows always stay; closed ones go after RETENTION_MS or beyond `limit`
@@ -550,7 +547,7 @@ function relativeTime(ts, now) {
 
 // Big groups start folded until folded or unfolded by hand.
 function isFolded(folds, group) {
-  var hand = folds ? folds[group.foldKey || group.key] : undefined
+  var hand = folds ? folds[group.key] : undefined
   return hand !== undefined ? !!hand : group.rows.length > 3
 }
 

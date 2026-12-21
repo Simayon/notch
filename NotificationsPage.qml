@@ -4,7 +4,7 @@ import qs.Commons
 import qs.Commons as Commons
 import "NotificationModel.js" as NM
 
-// Each sender is grouped separately in Active and History.
+// The inbox and its history are separate views, each grouped by sender.
 // Silence, mark read, close all and clear the history along the top.
 Column {
   id: root
@@ -15,7 +15,14 @@ Column {
   enabled: !island.captureDemo
   readonly property var live: !island.captureDemo && notify ? notify.liveRows : []
   readonly property var earlier: island.captureDemo ? island.captureRows : (notify ? notify.historyRows : [])
-  readonly property var groups: NM.sectionGroups(live, earlier)
+  property bool showHistory: !!island.captureDemo
+  readonly property var groups: NM.groupByApp(showHistory ? earlier : live)
+  function pickHistory(value) {
+    if (showHistory === value) return
+    showHistory = value
+    folds = ({})
+    list.positionViewAtBeginning()
+  }
   readonly property color textColor: palette.windowText
   readonly property color dimColor: Util.alpha(palette.windowText, 0.72)
   // Groups folded by hand; big groups start folded.
@@ -45,6 +52,24 @@ Column {
     font.pixelSize: Style.font.bodySmall
   }
 
+  Row {
+    id: tabs
+    visible: !!root.notify
+    spacing: Style.spacing.sm
+    IslandPill {
+      objectName: "inboxTab"
+      label: root.island.tr("nt_active") + " (" + root.live.length + ")"
+      on: !root.showHistory
+      onClicked: root.pickHistory(false)
+    }
+    IslandPill {
+      objectName: "historyTab"
+      label: root.island.tr("nt_history") + " (" + root.earlier.length + ")"
+      on: root.showHistory
+      onClicked: root.pickHistory(true)
+    }
+  }
+
   Flow {
     id: actions
     width: parent.width
@@ -57,14 +82,18 @@ Column {
       onClicked: root.island.toggleDoNotDisturb()
     }
     IslandPill {
-      enabled: !!root.notify && root.notify.unread > 0
+      visible: !root.showHistory
+      enabled: root.live.length > 0
       opacity: enabled ? 1 : 0.45
+      objectName: "markInboxRead"
       label: root.island.tr("nt_markRead")
       onClicked: if (enabled) root.notify.markAllRead()
     }
     IslandPill {
+      visible: !root.showHistory
       enabled: root.live.length > 0
       opacity: enabled ? 1 : 0.45
+      objectName: "closeInbox"
       label: root.island.tr("nt_dismissAll")
       onClicked: {
         if (!enabled) return
@@ -73,8 +102,10 @@ Column {
       }
     }
     IslandPill {
+      visible: root.showHistory
       enabled: root.earlier.length > 0
       opacity: enabled ? 1 : 0.45
+      objectName: "clearNotificationHistory"
       label: root.island.tr("nt_clear")
       onClicked: if (enabled) root.notify.clearHistory()
     }
@@ -83,7 +114,7 @@ Column {
   // Nothing at all.
   Column {
     width: parent.width
-    visible: !!root.notify && root.live.length === 0 && root.earlier.length === 0
+    visible: !!root.notify && root.groups.length === 0
     spacing: Style.spacing.sm
     topPadding: Style.spacing.lg
     bottomPadding: Style.spacing.lg
@@ -96,7 +127,7 @@ Column {
     }
     Text {
       anchors.horizontalCenter: parent.horizontalCenter
-      text: root.island.tr("nt_empty")
+      text: root.island.tr(root.showHistory ? "nt_noHistory" : "nt_empty")
       color: root.textColor
       font.family: Style.font.family
       font.pixelSize: Style.font.body
@@ -106,6 +137,7 @@ Column {
       width: parent.width
       horizontalAlignment: Text.AlignHCenter
       wrapMode: Text.WordWrap
+      visible: !root.showHistory
       text: root.island.tr("nt_emptyHint")
       color: root.dimColor
       font.family: Style.font.family
@@ -117,7 +149,7 @@ Column {
     id: list
     visible: root.groups.length > 0
     width: root.width
-    height: Math.max(0, root.viewportHeight - actions.height - root.spacing)
+    height: Math.max(0, root.viewportHeight - tabs.height - actions.height - 2 * root.spacing)
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     flickableDirection: Flickable.VerticalFlick
@@ -131,13 +163,12 @@ Column {
       required property var modelData
       island: root.island
       group: modelData
-      sectionTitle: modelData.sectionTitle ? root.island.tr(modelData.sectionTitle) : ""
       width: list.width - Style.space(12)
       now: root.now
       folded: NM.isFolded(root.folds, modelData)
       onFoldToggled: {
         const next = Object.assign({}, root.folds)
-        next[modelData.foldKey] = !folded
+        next[modelData.key] = !folded
         root.folds = next
       }
     }
@@ -161,6 +192,7 @@ Column {
       function onKeyboardKeyChanged() { Qt.callLater(list.revealSelection) }
       function onIsOpenChanged() {
         if (root.island.isOpen) {
+          root.pickHistory(root.island.captureDemo)
           list.positionViewAtBeginning()
           settle.restart()
         }

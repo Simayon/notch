@@ -233,7 +233,7 @@ Item {
     delete refs[key]
     queue = queue.filter(k => k !== key)
     if (current && current.key === key) island.dismissPeek("notification")
-    if (!previous) return // User removal already removed the history row.
+    if (!previous || !previous.live) return // Explicit inbox action already handled the row.
     var closed = NM.closingDownload(previous, pending, fresh)
     if (closed.outcome === "complete" || closed.outcome === "cancelled") {
       finish(closed.row, closed.outcome, true)
@@ -271,7 +271,17 @@ Item {
     return gone.length
   }
   function dismiss(key) { return dismissRows(r => r.key === key) > 0 }
-  function dismissAll() { return dismissRows(r => r.live) }
+  function clearInbox(archive) {
+    const active = liveRows
+    if (!active.length) return 0
+    for (const row of active) delete seen[row.key]
+    // Commit the new model before a synchronous sender close callback.
+    const latest = rows.map(row => row.live ? (updates[row.key] || row) : row)
+    setRows(NM.afterInboxAction(latest, archive))
+    for (const row of active) release(row.key, "dismiss")
+    return active.length
+  }
+  function dismissAll() { return clearInbox(true) }
   function dismissGroup(groupKey) { dismissRows(r => r.live && NM.groupKey(r) === groupKey) }
   function dismissMatching(needle) { return dismissRows(r => r.live && r.summary.indexOf(needle) !== -1) }
   function clearHistory() { setRows(liveRows) }
@@ -287,10 +297,7 @@ Item {
   readonly property bool reading: !island.captureDemo && island.isOpen && island.page === "notifications"
   onReadingChanged: if (!reading) finishReading()
 
-  function markAllRead() {
-    if (unread === 0) return
-    setRows(rows.map(function(r) { return r.read ? r : Object.assign({}, r, { read: true }) }))
-  }
+  function markAllRead() { return clearInbox(false) }
 
   // Click on a notification: the sender's command (omarchy-exec-argv), its
   // default action, or else the sender itself: its window, its site or the
