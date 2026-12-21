@@ -13,6 +13,7 @@ Row {
 
   required property var island
   property string screenName: ""
+  property int lyricsMaxLines: 0
   property real availableWidth: Style.space(380)
 
   // A closing view keeps its own presentation for the fade only. It can't
@@ -171,7 +172,9 @@ Row {
     width: root.hasCover ? Math.max(1, Math.min(Style.space(360), root.availableWidth - root.thumbSize - equalizer.implicitWidth - 2 * root.spacing - 2))
       : Math.min(root.osdLevel ? Math.max(implicitWidth, Style.space(44)) : implicitWidth, Style.space(root.kind === "notification" ? 360 : 320))
     wrapMode: root.hasCover ? Text.Wrap : Text.NoWrap
-    elide: root.hasCover ? Text.ElideNone : Text.ElideRight
+    readonly property bool boundedLyrics: root.kind === "lyrics" && root.lyricsMaxLines > 0
+    maximumLineCount: boundedLyrics ? root.lyricsMaxLines : 2147483647
+    elide: root.hasCover && !boundedLyrics ? Text.ElideNone : Text.ElideRight
     textFormat: Text.PlainText
     text: root.kind === "download" ? root.island.tr("downloadComplete")
       : root.kind === "osd" ? (root.osd?.hasProgress ? (root.osd?.label ?? "") : (root.osd?.message ?? ""))

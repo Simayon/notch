@@ -44,6 +44,12 @@ function cornerBox(position, barEdge, winW, winH, w, h, marginX, marginY, barSiz
     y: Math.round(Math.max(0, Math.min(winH - h, y))), width: w, height: h }
 }
 
+// Keep a pushed droplet and its controls in the usable screen area, even
+// when a long lyric, scaling, or a transition changes the actual footprint.
+function lyricsPushedDropletY(top, bottom, lyricsY, lyricsHeight, gap, dropletHeight) {
+  return Math.round(Math.max(top, Math.min(bottom - dropletHeight, lyricsY + lyricsHeight + gap)))
+}
+
 function lowerCornerForHat(y, h, screenHeight, shift, bottomInset) {
   if (!(shift > 0)) return y
   return Math.max(y, Math.min(y + shift, screenHeight - bottomInset - h))

@@ -148,8 +148,10 @@ PanelWindow {
       ? IslandGeometry.cornerPanelBox(cornerPanelSeed, cornerLeft, cornerBottom, width, height, w, h)
       : atCorner(w, h, lyricsInset)
   }
-  readonly property real cornerMarginX: (triangleCorner ? 0 : Style.space(9)) + Style.space(island.cfg.cornerMarginX ?? 0)
-  readonly property real cornerMarginY: (triangleCorner ? 0 : Style.space(4) + gap) + Style.space(island.cfg.cornerMarginY ?? 0)
+  // Give the refractive sampler room around rounded widgets at the screen edge.
+  readonly property real refractionInset: theme.refractiveBackdrop && !triangleCorner ? Style.space(8) : 0
+  readonly property real cornerMarginX: (triangleCorner ? 0 : Style.space(9) + refractionInset) + Style.space(island.cfg.cornerMarginX ?? 0)
+  readonly property real cornerMarginY: (triangleCorner ? 0 : Style.space(4) + gap + refractionInset) + Style.space(island.cfg.cornerMarginY ?? 0)
   readonly property real lyricsGap: Style.space(10)
   readonly property real lyricsPushGap: lyricsGap + (cornerBottom && cornerHatActive ? agentHatSize + Style.space(4) : 0)
   readonly property real lyricsRail: stackedLyrics || pushLyrics
@@ -179,7 +181,11 @@ PanelWindow {
   }
   function lyricsDropletBox(w, h) {
     const box = atCorner(w, h, lyricsInset)
-    if (lyricsPushActive) box.y = Math.round(lyricsPushY + body.height + lyricsPushGap)
+    if (lyricsPushActive) {
+      box.y = IslandGeometry.lyricsPushedDropletY(lyricsUsableTop, lyricsUsableBottom,
+        lyricsPushY, body.height, lyricsPushGap, h)
+      return box
+    }
     box.y = IslandGeometry.lowerCornerForHat(box.y, h, height, cornerHatShift, edge === "bottom" ? barSize : 0)
     return box
   }
@@ -346,10 +352,18 @@ PanelWindow {
   readonly property bool lyricStrip: hasStrip && lyricsSurface
   readonly property bool lyricsPushActive: pushLyrics && corner && lyricsSurface
   readonly property bool lyricsPushExclusive: lyricsPushActive && lyricsExpanded
+  readonly property real lyricsUsableTop: cornerMarginY + (edge === "top" ? barSize : 0)
+  readonly property real lyricsUsableBottom: height - cornerMarginY - (edge === "bottom" ? barSize : 0)
+  FontMetrics {
+    id: lyricFontMetrics
+    font.family: Style.font.family
+    font.pixelSize: Style.font.body
+    font.bold: true
+  }
   readonly property real lyricsPushY: IslandGeometry.lyricsPushTop(
-    cornerMarginY + (edge === "top" ? barSize : 0),
-    height - cornerMarginY - (edge === "bottom" ? barSize : 0),
-    cornerBottom, lyricsRail, glance.implicitHeight, Style.space(66),
+    lyricsUsableTop, lyricsUsableBottom,
+    cornerBottom, lyricsRail, glance.implicitHeight,
+    Math.max(Style.space(66), lyricFontMetrics.height + lyricFontMetrics.lineSpacing + 2 * lyricsPad),
     Math.max(lyricPill.fullH, lyricPill.volumeH), lyricsPushGap)
   readonly property var lyricsReserve: atCorner(lyricPill.fullW, lyricPill.fullH, lyricsInset)
   function lyricsBox(w, h) {
@@ -1357,6 +1371,7 @@ PanelWindow {
             PeekView {
               id: peekItem
               screenName: win.screenName
+              lyricsMaxLines: win.pushLyrics ? 2 : 0
               availableWidth: win.openWidth - 2 * Style.spacing.xxl
               island: win.island
               x: (body.width - width) / 2 - inner.x

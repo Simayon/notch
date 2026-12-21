@@ -126,6 +126,14 @@ test("lyrics-on-top keeps a fixed top and reserves room for either interaction",
   }
 })
 
+test("long stacked lyrics cannot push the corner menu past an inset or bottom bar", () => {
+  const { lyricsPushedDropletY } = load("IslandGeometry.js")
+  const top = 40, gap = 10, menu = 174
+  for (const bottom of [580, 545]) {
+    assert.equal(lyricsPushedDropletY(top, bottom, 40, 55, gap, menu), 105)
+    assert.equal(lyricsPushedDropletY(top, bottom, 330, 110, gap, menu) + menu, bottom)
+  }
+})
 test("a levitating hat makes room without pushing the droplet off-screen", () => {
   const { lowerCornerForHat } = load("IslandGeometry.js")
   assert.equal(lowerCornerForHat(44, 46, 1080, 24, 0), 68)
