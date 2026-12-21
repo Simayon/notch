@@ -466,6 +466,7 @@ Item {
   readonly property bool wantsRefraction: wantsLiquid && cfg.liquidRefraction === true
   readonly property bool refractionActive: wantsRefraction && liquidBackend
   property bool _materialApplied: false
+  property string _lastMaterialRule: ""
   function syncBlur() {
     if (!wantsBlur && !_materialApplied && !liquidBackend) return
     _materialApplied = wantsBlur || liquidBackend
@@ -477,18 +478,23 @@ Item {
     const material = liquidBackend ? ', ["hyprliquid:effect"] = "'
       + (refract ? "liquid_glass" : "none") + '"'
       + (refract ? ', ["hyprliquid:corner_radius"] = ' + rounded + ', ["hyprliquid:z_radius"] = ' + rounded
-        + ', ["hyprliquid:glass_ior"] = 1.12, ["hyprliquid:glass_thickness"] = 550.0'
-        + ', ["hyprliquid:highlight_style"] = 4, ["hyprliquid:vdf_map_mode"] = 1'
+        + ', ["hyprliquid:glass_ior"] = 1.10, ["hyprliquid:glass_thickness"] = 420.0'
+        + ', ["hyprliquid:highlight_style"] = ' + (nativeRim ? 4 : 0) + ', ["hyprliquid:vdf_map_mode"] = 1'
         + ', ["hyprliquid:vdf_map_update_policy"] = "onchange"' : '') : ''
-    Quickshell.execDetached(["hyprctl", "eval",
-      'if _G.notchLayerMaterial then pcall(function() _G.notchLayerMaterial:set_enabled(false) end) end; '
+    const command = 'if _G.notchLayerMaterial then pcall(function() _G.notchLayerMaterial:set_enabled(false) end) end; '
       + '_G.notchLayerMaterial = hl.layer_rule({ match = { namespace = "^omarchy-island$" }, blur = '
-      + (wantsBlur && !refract ? "true" : "false") + ', ignore_alpha = ' + n + material + ' })'])
+      + (wantsBlur && !refract ? "true" : "false") + ', ignore_alpha = ' + n + material + ' })'
+    if (_lastMaterialRule === command) return
+    _lastMaterialRule = command
+    Quickshell.execDetached(["hyprctl", "eval", command])
   }
+  function scheduleMaterial() { Qt.callLater(syncBlur) }
+  readonly property bool nativeRim: Number(cfg.liquidRim ?? 65) > 0
+  onNativeRimChanged: if (refractionActive) scheduleMaterial()
   function probeLiquidBackend() { if (wantsLiquid) liquidProbe.running = true }
-  onWantsLiquidChanged: { syncBlur(); probeLiquidBackend() }
-  onWantsBlurChanged: syncBlur()
-  onWantsRefractionChanged: { syncBlur(); if (wantsRefraction) probeLiquidBackend() }
+  onWantsLiquidChanged: { scheduleMaterial(); if (!liquidBackendChecked) probeLiquidBackend() }
+  onWantsBlurChanged: scheduleMaterial()
+  onWantsRefractionChanged: { scheduleMaterial(); if (wantsRefraction && !liquidBackend) probeLiquidBackend() }
   Process {
     id: liquidProbe
     command: ["hyprctl", "-j", "plugin", "list"]
@@ -499,13 +505,18 @@ Item {
           .some(plugin => String(plugin.name).toLowerCase() === "hyprliquid")
       } catch (_) { root.liquidBackend = false }
       root.liquidBackendChecked = true
-      root.syncBlur()
+      root.scheduleMaterial()
     }
   }
   Connections {
     target: Hyprland
     function onRawEvent(event) {
-      if (event.name === "configreloaded") { root.syncBlur(); root.probeLiquidBackend() }
+      if (event.name === "configreloaded") {
+        root._lastMaterialRule = ""
+        root.scheduleMaterial()
+        root.probeLiquidBackend()
+      }
+
     }
   }
 

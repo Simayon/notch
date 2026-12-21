@@ -93,7 +93,7 @@ Column {
         Equalizer {
           anchors.verticalCenter: parent.verticalCenter
           playing: root.island.playing
-          animate: root.island.animate
+          animate: root.island.animate && root.island.refractionActive !== true
           barHeight: Style.space(9)
         }
         Text {

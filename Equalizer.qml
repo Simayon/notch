@@ -9,6 +9,7 @@ Row {
   property bool playing: false
   property bool animate: true
   property int barHeight: Style.space(12)
+  readonly property bool animated: animate && Style.duration(1) > 0
 
   spacing: Style.space(2)
   height: barHeight
@@ -22,14 +23,16 @@ Row {
       width: Style.space(3)
       radius: width / 2
       color: Commons.Color.accent
-      height: root.barHeight * 0.25
+      readonly property real quietHeight: root.barHeight * 0.25
+      property real motionHeight: quietHeight
+      height: root.animated ? motionHeight : root.playing ? root.barHeight * modelData : quietHeight
 
-      SequentialAnimation on height {
-        running: root.visible && root.playing && root.animate && Style.duration(1) > 0
+      SequentialAnimation on motionHeight {
+        running: root.visible && root.playing && root.animated
         loops: Animation.Infinite
-        alwaysRunToEnd: root.visible && root.animate && Style.duration(1) > 0
+        alwaysRunToEnd: root.visible && root.animated
         NumberAnimation { to: root.barHeight * modelData; duration: Style.duration(260 + index * 70); easing.type: Easing.InOutSine }
-        NumberAnimation { to: root.barHeight * 0.25; duration: Style.duration(300 + index * 50); easing.type: Easing.InOutSine }
+        NumberAnimation { to: quietHeight; duration: Style.duration(300 + index * 50); easing.type: Easing.InOutSine }
       }
     }
   }

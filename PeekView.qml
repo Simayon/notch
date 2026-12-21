@@ -198,6 +198,6 @@ Row {
     anchors.verticalCenter: parent.verticalCenter
     visible: root.hasCover
     playing: root.island.playing
-    animate: root.island.animate
+    animate: root.island.animate && root.island.refractionActive !== true
   }
 }

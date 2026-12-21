@@ -745,7 +745,7 @@ PanelWindow {
       border.width: win.shellStrokeWidth
       Loader {
         anchors.fill: parent
-        active: parent.visible && theme.liquid && theme.rim > 0
+        active: parent.visible && theme.liquid && !theme.refractiveBackdrop && theme.rim > 0
         sourceComponent: GlassRim {
           radius: Math.min(width / 2, height / 2, win.radius)
           intensity: theme.rimReflection
@@ -916,7 +916,7 @@ PanelWindow {
   Loader {
     x: lyricPill.x; y: lyricPill.y
     width: glance.implicitWidth; height: glance.implicitHeight
-    active: dockLens.visible && !dockLens.timerActive && theme.liquid && theme.rim > 0
+    active: dockLens.visible && !dockLens.timerActive && theme.liquid && !theme.refractiveBackdrop && theme.rim > 0
     opacity: dockLens.opacity
     sourceComponent: GlassRim { radius: height / 2; intensity: theme.rimReflection }
   }
@@ -1128,7 +1128,7 @@ PanelWindow {
     border.width: win.shellStrokeWidth
     Loader {
       anchors.fill: parent
-      active: lyricPill.visible && theme.liquid && theme.rim > 0
+      active: lyricPill.visible && theme.liquid && !theme.refractiveBackdrop && theme.rim > 0
       opacity: lyricPill.baseOpacity
       sourceComponent: GlassRim {
         radius: lyricPill.radius
@@ -1250,7 +1250,7 @@ PanelWindow {
       border.width: win.shellStrokeWidth
       Loader {
         anchors.fill: parent
-        active: parent.visible && theme.liquid && theme.rim > 0
+        active: parent.visible && theme.liquid && !theme.refractiveBackdrop && theme.rim > 0
         sourceComponent: GlassRim {
           radius: Math.min(width / 2, height / 2, win.radius)
           intensity: theme.rimReflection
