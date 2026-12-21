@@ -253,6 +253,13 @@ Item {
     if (!accepted) settingsWriteFailed = true
     return accepted
   }
+  function setMotionMode(mode) {
+    if (!canApplyLayout) return false
+    var entry = IslandSettings.withMotion(settings, mode, pluginId)
+    if (!entry) return false
+    settingsWriteFailed = !writeEntry(entry)
+    return !settingsWriteFailed
+  }
   property var layoutUndo: null
   readonly property bool canApplyLayout: caps.persist && hasEntry
   function chooseLayout(mode) {

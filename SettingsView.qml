@@ -19,12 +19,18 @@ Item {
   property string section: IslandSettings.DEFAULT_SECTION
   property string query: ""
   readonly property bool searching: query.trim() !== ""
-  readonly property bool refractionGuideVisible: !searching && section === "look"
+  property bool showMore: false
+  readonly property bool refractionGuideVisible: !searching && section === "appearance" && showMore
     && island.cfg.statusSurface === "liquid-glass"
-  readonly property var navSections: IslandSettings.SECTIONS
+  readonly property var navSections: IslandSettings.NAV_SECTIONS
+  readonly property string parentSection: IslandSettings.parentPage(section)
+  readonly property var pageLinks: IslandSettings.PAGE_LINKS[section] || []
+  readonly property bool hasMore: IslandSettings.pageGroups(section, true).some(group =>
+    group.advanced && group.keys.some(root.showMaterialControl))
   readonly property bool motion: island.animate && island.cfg.motionStyle !== "minimal"
   function navigate(next) {
     searchInput.text = ""
+    query = ""
     section = next
   }
 
@@ -55,7 +61,9 @@ Item {
     if (s.type === "weekday")
       return [{ value: null, label: tr("opt_auto") }, { value: 1, label: tr("opt_mon") },
         { value: 6, label: tr("opt_sat") }, { value: 7, label: tr("opt_sun") }]
-    return s.options.map(function(o) {
+    var options = s.key === "motionStyle" && island.canApplyLayout ? s.options.concat(["off"]) : s.options
+    return options.map(function(o) {
+      if (s.key === "notifications") return { value: o, label: o === "island" ? "Notch" : "Omarchy" }
       if (s.key === "statusSurface" && o === "bar") return { value: o, label: tr("opt_followSystem") }
       if (s.key === "cornerLyrics" && o === "center") return { value: o, label: tr("settings_lyrics_beside") }
       if (s.key === "cornerPosition" && o === "auto") return { value: o, label: tr("corner_followBar") }
@@ -65,6 +73,10 @@ Item {
   }
 
   function showMaterialControl(key) {
+    if (!searching && section === "look" && ["cornerPosition", "cornerStyle", "@cornerPreview"].includes(key))
+      return island.cfg.cornerMode && (key === "cornerPosition" || island.cfg.cornerDroplet)
+    if (!searching && key === "animations") return !island.canApplyLayout
+    if (!searching && (key === "units" || key === "forecast")) return island.cfg.weather
     if (key === "glassTransparency") return island.cfg.statusSurface === "glass"
     if (key === "liquidRefraction") return island.cfg.statusSurface === "liquid-glass" && island.liquidBackend
     if (key === "liquidTransparency" || key === "liquidRim" || key === "liquidLegibility" || key === "@refractionSetup")
@@ -82,7 +94,8 @@ Item {
   }
 
   function save(key, value) {
-    if (key === "osd") island.setOsd(value)
+    if (key === "motionStyle" && island.canApplyLayout) island.setMotionMode(value)
+    else if (key === "osd") island.setOsd(value)
     else if (key === "notifications") island.setNotifications(value)
     else island.saveSetting(key, value)
   }
@@ -93,13 +106,14 @@ Item {
     if (key === "@layoutSetup")
       return tr("grp_layout") + " " + tr("layout_clock") + " " + tr("layout_corner") + " placement"
     if (key === "@monitorSetup") return tr("set_monitor") + " display screen"
+    if (key === "@refractionSetup") return tr("refraction_title") + " liquid glass optics setup hyprliquid"
     var spec = IslandSettings.spec(key)
     var choices = spec.options ? optionsFor(spec).map(function(option) { return option.label }).join(" ") : ""
     return [tr("set_" + key), tr("hint_" + key), tr("sec_" + page), key, choices].join(" ")
   }
   readonly property var groups: {
     if (!searching)
-      return (IslandSettings.GROUPS[section] || []).map(function(g) { return { title: tr("grp_" + g.id), keys: g.keys.filter(root.showMaterialControl) } })
+      return IslandSettings.pageGroups(section, showMore).map(function(g) { return { title: tr("grp_" + g.id), keys: g.keys.filter(root.showMaterialControl), advanced: g.advanced === true } }).filter(g => g.keys.length > 0)
     return IslandSettings.searchGroups(query, searchableText).map(function(group) {
       return { title: tr("sec_" + group.section), keys: group.keys.filter(root.showMaterialControl) }
     }).filter(function(group) { return group.keys.length > 0 })
@@ -116,6 +130,7 @@ Item {
       : (island.settingsWriteFailed ? tr("note_settingsWriteFailed") : "")))))))
 
   onSectionChanged: {
+    showMore = false
     flick.contentY = 0
     if (motion) pageIn.restart()
     Qt.callLater(nav.reveal)
@@ -290,13 +305,13 @@ Item {
         Accessible.name: root.tr("a11y_sections")
         property var buttons: ({})
         function go(delta) {
-          var next = IslandModel.stepChoice(root.navSections, root.section, delta)
+          var next = IslandModel.stepChoice(root.navSections, root.parentSection || root.section, delta)
           root.navigate(next)
           var item = buttons[next]
           if (item) item.forceActiveFocus()
         }
         function reveal() {
-          var item = buttons[root.section]
+          var item = buttons[root.parentSection || root.section]
           if (!item) return
           var y = item.mapToItem(nav, 0, 0).y
           if (y < navScroll.contentY) navScroll.contentY = y
@@ -304,29 +319,12 @@ Item {
             navScroll.contentY = y + item.height - navScroll.height
         }
         Repeater {
-          model: IslandSettings.NAV_GROUPS
-          Column {
-            id: navGroup
-            required property var modelData
-            width: nav.width
-            spacing: Style.space(3)
-            Text {
-              x: Style.space(8)
-              width: parent.width - x
-              text: root.tr("settings_nav_" + navGroup.modelData.id)
-              color: root.dimColor
-              font.family: root.uiFont
-              font.pixelSize: Style.font.caption
-              font.weight: Font.DemiBold
-              elide: Text.ElideRight
-            }
-            Repeater {
-              model: navGroup.modelData.sections
+          model: root.navSections
               Rectangle {
                 id: item
                 required property string modelData
                 objectName: "settingsNav_" + modelData
-                readonly property bool selected: !root.searching && root.section === modelData
+                readonly property bool selected: !root.searching && (root.parentSection || root.section) === modelData
                 width: nav.width
                 height: Style.space(33)
                 radius: Style.space(8)
@@ -375,8 +373,6 @@ Item {
                   onClicked: root.navigate(item.modelData)
                 }
               }
-            }
-          }
         }
       }
     }
@@ -443,16 +439,52 @@ Item {
         }
       }
 
-      Flow {
-        width: parent.width
-        visible: !root.searching && root.section === "look"
-        spacing: Style.space(8)
-        Repeater {
-          model: ["corner", "media", "focus"]
-          Pill {
-            required property string modelData
-            label: root.tr("sec_" + modelData) + "  ›"
-            onClicked: root.navigate(modelData)
+      Pill {
+        visible: !root.searching && root.parentSection !== ""
+        label: "‹  " + root.tr("sec_" + root.parentSection)
+        onClicked: root.navigate(root.parentSection)
+      }
+
+      Repeater {
+        model: root.searching ? [] : root.pageLinks
+        Rectangle {
+          id: pageLink
+          required property string modelData
+          objectName: "settingsLink_" + modelData
+          width: page.width
+          height: Style.space(42)
+          radius: Style.space(9)
+          color: Util.alpha(root.textColor, linkMouse.containsMouse ? 0.105 : 0.055)
+          activeFocusOnTab: visible
+          Accessible.role: Accessible.Button
+          Accessible.name: root.tr("sec_" + modelData)
+          Accessible.onPressAction: root.navigate(modelData)
+          Keys.onSpacePressed: root.navigate(modelData)
+          Keys.onReturnPressed: root.navigate(modelData)
+          IslandFocusRing { radius: pageLink.radius + Style.space(2) }
+          Text {
+            x: Style.space(14)
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.tr("sec_" + pageLink.modelData)
+            color: root.textColor
+            font.family: root.uiFont
+            font.pixelSize: root.labelSize
+          }
+          Text {
+            anchors.right: parent.right
+            anchors.rightMargin: Style.space(14)
+            anchors.verticalCenter: parent.verticalCenter
+            text: "›"
+            color: root.dimColor
+            font.family: root.uiFont
+            font.pixelSize: root.titleSize
+          }
+          MouseArea {
+            id: linkMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.navigate(pageLink.modelData)
           }
         }
       }
@@ -491,8 +523,34 @@ Item {
       }
 
       Repeater {
-        model: root.groups
-        Column {
+        model: root.groups.filter(group => !group.advanced)
+        delegate: groupComp
+      }
+
+      Pill {
+        objectName: "settingsMore"
+        visible: !root.searching && root.hasMore
+        label: root.tr(root.showMore ? "settings_less" : "settings_more")
+        onClicked: {
+          root.showMore = !root.showMore
+          if (root.showMore) {
+            const current = flick.contentY
+            Qt.callLater(() => { flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, current + Style.space(55))) })
+          }
+        }
+      }
+      Repeater {
+        model: root.groups.filter(group => group.advanced)
+        delegate: groupComp
+      }
+
+      Item { width: 1; height: Style.space(6) }
+    }
+  }
+
+  Component {
+    id: groupComp
+    Column {
           id: group
           required property var modelData
           objectName: "settings-card-" + (modelData.keys[0] ?? "")
@@ -543,10 +601,6 @@ Item {
               }
             }
           }
-        }
-      }
-
-      Item { width: 1; height: Style.space(6) }
     }
   }
 

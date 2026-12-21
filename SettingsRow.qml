@@ -16,7 +16,7 @@ Item {
 
   readonly property var island: view.island
   readonly property string key: spec.key
-  readonly property var value: island.cfg[key]
+  readonly property var value: key === "motionStyle" && island.canApplyLayout && !island.cfg.animations ? "off" : island.cfg[key]
   readonly property string hintKey: "hint_" + key
   readonly property var need: IslandSettings.needOf(key)
   readonly property bool available: !need || island.cfg[need.key] === need.value
