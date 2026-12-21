@@ -107,3 +107,21 @@ function add(cities, name, zone) {
   list.push(parsed[0])
   return list
 }
+
+
+// Elsewhen's on-disk city catalog, or a local IANA fallback on older shells.
+function worldMatches(catalog, tracked, query) {
+  var needle = String(query || "").trim().toLowerCase().replace(/[_/]/g, " ")
+  var out = []
+  var seen = new Set((tracked || []).map(city => city.zone))
+  var choices = catalog && catalog.length ? catalog : FALLBACK_ZONES.map(zone =>
+    [zone.split("/").pop().replace(/_/g, " "), zone])
+  for (var i = 0; i < choices.length && out.length < 5; i++) {
+    var row = choices[i]
+    if (!row || !isValidZone(row[1]) || seen.has(row[1])) continue
+    if (needle && (row[0] + " " + row[1]).toLowerCase().replace(/[_/]/g, " ").indexOf(needle) < 0) continue
+    out.push(row)
+    seen.add(row[1])
+  }
+  return out
+}

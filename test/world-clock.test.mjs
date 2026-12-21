@@ -16,3 +16,16 @@ test("world clock carries the offset and local minute for the native daylight st
   assert.equal(world.worldScrubMinutes(930, -1), -930)
   assert.equal(world.worldScrubMinutes(930, NaN), 0)
 })
+
+const cities = load("IslandCities.js")
+test("world city picker uses the stock catalog, hides tracked zones and has an offline fallback", () => {
+  const stock = [
+    ["London", "Europe/London"],
+    ["Tokyo", "Asia/Tokyo"],
+    ["Los Angeles", "America/Los_Angeles"],
+    ["Other LA", "America/Los_Angeles"]
+  ]
+  assert.deepEqual(Array.from(cities.worldMatches(stock, [{ zone: "Asia/Tokyo" }], "tokyo")), [])
+  assert.deepEqual(Array.from(cities.worldMatches(stock, [], "LOS ANGELES")), [stock[2]])
+  assert.equal(cities.worldMatches([], [], "Kolkata")[0][1], "Asia/Kolkata")
+})
