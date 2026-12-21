@@ -26,3 +26,14 @@ test("Close All archives live cards as read without keeping live actions", () =>
   assert.equal(closed.hasProgress, false)
   assert.equal(active.actions.length, 1)
 })
+
+test("archived cards still honor transient and history retention rules", () => {
+  const now = Date.UTC(2026, 11, 21)
+  const active = (key, time, transient = false) => ({ key, live: true, time, transient, image: "" })
+  const rows = notes.afterInboxAction([
+    active("private-transient", now, true),
+    active("normal", now - 1000),
+    active("expired", now - notes.RETENTION_MS - 1)
+  ], true)
+  assert.deepEqual(Array.from(notes.prune(rows, 10, now), row => row.key), ["normal"])
+})
