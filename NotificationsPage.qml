@@ -15,13 +15,15 @@ Column {
   enabled: !island.captureDemo
   readonly property var live: !island.captureDemo && notify ? notify.liveRows : []
   readonly property var earlier: island.captureDemo ? island.captureRows : (notify ? notify.historyRows : [])
-  property bool showHistory: !!island.captureDemo
+  readonly property bool showHistory: island.captureDemo || island.notificationHistoryView
   readonly property var groups: NM.groupByApp(showHistory ? earlier : live)
   function pickHistory(value) {
     if (showHistory === value) return
-    showHistory = value
+    island.notificationHistoryView = value
+  }
+  onShowHistoryChanged: {
     folds = ({})
-    list.positionViewAtBeginning()
+    Qt.callLater(list.positionViewAtBeginning)
   }
   readonly property color textColor: palette.windowText
   readonly property color dimColor: Util.alpha(palette.windowText, 0.72)
@@ -192,7 +194,6 @@ Column {
       function onKeyboardKeyChanged() { Qt.callLater(list.revealSelection) }
       function onIsOpenChanged() {
         if (root.island.isOpen) {
-          root.pickHistory(root.island.captureDemo)
           list.positionViewAtBeginning()
           settle.restart()
         }

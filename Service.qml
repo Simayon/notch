@@ -171,6 +171,8 @@ Item {
   }
   function startKeyboard() {
     if (captureDemo || !notify || notify.rows.length === 0) return false
+    if (notify.liveRows.length === 0) notificationHistoryView = true
+    else if (notify.historyRows.length === 0) notificationHistoryView = false
     showPage("notifications")
     pinned = true
     keyboardMode = true
@@ -670,6 +672,7 @@ Item {
   readonly property var pages: ["home", "focus", "calendar", "world"]
     .concat(notificationsEnabled ? ["notifications"] : [])
   property string page: defaultPage
+  property bool notificationHistoryView: false
   onDefaultPageChanged: if (!isOpen) page = defaultPage
   property string tabHint: ""
   // Where the open island hangs: "clock" (centred) or "corner" (opened from the corner pill).
@@ -684,6 +687,7 @@ Item {
   function islandClosed() {
     if (peekReason === "notification" || peekReason === "agent" || peekReason === "agentWaiting") dismissPeek()
     calendarDay = ""
+    notificationHistoryView = false
     tabHint = ""
     openAnchor = "clock"
     wantsKeyboard = false
@@ -1782,7 +1786,12 @@ Item {
       if (root.keyboardMode) { root.stopKeyboard(true); return "off" }
       return root.startKeyboard() ? "on" : "none"
     }
-    function showHistory(): string { root.showPage("notifications"); root.pinned = true; return "ok" }
+    function showHistory(): string {
+      root.notificationHistoryView = true
+      root.showPage("notifications")
+      root.pinned = true
+      return "ok"
+    }
     function dismiss(summary: string): string {
       var needle = String(summary || "")
       return needle && root.notify && root.notify.dismissMatching(needle) > 0 ? "ok" : "none"
