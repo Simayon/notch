@@ -464,29 +464,31 @@ Item {
   property bool liquidBackendChecked: false
   readonly property bool liquidBackendChecking: liquidProbe.running
   readonly property bool wantsRefraction: wantsLiquid && cfg.liquidRefraction === true
-  readonly property bool refractionActive: wantsRefraction && liquidBackend
+  readonly property bool refractionActive: wantsRefraction && liquidBackend && materialRun.refractionApplied
   property bool _materialApplied: false
   property string _lastMaterialRule: ""
-  function syncBlur() {
+  function syncBlur() { applyMaterial(false) }
+  function applyMaterial(fallback) {
+    if (materialRun.running) { materialRun.queued = true; return }
     if (!wantsBlur && !_materialApplied && !liquidBackend) return
     _materialApplied = wantsBlur || liquidBackend
-    const refract = wantsRefraction && liquidBackend
+    const refract = !fallback && wantsRefraction && liquidBackend
     // Hyprliquid needs the sharp compositor backdrop to make the lens
     // visible. The regular blur is the fallback, not another glass layer.
     const rounded = Math.max(18, Math.min(32, Math.round(Style.cornerRadius || 0)))
     const n = wantsLiquid || cfg.statusSurface === "glass" ? 0 : 0.3
-    const material = liquidBackend ? ', ["hyprliquid:effect"] = "'
-      + (refract ? "liquid_glass" : "none") + '"'
-      + (refract ? ', ["hyprliquid:corner_radius"] = ' + rounded + ', ["hyprliquid:z_radius"] = ' + rounded
+    const material = refract ? ', ["hyprliquid:effect"] = "liquid_glass", ["hyprliquid:corner_radius"] = ' + rounded + ', ["hyprliquid:z_radius"] = ' + rounded
         + ', ["hyprliquid:glass_ior"] = 1.10, ["hyprliquid:glass_thickness"] = 420.0'
         + ', ["hyprliquid:highlight_style"] = ' + (nativeRim ? 4 : 0) + ', ["hyprliquid:vdf_map_mode"] = 1'
-        + ', ["hyprliquid:vdf_map_update_policy"] = "onchange"' : '') : ''
-    const command = 'if _G.notchLayerMaterial then pcall(function() _G.notchLayerMaterial:set_enabled(false) end) end; '
-      + '_G.notchLayerMaterial = hl.layer_rule({ match = { namespace = "^omarchy-island$" }, blur = '
-      + (wantsBlur && !refract ? "true" : "false") + ', ignore_alpha = ' + n + material + ' })'
+        + ', ["hyprliquid:vdf_map_update_policy"] = "onchange"' : ''
+    const command = 'local replacement = assert(hl.layer_rule({ match = { namespace = "^omarchy-island$" }, blur = '
+      + (wantsBlur && !refract ? "true" : "false") + ', ignore_alpha = ' + n + material + ' })); '
+      + 'if _G.notchLayerMaterial then pcall(function() _G.notchLayerMaterial:set_enabled(false) end) end; '
+      + '_G.notchLayerMaterial = replacement'
     if (_lastMaterialRule === command) return
-    _lastMaterialRule = command
-    Quickshell.execDetached(["hyprctl", "eval", command])
+    materialRun.refractiveRule = refract
+    materialRun.command = ["hyprctl", "eval", command]
+    materialRun.running = true
   }
   function scheduleMaterial() { Qt.callLater(syncBlur) }
   readonly property bool nativeRim: Number(cfg.liquidRim ?? 65) > 0
@@ -495,6 +497,26 @@ Item {
   onWantsLiquidChanged: { scheduleMaterial(); if (!liquidBackendChecked) probeLiquidBackend() }
   onWantsBlurChanged: scheduleMaterial()
   onWantsRefractionChanged: { scheduleMaterial(); if (wantsRefraction && !liquidBackend) probeLiquidBackend() }
+  Process {
+    id: materialRun
+    property bool queued: false
+    property bool refractiveRule: false
+    property bool refractionApplied: false
+    stdout: StdioCollector { id: materialOutput; waitForEnd: true }
+    onExited: code => {
+      const again = queued
+      queued = false
+      if (code === 0 && materialOutput.text.trim() === "ok") {
+        root._lastMaterialRule = command[2]
+        refractionApplied = refractiveRule
+      } else if (refractiveRule) {
+        refractionApplied = false
+        Qt.callLater(root.applyMaterial, true)
+        return
+      }
+      if (again) root.scheduleMaterial()
+    }
+  }
   Process {
     id: liquidProbe
     command: ["hyprctl", "-j", "plugin", "list"]
@@ -1117,7 +1139,7 @@ Item {
     if (worldKey !== "" && !zoneProbeRun.running && IslandModel.zoneProbeDue(worldKey, zoneProbeKey, now, zoneProbeAt)) {
       zoneProbeRun.key = worldKey
       zoneProbeRun.result = null
-      zoneProbeRun.command = IslandModel.zoneProbeCommand(worldZones)
+      zoneProbeRun.command = IslandModel.zoneProbeCommand(worldZones, now)
       zoneProbeRun.running = true
     }
     worldTick.interval = IslandIdle.msUntilNextMinute(now) + 20

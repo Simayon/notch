@@ -125,3 +125,15 @@ function worldMatches(catalog, tracked, query) {
   }
   return out
 }
+
+// A time zone can contain multiple cities. Never substitute its first city
+// as a location or remove a different row just because it shares the zone.
+function matchingCity(cities, name, zone) {
+  return cities.findIndex(city => city.name === name && city.zone === zone)
+}
+
+function catalogPlace(catalog, name, zone) {
+  const label = String(name || "").trim().toLowerCase()
+  if (!label) return null
+  return catalog.find(row => row[1] === zone && String(row[0]).toLowerCase() === label) || null
+}

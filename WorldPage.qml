@@ -16,7 +16,6 @@ Column {
   readonly property color dimColor: Util.alpha(palette.windowText, 0.72)
   readonly property var weather: island.weather
 
-
   property var greeter: null
   property string homeZone: ""
   readonly property string homeCity: {
@@ -61,9 +60,10 @@ Column {
     const place = String(weather.place || "").split(",")[0].trim().toLowerCase()
     return place && place === row.name.toLowerCase() ? weather : null
   }
-  function changeCity(zone) {
+  function changeCity(row) {
+    if (!row) return
     const cities = island.worldCities
-    const i = cities.findIndex(city => city.zone === zone)
+    const i = IslandCities.matchingCity(cities, row.name, row.zone)
     if (i < 0 || cities.length <= 1) return
     island.saveSetting("cities", IslandCities.remove(cities, i))
   }
@@ -90,6 +90,12 @@ Column {
 
   function tr(key, arg) { return island.tr(key, arg) }
 
+  function dayName(iso, index) {
+    if (index === 0) return tr("today")
+    const parts = String(iso).split("-").map(Number)
+    return island.locale.toString(new Date(parts[0], parts[1] - 1, parts[2]), "ddd")
+  }
+
   function dayLabel(delta) {
     if (delta === 0) return ""
     return tr(delta > 0 ? "tomorrow" : "yesterday")
@@ -104,6 +110,7 @@ Column {
   property real zoom: globeOpen ? 1 : 0
   property int scrubMinutes: 0
   property string focusZone: ""
+  property string focusName: ""
   property var nativeCities: []
   readonly property real effectiveTime: Number(island.worldNow) + scrubMinutes * 60000
   readonly property bool motion: island.animate && island.cfg.motionStyle !== "minimal"
@@ -114,16 +121,17 @@ Column {
   readonly property var rows: scrubMinutes === 0 ? island.worldRows
     : island.worldCities.map(city => IslandModel.worldRow(city, island.zoneProbe, effectiveTime, island.hour24)).filter(row => !!row)
 
-  function placeFor(zone) {
-    const city = nativeCities.find(row => row[1] === zone)
+  function placeFor(zone, name) {
+    const city = IslandCities.catalogPlace(nativeCities, name, zone)
     return city ? {lat: city[2], lon: city[3]} : null
   }
-  readonly property var focusPlace: placeFor(focusZone)
+  readonly property var focusPlace: placeFor(focusZone, focusName)
   readonly property string localTime: island.locale.toString(new Date(effectiveTime),
     island.hour24 ? "HH:mm" : "h:mm AP")
-  function selectZone(zone) {
+  function selectZone(zone, name) {
     const from = hero.item ? hero.item.spin : 0
     focusZone = zone
+    focusName = name
     if (hero.item && motion && focusPlace) hero.item.turn(from, focusPlace.lon)
   }
   function scrub(zone, fraction) {
@@ -214,6 +222,13 @@ Column {
   Loader {
     id: hero
     width: parent.width
+    activeFocusOnTab: status === Loader.Ready && !root.globeFailed
+    Keys.onReturnPressed: root.globeOpen = !root.globeOpen
+    Keys.onSpacePressed: root.globeOpen = !root.globeOpen
+    Accessible.role: Accessible.Button
+    Accessible.name: Commons.I18n.t("elsewhen.world", "World") + " " + Commons.I18n.t("elsewhen.globe", "Globe")
+    Accessible.onPressAction: if (!root.globeFailed) root.globeOpen = !root.globeOpen
+    IslandFocusRing { anchors.fill: parent; radius: Style.cornerRadius }
     active: root.nativeReady && Commons.I18n.t("elsewhen.world", "") !== ""
       && Commons.I18n.t("elsewhen.clock", "") !== ""
     source: active ? root.nativeDir + "HeroTitle.qml" : ""
@@ -275,7 +290,7 @@ Column {
           readonly property bool night: !!row && row.night
           readonly property var greeting: row && rowHover.hovered ? root.greeting(zone, row.minuteOfDay) : null
           readonly property var weather: root.weatherFor(row)
-          readonly property bool picked: root.focusZone === zone
+          readonly property bool picked: root.focusZone === zone && !!row && root.focusName === row.name
           width: cityList.width
           height: Style.space(82)
           radius: Style.cornerRadius
@@ -286,7 +301,7 @@ Column {
           }
           Behavior on color { enabled: root.motion; ColorAnimation { duration: Style.duration(120) } }
           HoverHandler { id: rowHover }
-          TapHandler { onTapped: root.selectZone(city.zone) }
+          TapHandler { onTapped: root.selectZone(city.zone, city.row ? city.row.name : "") }
 
           Row {
             id: labels
@@ -394,12 +409,13 @@ Column {
             anchors.top: parent.top
             anchors.topMargin: -Style.space(9)
             anchors.rightMargin: Style.space(5)
-            visible: opacity > 0
-            opacity: (rowHover.hovered || controlsHover.hovered) ? 1 : 0
-            enabled: opacity > 0
+            opacity: rowHover.hovered || controlsHover.hovered
+              || (cityActions.itemAt(0)?.activeFocus ?? false)
+              || (cityActions.itemAt(1)?.activeFocus ?? false) ? 1 : 0
             Behavior on opacity { enabled: root.motion; NumberAnimation { duration: Style.duration(120) } }
             HoverHandler { id: controlsHover }
             Repeater {
+              id: cityActions
               model: [{glyph: "󰆍", globe: true}, {glyph: "󰅖", globe: false}]
               IslandButton {
                 required property var modelData
@@ -408,12 +424,12 @@ Column {
                   : root.tr("a11y_citiesRemove", city.row ? city.row.name : "")
                 size: Style.space(20)
                 glyphSize: Style.font.caption
-                visible: modelData.globe ? root.nativeReady && !!root.placeFor(city.zone) : root.island.worldCities.length > 1
+                visible: modelData.globe ? root.nativeReady && !!root.placeFor(city.zone, city.row ? city.row.name : "") : root.island.worldCities.length > 1
                 opacity: enabled ? 1 : 0.35
                 Rectangle { anchors.fill: parent; z: -1; radius: width / 2; color: palette.window }
                 onClicked: {
-                  if (modelData.globe) { root.selectZone(city.zone); root.globeOpen = true }
-                  else root.changeCity(city.zone)
+                  if (modelData.globe) { root.selectZone(city.zone, city.row ? city.row.name : ""); root.globeOpen = true }
+                  else root.changeCity(city.row)
                 }
               }
             }
@@ -432,7 +448,7 @@ Column {
               item.offsetMinutes = Qt.binding(() => city.row ? city.row.offsetMinutes : 0)
               item.nowMs = Qt.binding(() => root.effectiveTime)
               item.fallbackLit = Qt.binding(() => !city.night)
-              item.place = Qt.binding(() => root.placeFor(city.zone))
+              item.place = Qt.binding(() => root.placeFor(city.zone, city.row ? city.row.name : ""))
               item.hovered = Qt.binding(() => rowHover.hovered)
               item.hour24 = Qt.binding(() => root.island.hour24)
               item.foreground = Qt.binding(() => root.textColor)
@@ -498,9 +514,11 @@ Column {
         item.transitioning = Qt.binding(() => root.zoom > 0 && root.zoom < 1)
         item.zoomLevel = Qt.binding(() => root.zoom)
         item.chromeOpacity = Qt.binding(() => Math.max(0, (root.zoom - 0.74) / 0.26))
+        if (item.jumpOptions !== undefined)
+          item.jumpOptions = Qt.binding(() => root.nativeCities.map(row => ({ label: row[0], value: row[1], description: row[1] })))
         item.trackedNames = Qt.binding(() => root.island.worldRows.map(row => row.name.toLowerCase()))
         item.trackedCities = Qt.binding(() => root.island.worldRows.reduce((cities, row) => {
-          const place = root.placeFor(row.zone)
+          const place = root.placeFor(row.zone, row.name)
           if (place) cities.push([row.name, row.zone, place.lat, place.lon, 0])
           return cities
         }, []))
@@ -512,6 +530,98 @@ Column {
         function onExitRequested() { root.globeOpen = false }
       }
     }
+  }
+
+  // ---------------------------------------------------------------- weather
+
+  Row {
+    width: parent.width
+    spacing: Style.spacing.xl
+    visible: root.zoom === 0 && !!root.weather
+
+    Glyph {
+      anchors.verticalCenter: parent.verticalCenter
+      text: root.island.weatherGlyph
+      color: root.textColor
+      font.family: Style.font.family
+      font.pixelSize: Style.space(30)
+    }
+    Column {
+      anchors.verticalCenter: parent.verticalCenter
+      width: parent.width - Style.space(40) - (root.island.cfg.forecast ? forecast.width : 0) - 2 * parent.spacing
+      Text {
+        width: parent.width
+        elide: Text.ElideRight
+        textFormat: Text.PlainText
+        text: root.weather ? root.weather.temp + "  " + root.weather.desc : ""
+        color: root.textColor
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        font.bold: true
+      }
+      Text {
+        width: parent.width
+        elide: Text.ElideRight
+        textFormat: Text.PlainText
+        text: root.weather ? root.weather.place : ""
+        visible: text !== ""
+        color: root.dimColor
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
+      }
+    }
+
+    Row {
+      id: forecast
+      anchors.verticalCenter: parent.verticalCenter
+      spacing: Style.spacing.lg
+      visible: root.island.cfg.forecast && !!root.weather && root.weather.days.length > 0
+      Repeater {
+        model: root.weather && root.island.cfg.forecast ? root.weather.days : []
+        Column {
+          id: day
+          required property var modelData
+          required property int index
+          width: Style.space(52)
+          spacing: Style.spacing.xs
+          Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: root.dayName(day.modelData.date, day.index)
+            color: root.dimColor
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+            font.capitalization: Font.Capitalize
+          }
+          Glyph {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: IslandModel.weatherIcon(day.modelData.code, false)
+            color: root.textColor
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body + Style.space(4)
+          }
+          Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: day.modelData.max + " " + day.modelData.min
+            color: root.textColor
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+            font.features: { "tnum": 1 }
+          }
+        }
+      }
+    }
+  }
+
+  Flow {
+    visible: root.zoom === 0 && root.island.weatherOn
+    width: parent.width
+    spacing: Style.spacing.sm
+    Pill {
+      visible: root.island.weatherOnBar
+      label: root.tr("act_forecast")
+      onClicked: root.island.openForecast()
+    }
+    Pill { label: root.tr("act_weatherPlace"); onClicked: root.island.changeWeatherPlace() }
   }
 
   Column {

@@ -67,3 +67,17 @@ test("a closing lyrics card keeps its own origin without keeping its input open"
   assert.match(qml, /id: islandZone\n    readonly property bool active: win.mode !== "closed"/)
   assert.match(qml, /id: lyricsPlayer\n[\s\S]+?enabled: shown\n[\s\S]+?width: Math.max\(0, win.playerWidth/)
 })
+
+test("passive lyric peeks do not build an expanded media player on close", () => {
+  const expression = qml.match(/readonly property bool keepLyricsPlayer: ([\s\S]+?)\n  readonly property bool lyricStrip/)[1]
+  const state = { lyricsPlayerVisible: false, morph: true, mode: "closed", lyricsOrigin: true,
+    body: { resizing: true }, lyricsPlayerLoader: { item: null }, island: { hasMedia: true } }
+  const retained = () => vm.runInNewContext(expression, state)
+  assert.equal(retained(), false)
+  state.lyricsPlayerLoader.item = {}
+  assert.equal(retained(), true)
+  state.body.resizing = false
+  assert.equal(retained(), false)
+  state.lyricsPlayerVisible = true
+  assert.equal(retained(), true)
+})

@@ -331,7 +331,7 @@ Item {
                 color: selected ? Util.alpha(Commons.Color.accent, 0.18)
                   : Util.alpha(root.textColor, navMouse.containsMouse ? 0.08 : 0)
                 Behavior on color { enabled: root.motion; ColorAnimation { duration: Style.duration(120) } }
-                activeFocusOnTab: selected || (root.searching && modelData === root.section)
+                activeFocusOnTab: (root.parentSection || root.section) === modelData
                 Keys.onUpPressed: nav.go(-1)
                 Keys.onDownPressed: nav.go(1)
                 Keys.onSpacePressed: root.navigate(modelData)

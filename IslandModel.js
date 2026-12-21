@@ -115,8 +115,13 @@ function parseWeather(raw, lang, imperial) {
 // One shell for every zone: `TZ=zone date` prints its abbreviation and UTC
 // offset, the same probe Omarchy's elsewhen uses. Times are then worked out
 // here from the offset, so the probe only runs now and then (for DST).
-function zoneProbeCommand(zones) {
-  return ["bash", "-c", 'for z in "$@"; do TZ="$z" date "+$z|%Z|%z"; done', "bash"].concat(zones)
+function zoneProbeCommand(zones, nowMs) {
+  const secs = Math.floor((nowMs === undefined ? Date.now() : nowMs) / 1000)
+  // Probe once for the current instant and nearby transitions rather than
+  // launching a process on each drag of the World clock.
+  return ["bash", "-c", 'at=$1; shift; for z in "$@"; do TZ="$z" date -d "@$at" "+$z|%Z|%z"; done; '
+    + 'if command -v zdump >/dev/null; then LC_ALL=C zdump -V -t "$((at-172800)),$((at+172800))" -- "$@"; fi',
+    "bash", String(secs)].concat(zones)
 }
 
 // Refresh after a zone change, a wall-clock rewind, or thirty minutes.
@@ -136,6 +141,17 @@ function parseZoneProbe(text) {
     var minutes = parseInt(m[2], 10) * 60 + parseInt(m[3], 10)
     map[f[0].trim()] = { abbr: f[1].trim(), offset: m[1] === "-" ? -minutes : minutes }
   }
+  const months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")
+  for (const line of lines) {
+    const t = /^(\S+)\s+\w{3}\s+(\w{3})\s+(\d{1,2})\s+(\d\d):(\d\d):(\d\d)\s+(\d{4})\s+UT\s+=\s+.+\s(\S+) isdst=\d gmtoff=(-?\d+)$/.exec(line)
+    if (!t || !Object.prototype.hasOwnProperty.call(map, t[1])) continue
+    const month = months.indexOf(t[2])
+    if (month < 0) continue
+    const zone = map[t[1]]
+    if (!zone.transitions) zone.transitions = []
+    zone.transitions.push({ at: Date.UTC(+t[7], month, +t[3], +t[4], +t[5], +t[6]),
+      abbr: t[8], offset: +t[9] / 60 })
+  }
   return map
 }
 
@@ -146,6 +162,14 @@ function pad2(n) { return (n < 10 ? "0" : "") + n }
 function worldRow(city, probe, nowMs, hour24) {
   var p = probe ? probe[city.zone] : null
   if (!p) return null
+  if (p.transitions?.length) {
+    const observations = p.transitions
+    p = observations[0]
+    for (const observation of observations) {
+      if (observation.at > nowMs) break
+      p = observation
+    }
+  }
   var there = new Date(Number(nowMs) + p.offset * 60000)
   var here = new Date(Number(nowMs))
   var hour = there.getUTCHours(), minute = there.getUTCMinutes()

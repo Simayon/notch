@@ -181,7 +181,7 @@ PanelWindow {
   }
   function lyricsDropletBox(w, h) {
     const box = atCorner(w, h, lyricsInset)
-    if (lyricsPushActive) {
+    if (pushLyrics && corner && lyricsBody) {
       box.y = IslandGeometry.lyricsPushedDropletY(lyricsUsableTop, lyricsUsableBottom,
         lyricsPushY, body.height, lyricsPushGap, h)
       return box
@@ -348,7 +348,7 @@ PanelWindow {
   onLyricsSurfaceChanged: if (lyricsSurface) lyricsOrigin = true
   readonly property real playerWidth: Math.min(openWidth, Math.max(Style.space(246), lyricsHoverWidth))
   readonly property bool keepLyricsPlayer: lyricsPlayerVisible
-    || (morph && mode === "closed" && lyricsOrigin && body.resizing && !!island.hasMedia)
+    || (morph && mode === "closed" && lyricsOrigin && body.resizing && !!lyricsPlayerLoader.item && island.hasMedia)
   readonly property bool lyricStrip: hasStrip && lyricsSurface
   readonly property bool lyricsPushActive: pushLyrics && corner && lyricsSurface
   readonly property bool lyricsPushExclusive: lyricsPushActive && lyricsExpanded
@@ -876,7 +876,7 @@ PanelWindow {
     label: visible ? win.island.tr("agentWaiting", displayName) : ""
     styleChoice: win.island.cfg.agentHatStyle ?? "agent"
     levitating: true
-    animate: win.morph
+    animate: win.morph && !theme.refractiveBackdrop
     muted: win.island.cueQuiet
     Behavior on opacity { enabled: win.morph; NumberAnimation { duration: Style.duration(150) } }
   }
