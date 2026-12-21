@@ -47,6 +47,10 @@ In **Settings → Layout**, preview **Clock Notch** and **Corner Pill**, then se
 
 **Default glance** chooses what the Rings face shows between alerts. Turn on **Features → Focus → Timer and music ring** to show song and timer cues in Rings; turning it off leaves unread counts and alerts visible. **Now Playing style** previews Album Sleeve and Compact without controlling playback. Turn off **Now playing** in **Features → Music & Lyrics** to hide media and lyrics across Notch without stopping playback. In the **Focus** panel, drag or scroll the ruler to choose the duration.
 
+The main panel opens from the clock. The notification panel opened from the corner pill grows from that corner and keeps its notification content through the closing animation.
+
+Notch’s World tab uses the installed Omarchy Elsewhen hero, daylight strips, and interactive globe when available (Elsewhen by Jason Fried, MIT). City and time settings still come from Notch or the existing Elsewhen bar widget. Older Omarchy builds use Notch’s own clock cards; no companion plugin is required.
+
 ## Download notifications
 
 Apps can update one desktop notification with the same ID and an integer `value` hint from 0 to 100. For recognized downloads, Notch fills the meter and then replaces it with a completion notice. An explicit cancellation replaces the meter with a cancellation notice. Closing a notification alone does not imply cancellation. Separate result IDs require a unique matching sender and filename. Status detection currently recognizes English wording.
@@ -113,7 +117,8 @@ and agenda entries in memory. It requires the updated Notch notification service
 to be active and does not replace either personal data file. Use a clear workspace
 and review the resulting full-screen media before sharing it.
 
-Notch’s World tab uses the installed Omarchy Elsewhen hero, daylight strips, and
-interactive globe when available (Elsewhen by Jason Fried, MIT). City and time
-settings still come from Notch or the existing Elsewhen bar widget. Older Omarchy
-builds fall back to Notch’s clock cards; no companion plugin is required.
+## Development checks
+
+Run `bash scripts/check.sh` from a checkout with Node.js and the Qt 6 tools (`qmltestrunner` and `qmlcachegen`). Use `QMLTESTRUNNER` and `QMLCACHEGEN` to override their paths. This runs the JavaScript and offscreen QML suites, compiles the runtime QML, checks shell syntax, and validates the plugin when Omarchy is available. The offscreen tests use small shell stand-ins; they do not exercise compositor blur or hardware.
+
+For a live smoke test on Omarchy, hover the clock, open Notifications from the corner pill, and dismiss both. Check that the clock and corner each keep their own animation origin.

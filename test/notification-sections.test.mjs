@@ -37,3 +37,19 @@ test("archived cards still honor transient and history retention rules", () => {
   ], true)
   assert.deepEqual(Array.from(notes.prune(rows, 10, now), row => row.key), ["normal"])
 })
+
+
+test("splitting Active and History preserves original rows and order", () => {
+  const a = { key: "a", live: true }
+  const b = { key: "b", live: false }
+  const c = { key: "c", live: true }
+  const d = { key: "d" }
+  const rows = [a, b, c, d]
+  const sections = notes.inboxSections(rows)
+  assert.deepEqual(Array.from(sections.live), [a, c])
+  assert.deepEqual(Array.from(sections.history), [b, d])
+  assert.equal(sections.live[0], a)
+  assert.equal(sections.history[1], d)
+  assert.deepEqual(rows, [a, b, c, d])
+  assert.equal(notes.inboxSections([]).live.length, 0)
+})

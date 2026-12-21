@@ -393,12 +393,16 @@ function activeDownloadCount(rows) {
 function matchingDownload(rows, result) {
   var name = oneLine(result.body)
   if (!name || !result.app || !/\.[a-z0-9]{1,12}$/i.test(name)) return ""
-  var matches = rows.filter(function(r) {
-    return r.key !== result.key && r.app === result.app && r.desktopEntry === result.desktopEntry
-      && (r.hasProgress || (r.outcome && result.time - r.time < 5000)) && /download/i.test(r.summary)
-      && oneLine(r.body) === name
-  })
-  return matches.length === 1 ? matches[0].key : ""
+  var match = null
+  for (var i = 0; i < rows.length; i++) {
+    var row = rows[i]
+    if (row.key === result.key || row.app !== result.app || row.desktopEntry !== result.desktopEntry
+      || !(row.hasProgress || (row.outcome && result.time - row.time < 5000))
+      || !/download/i.test(row.summary) || oneLine(row.body) !== name) continue
+    if (match) return ""
+    match = row
+  }
+  return match ? match.key : ""
 }
 
 // The same row after the notification changed in place (replaces_id).
@@ -429,6 +433,16 @@ function bypassesQuiet(row) {
 }
 
 function appLabel(row) { return row && row.app ? row.app : "" }
+
+function inboxSections(rows) {
+  var live = [], history = []
+  for (var i = 0; i < rows.length; i++) {
+    var row = rows[i]
+    if (row.live) live.push(row)
+    else history.push(row)
+  }
+  return { live: live, history: history }
+}
 
 // Newest first in, groups out in the order their newest row arrived. A
 // browser's rows are grouped per site, Omarchy's toasts stand alone.

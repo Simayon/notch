@@ -28,8 +28,9 @@ Item {
   property int seed: 0
   // Every row, newest first: live ones and the closed ones kept as history.
   property var rows: []
-  readonly property var liveRows: rows.filter(function(r) { return r.live })
-  readonly property var historyRows: rows.filter(function(r) { return !r.live })
+  readonly property var inbox: NM.inboxSections(rows)
+  readonly property var liveRows: inbox.live
+  readonly property var historyRows: inbox.history
   readonly property int liveCount: liveRows.length
   readonly property int activeDownloads: NM.activeDownloadCount(rows)
   readonly property int unread: rows.reduce(function(n, r) { return n + (r.read ? 0 : 1) }, 0)

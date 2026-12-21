@@ -33,6 +33,14 @@ test('a distinct result ID only matches one sender and filename', () => {
   assert.equal(model.matchingDownload([row(25)], {...result, body:''}), '')
 })
 
+test('an ambiguous completion stops looking once a second match exists', () => {
+  const result = {...row(undefined, 'Download complete'), key: 'b'}
+  const seen = []
+  const candidate = key => ({...row(25), key, get body() { seen.push(key); return 'archive.zip' }})
+  assert.equal(model.matchingDownload([candidate('a'), candidate('c'), candidate('d')], result), '')
+  assert.deepEqual(seen, ['a', 'c'])
+})
+
 test('closing during the final meter hold retains a verified completion', () => {
   const final = row(100)
   const fromHold = model.closingDownload(final, final, null)
