@@ -26,6 +26,9 @@ function look(setting, mode, barHidden, isBusy, hasBattery, hasIcon) {
   return setting
 }
 
+// A detached panel doesn't replace the top clock's resting notch.
+function clockIdleMode(mode, detached) { return detached ? "closed" : mode }
+
 // 0..1 along the local hour; (minute + 0.5) / 60 so minute 0 is not exactly 0.
 function fractionOfMinute(minute) {
   var m = Number(minute)

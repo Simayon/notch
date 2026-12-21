@@ -41,6 +41,7 @@ PanelWindow {
       viewport: {width: width, height: height},
       cornerBounds: {x: lyricPill.x, y: lyricPill.y, width: lyricPill.width, height: lyricPill.height},
       bodyAnchor: lyricsSurface ? "lyrics" : cornerBody ? "corner" : "clock",
+      cornerReturning: cornerReturning, clockNotchVisible: notchShown,
       lyricsExpanded: lyricsExpanded, lyricsPlayer: lyricsPlayerVisible,
       lyricsStacked: stackedLyrics, lyricsRail: lyricsRail,
       lyricsPushActive: lyricsPushActive, lyricsPushY: lyricsPushY,
@@ -130,8 +131,11 @@ PanelWindow {
   readonly property bool cornerBottom: fixedCorner ? selectedCorner.startsWith("bottom-") : edge === "bottom"
   readonly property bool cornerLeft: fixedCorner && selectedCorner.endsWith("-left")
   // Fixed placement is for the corner widget, not the main clock panel.
-  readonly property bool cornerBody: !lyricsSurface && (IslandGeometry.panelAtCorner(corner, fixedCorner, mode, island.openAnchor)
-    || (corner && mode === "closed" && cornerPanelSeed !== null && body.width > 0.5 && body.height > 0.5))
+  readonly property bool cornerBody: !lyricsSurface && (cornerReturning
+    || IslandGeometry.panelAtCorner(corner, fixedCorner, mode, island.openAnchor))
+  // A queued lyric glance must not steal the panel's origin mid-collapse.
+  readonly property bool cornerReturning: corner && !expanded && morph
+    && cornerPanelSeed !== null && body.width > 0.5 && body.height > 0.5
   readonly property bool bodyVertical: vertical && !cornerBody && !lyricsSurface
   readonly property bool bodyBottom: lyricsSurface && corner ? (!pushLyrics && (stackedLyrics ? !cornerBottom : cornerBottom))
     : cornerBody ? cornerBottom : edge === "bottom"
@@ -277,7 +281,7 @@ PanelWindow {
   Connections {
     target: win.island
     function onOpenAnchorChanged() {
-      if (win.island.openAnchor !== "corner" && win.expanded) win.cornerPanelSeed = null
+      if (win.island.openAnchor !== "corner" && win.island.panelScreen === win.screenName) win.cornerPanelSeed = null
     }
     function onCornerPanelRequested(screen) {
       if (screen !== win.screenName || !win.cornerShow || !lyricPill.visible) return
@@ -318,7 +322,7 @@ PanelWindow {
   readonly property bool cornerBattery: !expanded && droplet && statusLoader.implicitWidth > 0
     && (island.centerCueKind === "batteryCritical" || island.centerCueKind === "batteryLow")
     && !lyricPill.hoverHold && !cornerVolumeOpen
-  readonly property bool peeking: !expanded && island.peeking && !cornerBattery && (!inFullscreen
+  readonly property bool peeking: !expanded && !cornerReturning && island.peeking && !cornerBattery && (!inFullscreen
     || (island.cfg.statusFullscreen === "critical" && urgentPeek))
   readonly property bool hasStrip: island.cfg.statusStrip
     && (!vertical || fixedCorner) && !island.barHidden && !inFullscreen
@@ -380,7 +384,8 @@ PanelWindow {
   // Closed island: a sliver of the bar under the clock (the notch), and with
   // idleNotch "hour", "day" or "battery" a thin thread that fills with it, and
   // "icon" a small icon (a plain notch when it can't be drawn).
-  readonly property string idleLook: cornerBody || cornerGlanceShown || compact || inFullscreen ? "none" : IslandIdle.look(island.idleNotch, mode, island.barHidden, island.idleBusy,
+  readonly property string clockIdleMode: IslandIdle.clockIdleMode(mode, lyricsSurface || cornerBody)
+  readonly property string idleLook: cornerGlanceShown || compact || inFullscreen ? "none" : IslandIdle.look(island.idleNotch, clockIdleMode, island.barHidden, island.idleBusy,
     island.hasBattery, island.iconAvailable && !notchIcon.failed)
   readonly property bool notchShown: idleLook !== "none"
   onIconLookChanged: if (!iconLook) notchIcon.reset()
@@ -727,7 +732,7 @@ PanelWindow {
 
     Rectangle {
       anchors.fill: parent
-      visible: win.island.cfg.floating && !win.cornerGlanceShown && !win.cornerBody
+      visible: win.island.cfg.floating && !win.cornerGlanceShown
       radius: Math.min(width / 2, height / 2, win.radius)
       color: win.surface
       border.color: win.shellStroke

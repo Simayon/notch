@@ -151,3 +151,13 @@ test("corner panel grows inwards from the actual pill in all four corners", () =
     }
   }
 })
+
+test("detached lyrics and corner panels keep the top clock notch visible", () => {
+  const idle = load("IslandIdle.js")
+  for (const mode of ["open", "peek"]) {
+    assert.equal(idle.look("notch", idle.clockIdleMode(mode, true), false, false, false, false), "notch")
+    assert.equal(idle.look("notch", idle.clockIdleMode(mode, false), false, false, false, false), "none")
+    assert.equal(idle.look("off", idle.clockIdleMode(mode, true), false, false, false, false), "none")
+    assert.equal(idle.look("notch", idle.clockIdleMode(mode, true), true, false, false, false), "none")
+  }
+})
