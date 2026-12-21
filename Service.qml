@@ -170,7 +170,7 @@ Item {
     onTriggered: root.stopKeyboard(true)
   }
   function startKeyboard() {
-    if (!notify || notify.rows.length === 0) return false
+    if (captureDemo || !notify || notify.rows.length === 0) return false
     showPage("notifications")
     pinned = true
     keyboardMode = true
@@ -885,7 +885,7 @@ Item {
   }
   // Focus work, including a paused focus phase, is quiet time. Breaks remain
   // interruptible unless Do Not Disturb is also enabled.
-  readonly property bool cueQuiet: doNotDisturb || (timerActive && timerPhase === "focus")
+  readonly property bool cueQuiet: captureDemo || doNotDisturb || (timerActive && timerPhase === "focus")
   onCueQuietChanged: {
     if (!cueQuiet || !cueState.active || CuePolicy.allowedWhileQuiet(cueState.active.kind)) return
     dismissCue()
@@ -1198,7 +1198,7 @@ Item {
   function removeEvent(id) {
     saveEvents(localEvents.filter(function(e) { return e.id !== id }))
   }
-  function eventsOn(iso) { return AgendaModel.eventsOn(allEvents, iso) }
+  function eventsOn(iso) { return AgendaModel.eventsOn(displayEvents, iso) }
 
   // Hands an event of today to Omarchy's reminders, reminderLead minutes
   // before it. False when that moment has already passed.
@@ -1291,8 +1291,7 @@ Item {
     onTriggered: root.refreshExternal()
   }
 
-  // Calendars: the sources go to the loader as arguments (never through a
-  // shell), and its output, calendars plus zone offsets, to IcsModel.
+  // The loader frames local timezone metadata separately from calendar input.
   readonly property var icsSourceList: String(cfg.icsSources || "").split(",")
     .map(function(s) { return s.trim() }).filter(function(s) { return s !== "" })
   function refreshIcs() {
@@ -1322,8 +1321,10 @@ Item {
     property string sourceKey: ""
     stdout: StdioCollector { id: icsOutput; waitForEnd: true }
     onExited: code => {
-      if (code === 0 && sourceKey === root.icsKey)
-        root.icsEvents = IcsModel.parse(icsOutput.text, { now: new Date() })
+      if (code === 0 && sourceKey === root.icsKey) {
+        var events = IcsModel.parseFetch(icsOutput.text, { now: new Date() })
+        if (events !== null) root.icsEvents = events
+      }
       if (again) { again = false; Qt.callLater(root.refreshIcs) }
     }
   }
@@ -1405,8 +1406,45 @@ Item {
   readonly property bool notificationsLive: notificationsEnabled && omarchyNotificationsDisabled && !notifyFailed
   readonly property bool notificationsStandby: notificationsEnabled && !omarchyNotificationsDisabled
   readonly property var notify: notifyLoader.item
-  readonly property int unread: notify ? notify.unread : 0
-  readonly property int activeDownloads: notify ? notify.activeDownloads : 0
+  readonly property int unread: captureDemo ? 2 : (notify ? notify.unread : 0)
+  readonly property int activeDownloads: !captureDemo && notify ? notify.activeDownloads : 0
+
+  // Capture changes presentation only. The live notification server, history,
+  // and reminder scheduler keep their real data and their usual file paths.
+  property string captureToken: ""
+  readonly property bool captureDemo: captureToken !== ""
+  property var captureRows: []
+  readonly property var displayEvents: captureDemo ? captureEvents : allEvents
+  property var captureEvents: []
+  Timer { id: captureExpiry; interval: 5 * 60 * 1000; onTriggered: root.stopCaptureDemo() }
+  function startCaptureDemo(token) {
+    if (!notify?.bound || captureDemo || !/^capture-[A-Za-z0-9]{8,32}$/.test(token)) return false
+    stopKeyboard(false)
+    dismissCue()
+    var now = Date.now()
+    captureRows = NM.parseStore(JSON.stringify({ rows: [
+      { app: "Messages", appIcon: "internet-chat", summary: "Sam", body: "Lunch at 1? The new place on 5th.", time: now - 120000 },
+      { app: "Mail", appIcon: "mail-unread", summary: "Weekly report", body: "The draft is ready for review.", time: now - 840000 },
+      { app: "Calendar", appIcon: "x-office-calendar", summary: "Design review", body: "Starts in 15 minutes", time: now - 2460000, read: true },
+      { app: "Updates", appIcon: "system-software-update", summary: "Updates available", body: "12 packages can be updated.", time: now - 5700000, read: true }
+    ] }), 0)
+    var day = new Date()
+    captureEvents = AgendaModel.cleanAll([
+      { id: "demo1", date: AgendaModel.isoDate(day), time: "16:30", title: "Design review", repeat: "none" },
+      { id: "demo2", date: AgendaModel.isoDate(day), time: "09:00", title: "Team sync", repeat: "weekly" },
+      { id: "demo3", date: AgendaModel.isoDate(day), time: "13:00", title: "Lunch with Sam", repeat: "none" }
+    ])
+    captureToken = token
+    captureExpiry.restart()
+    return true
+  }
+  function stopCaptureDemo() {
+    closePanel()
+    captureToken = ""
+    captureRows = []
+    captureEvents = []
+    captureExpiry.stop()
+  }
 
   // ------------------------------------------------------------- privacy
 
@@ -1987,10 +2025,11 @@ Item {
   // All transient UI is owned by one record; 0 stays until its owner closes it.
   property int actionHovers: 0
   function offerCue(channel, reason, ms, eventId, payload) {
+    if (captureDemo && (reason === "notification" || reason === "downloadComplete")) return false
     var offer = CuePolicy.offer(cueState, {
       channel: channel, reason: reason || "", kind: CuePolicy.kindForReason(reason, payload),
       id: eventId || "", payload: payload ?? null,
-      duration: ms === undefined ? peekDuration : ms, quiet: cueQuiet
+      duration: ms === undefined ? peekDuration : ms, quiet: cueQuiet && !(captureDemo && reason === "ipc")
     }, Date.now())
     var shown = offer.result === "accepted" || offer.result === "refreshed"
     if (shown && channel === "peek" && !peeking) refreshAnchors()
@@ -2069,6 +2108,14 @@ Item {
       return JSON.stringify({ volume: root.levels.volume, brightness: root.levels.brightness })
     }
     function ping(): string { return "ok" }
+    function captureStart(token: string): string { return root.startCaptureDemo(token) ? token : "unavailable" }
+    function captureStatus(): string { return root.notify?.bound ? root.captureToken || "off" : "off" }
+    function captureStop(token: string): string {
+      if (!root.captureDemo || root.captureToken !== token) return "off"
+      root.stopCaptureDemo()
+      return "ok"
+    }
+
     function focusLayout(): string {
       return JSON.stringify({ source: String(Qt.resolvedUrl("Service.qml")),
         revision: "focus-hardware-feedback-1", liquidBackend: root.liquidBackend,

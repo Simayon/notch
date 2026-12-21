@@ -3,8 +3,8 @@
 #   ics-fetch.sh SOURCE...
 # Each SOURCE is a folder (searched for *.ics, as vdirsyncer leaves them), an
 # .ics file, or an https:// (or webcal://) link such as the private iCal
-# address of a Google, Outlook or iCloud calendar. After the calendars come
-# "X-ISLAND-TZ2:<zone>;<initial offset>;<transition>..." lines from tzdata.
+# address of a Google, Outlook or iCloud calendar. The output starts with a
+# loader-only timezone header, then a blank line and the untrusted calendars.
 # A failed source fails the refresh so the caller keeps its previous events.
 #
 # Links are fetched over HTTPS only, sizes are capped, and nothing about a
@@ -83,12 +83,11 @@ for src in "$@"; do
   esac
 done
 
-head -c "$max_total" -- "$tmp" || exit 1
-printf '\n'
+printf 'ISLAND-ICS-1\n'
 
 # The parser uses a ±1-year event window. Include a wider range so it has
 # the correct starting offset even near New Year's Day.
-year=$(date +%Y 2>/dev/null) || exit 0
+year=$(date +%Y 2>/dev/null) || exit 1
 grep -aoE 'TZID="?[A-Za-z_][A-Za-z0-9_.+-]*(/[A-Za-z0-9_.+-]+)*' -- "$tmp" | sed 's/^TZID="\{0,1\}//' | sort -u | head -n 40 \
   | while IFS= read -r zone; do
       [ -f "/usr/share/zoneinfo/$zone" ] || continue
@@ -97,4 +96,5 @@ grep -aoE 'TZID="?[A-Za-z_][A-Za-z0-9_.+-]*(/[A-Za-z0-9_.+-]+)*' -- "$tmp" | sed
         | awk -F '\t' '$1 == "-" { printf ";%s", $3 } $1 ~ /^[0-9][0-9][0-9][0-9]-/ { printf ";%s,%s,%s", $1, $2, $3 }')
       [ -n "$offsets" ] && printf 'X-ISLAND-TZ2:%s%s\n' "$zone" "$offsets"
     done
-exit 0
+printf '\n'
+head -c "$max_total" -- "$tmp"

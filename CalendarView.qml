@@ -22,7 +22,7 @@ Column {
   readonly property int firstDow: island.cfg.weekStart !== null ? island.cfg.weekStart
     : (locale.firstDayOfWeek === 0 ? 7 : locale.firstDayOfWeek)
   readonly property string selected: island.calendarDay !== "" ? island.calendarDay : AgendaModel.isoDate(today)
-  readonly property var dots: AgendaModel.dotsForGrid(island.allEvents, year, month, firstDow)
+  readonly property var dots: AgendaModel.dotsForGrid(island.displayEvents, year, month, firstDow)
 
   function pick(iso) {
     island.calendarDay = iso

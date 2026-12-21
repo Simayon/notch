@@ -12,9 +12,10 @@ Column {
   required property var island
   required property real viewportHeight
   readonly property var notify: island.notify
-  readonly property var live: notify ? notify.liveRows : []
-  readonly property var earlier: notify ? notify.historyRows : []
-  readonly property var groups: NM.groupByApp(notify ? notify.rows : [])
+  enabled: !island.captureDemo
+  readonly property var live: !island.captureDemo && notify ? notify.liveRows : []
+  readonly property var earlier: island.captureDemo ? island.captureRows : (notify ? notify.historyRows : [])
+  readonly property var groups: NM.groupByApp(island.captureDemo ? earlier : (notify ? notify.rows : []))
   readonly property color textColor: palette.windowText
   readonly property color dimColor: Util.alpha(palette.windowText, 0.72)
   // Groups folded by hand; big groups start folded.

@@ -107,3 +107,8 @@ rm -f ~/.local/share/applications/island-settings.desktop
 ```
 
 **Corner Wi-Fi:** Notch opens Omarchy’s own Wi-Fi panel. If Network is not already on your bar, keep it in the tray with `omarchy bar put omarchy.network --section tray`.
+
+For documentation captures, `scripts/capture-docs.sh` uses synthetic notifications
+and agenda entries in memory. It requires the updated Notch notification service
+to be active and does not replace either personal data file. Use a clear workspace
+and review the resulting full-screen media before sharing it.

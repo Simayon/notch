@@ -14,7 +14,7 @@ Column {
 
   readonly property color textColor: palette.windowText
   readonly property color dimColor: Util.alpha(palette.windowText, 0.72)
-  readonly property var events: AgendaModel.nextEvents(island.allEvents, new Date(now), 7, 3)
+  readonly property var events: AgendaModel.nextEvents(island.displayEvents, new Date(now), 7, 3)
   readonly property string today: AgendaModel.isoDate(new Date(now))
   readonly property string tomorrow: AgendaModel.isoDate(new Date(new Date(now).getFullYear(),
     new Date(now).getMonth(), new Date(now).getDate() + 1))

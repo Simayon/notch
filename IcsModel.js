@@ -16,6 +16,15 @@
 
 var MAX_EVENTS = 2000
 var MAX_ITER = 20000
+var MAX_INPUT = 24 * 1024 * 1024
+var MAX_HEADER = 32 * 1024
+var MAX_PROBE_ZONES = 40
+var MAX_TRANSITIONS = 32
+var MAX_LINES = 250000
+var MAX_COMPONENTS = 20000
+var MAX_PROPERTY = 16384
+var MAX_EXCEPTION_DATES = 512
+var MAX_EXPANSION = 100000
 var MAX_SPAN_DAYS = 31
 var DAY_MS = 86400000
 var WEEKDAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"]
@@ -39,7 +48,7 @@ function parseLine(line) {
   }
   if (colon < 1) return null
   var head = line.slice(0, colon).split(";")
-  var params = {}
+  var params = Object.create(null)
   for (var k = 1; k < head.length; k++) {
     var eq = head[k].indexOf("=")
     if (eq > 0) params[head[k].slice(0, eq).toUpperCase()] = head[k].slice(eq + 1).replace(/^"|"$/g, "")
@@ -58,7 +67,7 @@ function parseStamp(value, params) {
   var m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/.exec(String(value || "").trim())
   if (!m) return null
   var st = { y: +m[1], m: +m[2], d: +m[3], h: 0, mi: 0, allDay: m[4] === undefined, utc: m[7] === "Z",
-    tzid: params && params.TZID ? params.TZID : "" }
+    tzid: params && params.TZID ? params.TZID.slice(0, 128) : "" }
   if (params && params.VALUE === "DATE") st.allDay = true
   if (!st.allDay) { st.h = +m[4]; st.mi = +m[5] }
   if (st.m < 1 || st.m > 12 || st.d < 1 || st.d > 31 || st.h > 23 || st.mi > 59) return null
@@ -68,7 +77,7 @@ function parseStamp(value, params) {
 function stampsOf(prop) {
   var out = []
   if (!prop) return out
-  var parts = prop.value.split(",")
+  var parts = prop.value.split(",", MAX_EXCEPTION_DATES)
   for (var i = 0; i < parts.length; i++) {
     var st = parseStamp(parts[i], prop.params)
     if (st) out.push(st)
@@ -81,10 +90,12 @@ function stampsOf(prop) {
 // X-ISLAND-TZ2:<zone>;offset;<date>,<local-time-after>,<offset>;…
 function parseProbes(text) {
   var map = Object.create(null)
-  var re = /^X-ISLAND-TZ2:([^;\n]+);([+\-0-9;,:]+)$/gm
-  var m
-  while ((m = re.exec(text)) !== null) {
-    var parts = m[2].split(";")
+  var re = /^X-ISLAND-TZ2:([A-Za-z_][A-Za-z0-9_./+-]{0,127});([+\-0-9;,:]+)$/gm
+  var m, zones = 0
+  while (zones < MAX_PROBE_ZONES && (m = re.exec(text)) !== null) {
+    zones++
+    var parts = m[2].split(";", MAX_TRANSITIONS + 2)
+    if (parts.length > MAX_TRANSITIONS + 1) continue
     var initial = probeOffset(parts[0])
     if (initial === null) continue
     var prior = initial, steps = []
@@ -184,11 +195,16 @@ function instantOf(st, h, mi, zones) {
 // ---------------------------------------------------------------- rules
 
 function parseRule(value) {
-  var rule = {}
-  var parts = String(value || "").split(";")
+  var rule = Object.create(null)
+  var parts = String(value || "").split(";", 17)
+  if (parts.length > 16) return null
   for (var i = 0; i < parts.length; i++) {
     var eq = parts[i].indexOf("=")
-    if (eq > 0) rule[parts[i].slice(0, eq).toUpperCase()] = parts[i].slice(eq + 1).toUpperCase()
+    if (eq > 0) {
+      var val = parts[i].slice(eq + 1).toUpperCase()
+      if (val.length > 256 || val.split(",", 65).length > 64) return null
+      rule[parts[i].slice(0, eq).toUpperCase()] = val
+    }
   }
   return rule
 }
@@ -259,7 +275,7 @@ function daysInMonthFor(rule, y, m, startDay) {
 
 // The wall-clock dates ({y, m, d}) a rule gives from st, in order, until
 // `limitWall` (a UTC-based wall time), `until` or COUNT.
-function expandDates(st, rule, fromWall, limitWall, untilFn) {
+function expandDates(st, rule, fromWall, limitWall, untilFn, budget) {
   var out = []
   var interval = Math.max(1, parseInt(rule.INTERVAL, 10) || 1)
   var count = parseInt(rule.COUNT, 10)
@@ -268,10 +284,11 @@ function expandDates(st, rule, fromWall, limitWall, untilFn) {
   var seen = 0
   function push(y, m, d) {
     var w = Date.UTC(y, m - 1, d)
+    if (--budget.left < 0) return false
     if (w < startWall) return true
     if (w > limitWall || untilFn({ y: y, m: m, d: d })) return false
     seen++
-    out.push({ y: y, m: m, d: d })
+    if (w >= fromWall) out.push({ y: y, m: m, d: d })
     return seen < count
   }
   var months = intList(rule.BYMONTH).filter(function(n) { return n >= 1 && n <= 12 })
@@ -289,6 +306,7 @@ function expandDates(st, rule, fromWall, limitWall, untilFn) {
     k0 = Math.max(0, Math.floor((fromWall - startWall) / period) - 1)
   }
   for (var k = k0; k < k0 + MAX_ITER; k++) {
+    if (--budget.left < 0) return []
     var go = true
     if (rule.FREQ === "DAILY") {
       var dd = new Date(startWall + k * interval * DAY_MS)
@@ -339,56 +357,72 @@ function hash(s) {
   return h.toString(36)
 }
 
-// Calendar text (one or more VCALENDARs, plus the loader's zone lines) →
+// Only the helper controls the first block; never scan the calendar for probes.
+function parseFetch(output, opts) {
+  var magic = "ISLAND-ICS-1\n"
+  if (typeof output !== "string" || output.indexOf(magic) !== 0) return null
+  var end = output.slice(0, MAX_HEADER).indexOf("\n\n")
+  if (end < 0) return null
+  return parse(output.slice(end + 2), opts, output.slice(magic.length, end))
+}
+
+// Calendar text (one or more VCALENDARs) →
 // agenda events between `from` and `to` (Dates; default: a year either side
 // of now), at most `limit` (the ones closest to now when there are more).
-function parse(text, opts) {
+function parse(text, opts, localProbes) {
   opts = opts || {}
   var now = opts.now ? new Date(opts.now) : new Date()
   var from = opts.from ? new Date(opts.from).getTime() : now.getTime() - 366 * DAY_MS
   var to = opts.to ? new Date(opts.to).getTime() : now.getTime() + 366 * DAY_MS
   var limit = opts.limit || MAX_EVENTS
+  if (String(text || "").length > MAX_INPUT || String(localProbes || "").length > MAX_HEADER) return null
   var src = unfold(text)
-  var zones = { probes: parseProbes(src), vtimezones: {} }
+  var zones = { probes: parseProbes(localProbes || ""), vtimezones: Object.create(null) }
+  var budget = { left: MAX_EXPANSION }
   var vevents = []
   try {
-    var lines = src.split("\n")
     var stack = []
     var ev = null, tz = null, tzPart = null
-    for (var i = 0; i < lines.length; i++) {
-      var line = lines[i]
-      if (line === "") continue
+    for (var pos = 0, lineCount = 0; pos < src.length;) {
+      if (++lineCount > MAX_LINES) return null
+      var end = src.indexOf("\n", pos)
+      if (end < 0) end = src.length
+      var start = pos
+      pos = end + 1
+      if (end === start || end - start > MAX_PROPERTY) continue
+      var line = src.slice(start, end)
       var p = parseLine(line)
       if (!p) continue
       if (p.name === "BEGIN") {
         var comp = p.value.trim().toUpperCase()
+        if (stack.length >= 16) return null
         stack.push(comp)
         if (comp === "VEVENT" && stack.length >= 2) ev = { exdates: [], rdates: [] }
-        else if (comp === "VTIMEZONE") tz = { id: "", parts: [] }
+        else if (comp === "VTIMEZONE") tz = { id: "", parts: [], tooMany: false }
         else if (tz && (comp === "STANDARD" || comp === "DAYLIGHT")) tzPart = { start: null, from: null, to: null, rrule: null }
         continue
       }
       if (p.name === "END") {
         var done = stack.pop()
-        if (done === "VEVENT" && ev) { vevents.push(ev); ev = null }
-        else if (done === "VTIMEZONE" && tz) { if (tz.id && !zones.vtimezones[tz.id]) zones.vtimezones[tz.id] = tz.parts; tz = null }
-        else if ((done === "STANDARD" || done === "DAYLIGHT") && tz && tzPart) { tz.parts.push(tzPart); tzPart = null }
+        if (done === "VEVENT" && ev) { if (vevents.length >= MAX_COMPONENTS) return null; vevents.push(ev); ev = null }
+        else if (done === "VTIMEZONE" && tz) { if (tz.id && !tz.tooMany && !zones.vtimezones[tz.id]) zones.vtimezones[tz.id] = tz.parts; tz = null }
+        else if ((done === "STANDARD" || done === "DAYLIGHT") && tz && tzPart) { if (tz.parts.length < MAX_TRANSITIONS) tz.parts.push(tzPart); else tz.tooMany = true; tzPart = null }
         continue
       }
       var top = stack[stack.length - 1]
       if (ev && top === "VEVENT") {
-        if (p.name === "UID") ev.uid = p.value.trim()
-        else if (p.name === "SUMMARY") ev.summary = unescapeText(p.value)
+        if (p.name === "UID") ev.uid = p.value.trim().slice(0, 512)
+        else if (p.name === "SUMMARY") ev.summary = unescapeText(p.value).slice(0, 512)
         else if (p.name === "DTSTART") ev.start = parseStamp(p.value, p.params)
         else if (p.name === "DTEND") ev.end = parseStamp(p.value, p.params)
         else if (p.name === "DURATION") ev.duration = p.value.trim()
         else if (p.name === "STATUS") ev.status = p.value.trim().toUpperCase()
         else if (p.name === "RRULE") ev.rrule = parseRule(p.value)
-        else if (p.name === "EXDATE") ev.exdates = ev.exdates.concat(stampsOf(p))
-        else if (p.name === "RDATE" && p.params.VALUE !== "PERIOD") ev.rdates = ev.rdates.concat(stampsOf(p))
+        else if (p.name === "EXDATE") ev.exdates = ev.exdates.length < MAX_EXCEPTION_DATES ? ev.exdates.concat(stampsOf(p)).slice(0, MAX_EXCEPTION_DATES) : ev.exdates
+        else if (p.name === "RDATE" && p.params.VALUE !== "PERIOD") ev.rdates = ev.rdates.length < MAX_EXCEPTION_DATES ? ev.rdates.concat(stampsOf(p)).slice(0, MAX_EXCEPTION_DATES) : ev.rdates
         else if (p.name === "RECURRENCE-ID") ev.recurrenceId = parseStamp(p.value, p.params)
       } else if (tz && top === "VTIMEZONE" && p.name === "TZID") {
-        tz.id = p.value.trim()
+        tz.id = p.value.trim().slice(0, 128)
       } else if (tzPart && (top === "STANDARD" || top === "DAYLIGHT")) {
         if (p.name === "DTSTART") tzPart.start = parseStamp(p.value, {})
         else if (p.name === "TZOFFSETFROM") tzPart.from = offsetMinutes(p.value)
@@ -399,7 +433,7 @@ function parse(text, opts) {
   } catch (e) { }
 
   // Moved or cancelled single occurrences: the master skips them.
-  var overridden = {}
+  var overridden = Object.create(null)
   for (var o = 0; o < vevents.length; o++) {
     var ov = vevents[o]
     if (ov.recurrenceId && ov.uid) {
@@ -415,19 +449,22 @@ function parse(text, opts) {
     var e = vevents[v]
     try {
       if (!e.start || !e.summary || e.status === "CANCELLED") continue
-      var occ = occurrences(e, zones, from, to)
+      budget.left -= 1 + e.rdates.length + e.exdates.length
+      var occ = occurrences(e, zones, from, to, budget)
+      if (budget.left < 0) return null
       var uid = e.uid || (e.summary + "|" + e.start.y + e.start.m + e.start.d)
-      for (var n = 0; n < occ.length; n++) {
+      var uidHash = hash(uid)
+      for (var n = 0; n < occ.length && guard < limit * 4; n++) {
         var oc = occ[n]
         if (!e.recurrenceId && overridden[uid + "|" + oc.key]) continue
         var days = oc.allDay ? oc.span : 1
-        for (var s = 0; s < days; s++) {
+        for (var s = 0; s < days && guard < limit * 4; s++) {
           var d = oc.allDay ? new Date(oc.y, oc.m - 1, oc.d + s) : new Date(oc.at)
           var at = d.getTime()
           if (at < from - DAY_MS || at > to) continue
           var iso = isoOf(d)
           var time = oc.allDay ? "" : pad2(d.getHours()) + ":" + pad2(d.getMinutes())
-          out.push({ id: "i" + hash(uid) + "-" + iso.replace(/-/g, "") + time.replace(":", ""),
+          out.push({ id: "i" + uidHash + "-" + iso.replace(/-/g, "") + time.replace(":", ""),
             date: iso, time: time, title: e.summary, repeat: "none", remind: null, source: "ics", _at: at })
           guard++
         }
@@ -449,7 +486,7 @@ function parse(text, opts) {
 }
 
 // Every time an event happens: { allDay, y, m, d, span, at, key }.
-function occurrences(e, zones, from, to) {
+function occurrences(e, zones, from, to, budget) {
   var st = e.start
   var span = 1
   if (st.allDay && e.end && e.end.allDay) {
@@ -479,7 +516,7 @@ function occurrences(e, zones, from, to) {
       if (until.allDay || st.allDay) return Date.UTC(day.y, day.m - 1, day.d) > (until.allDay ? until.w : Date.UTC(new Date(until.t).getUTCFullYear(), new Date(until.t).getUTCMonth(), new Date(until.t).getUTCDate()))
       return make(day).at > until.t
     }
-    var dates = expandDates(st, e.rrule, from - (MAX_SPAN_DAYS + 2) * DAY_MS, limitWall, untilFn)
+    var dates = expandDates(st, e.rrule, from - (MAX_SPAN_DAYS + 2) * DAY_MS, limitWall, untilFn, budget)
     for (var i = 0; i < dates.length; i++) list.push(make(dates[i]))
   } else {
     list.push(make(st))

@@ -11,15 +11,16 @@ Column {
   id: root
 
   required property var island
+  enabled: !island.captureDemo
   property string day: AgendaModel.isoDate(new Date())
 
   readonly property color textColor: palette.windowText
   readonly property color dimColor: Util.alpha(palette.windowText, 0.72)
   readonly property bool isToday: day === AgendaModel.isoDate(new Date())
-  readonly property var dayEvents: AgendaModel.eventsOn(island.allEvents, day)
+  readonly property var dayEvents: AgendaModel.eventsOn(island.displayEvents, day)
   readonly property var next: {
     var d = AgendaModel.parseDate(day) || new Date()
-    return AgendaModel.upcoming(island.allEvents, new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1), 7)
+    return AgendaModel.upcoming(island.displayEvents, new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1), 7)
   }
   // null: not editing; {} : a new event; an event: changing it.
   property var editing: null
@@ -185,7 +186,7 @@ Column {
   Column {
     width: parent.width
     spacing: Style.spacing.xs
-    visible: root.editing === null && root.isToday && root.island.omarchyReminders.length > 0
+    visible: !root.island.captureDemo && root.editing === null && root.isToday && root.island.omarchyReminders.length > 0
     Text {
       text: root.tr("ev_omarchyReminders")
       color: root.dimColor

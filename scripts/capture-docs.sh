@@ -1,13 +1,13 @@
 #!/bin/bash
-# Captures the README pictures of the island on workspace 9, with no personal data:
-# Do Not Disturb on, a made-up notification history and agenda, a demo track playing
+# Captures the README pictures of the island on workspace 9, using
+# synthetic notifications and agenda entries, a demo track playing
 # silently, and no World page (it shows the weather location).
 #
 # usage: scripts/capture-docs.sh <out-dir>
 # Leaves full-screen PNGs and a screen recording in <out-dir>; crop them afterwards.
 # Takes about 2 minutes. Don't touch the PC while it runs. On exit (also on error or
-# Ctrl+C) it puts back the notification history, theme, background, bar, island
-# language, Do Not Disturb, workspace and cursor, and removes the demo agenda.
+# Ctrl+C) it leaves demo mode and restores theme, background, bar, island
+# language, workspace and cursor. Use a clear workspace and review before sharing.
 #
 # Needs: grim, gpu-screen-recorder, ydotool (ydotoold running), ffmpeg, jq, mpv with
 # the mpris script, and an audio file in $TRACK (any music you may use).
@@ -18,16 +18,12 @@ mkdir -p -- "$OUT" || exit 1
 WS=9
 MON=$(hyprctl monitors -j | jq -r '.[0].name')
 IPC=(qs ipc -p /usr/share/omarchy/shell/shell.qml call)
-STATE=$HOME/.local/state/omarchy/island
-STORE=$STATE/notifications.json
-EVENTS=$STATE/events.json
 SHELL_JSON=$HOME/.config/omarchy/shell.json
 
-for c in grim gpu-screen-recorder ydotool ffmpeg jq mpv; do
+for c in grim gpu-screen-recorder ydotool ffmpeg jq mpv qs; do
   command -v $c >/dev/null || { echo "missing $c" >&2; exit 1; }
 done
 [[ -f $TRACK ]] || { echo "missing $TRACK" >&2; exit 1; }
-[[ -e $EVENTS ]] && { echo "$EVENTS exists; this script only writes a demo one when there is none" >&2; exit 1; }
 
 # State put back at the end.
 ORIG_THEME=$(omarchy theme current 2>/dev/null)
@@ -36,22 +32,11 @@ ORIG_BAR_BG=$(jq -r '.bar.background // "opaque"' "$SHELL_JSON")
 ORIG_BAR_POS=$(jq -r '.bar.position // "top"' "$SHELL_JSON")
 ORIG_WS=$(hyprctl activeworkspace -j | jq -r .id)
 ORIG_CUR=$(hyprctl cursorpos)
-ORIG_DND=$(omarchy-shell notifications isDnd 2>/dev/null || echo off)
 ORIG_LANG=$(jq -r '.. | objects | select(.id? == "simayon.notch") | .language // empty' "$SHELL_JSON" | head -1)
-RAW=$(mktemp -d) || exit 1
-HAD_STORE=0
-if [[ -f $STORE ]]; then
-  if ! cp -p -- "$STORE" "$RAW/notifications.json"; then
-    printf '%s\n' "Could not back up notification history; capture cancelled before changes." >&2
-    rm -rf -- "${RAW:?}"
-    exit 1
-  fi
-  HAD_STORE=1
-fi
+RAW=$(mktemp -d "${TMPDIR:-/tmp}/capture-XXXXXXXXXXXX") || exit 1
+TOKEN=${RAW##*/}
 REC_PID=
 MPV_PID=
-SWAPPED=0
-CREATED_EVENTS=0
 DESKTOP_CHANGED=0
 
 cursor_xy() { hyprctl cursorpos | tr -d ' ' | tr ',' ' '; }
@@ -75,12 +60,20 @@ move_to() { # move_to x y ms: eased move, corrected against the real position ea
 }
 click() { ydotool click 0xC0 >/dev/null 2>&1; }
 state() { "${IPC[@]}" island state | jq -r ".$1"; }
-wait_shell() {
-  for _ in $(seq 40); do "${IPC[@]}" island ping >/dev/null 2>&1 && return 0; sleep 0.5; done
-  echo "the shell did not come back" >&2; return 1
+guard_demo() {
+  if [[ $("${IPC[@]}" island captureStatus 2>/dev/null) != "$TOKEN" ]]; then
+    echo "Notch capture mode ended; unfinished captures were not exported." >&2
+    exit 1
+  fi
 }
-restart_shell() { omarchy restart shell >/dev/null 2>&1; wait_shell; sleep 3; }
-shot() { "${IPC[@]}" island open >/dev/null 2>&1; sleep 1.2; grim -o "$MON" "$OUT/$1.png"; echo "shot: $1"; }
+shot() {
+  "${IPC[@]}" island open >/dev/null 2>&1
+  sleep 1.2
+  guard_demo
+  grim -o "$MON" "$RAW/$1.png" || exit 1
+  guard_demo
+  echo "shot: $1"
+}
 page_shot() { "${IPC[@]}" island page "$1" >/dev/null 2>&1; shot "$2"; }
 
 set_lang() {
@@ -89,28 +82,10 @@ set_lang() {
 }
 
 restore() {
-  local keep_backup=0
   [[ -n $REC_PID ]] && kill -INT "$REC_PID" 2>/dev/null && wait "$REC_PID" 2>/dev/null
   [[ -n $MPV_PID ]] && kill "$MPV_PID" 2>/dev/null
-  # A newer agenda file may contain real edits. Remove only our unchanged demo.
-  if ((CREATED_EVENTS)) && cmp -s -- "$RAW/demo-events.json" "$EVENTS"; then
-    rm -f -- "${EVENTS:?}"
-  fi
+  "${IPC[@]}" island captureStop "$TOKEN" >/dev/null 2>&1
   if ((!DESKTOP_CHANGED)); then rm -rf -- "${RAW:?}"; return; fi
-  "${IPC[@]}" island close >/dev/null 2>&1
-  if ((SWAPPED)); then
-    # The shell only writes the history a moment after a change; nothing changes now.
-    if ((HAD_STORE)); then
-      if ! cp -p -- "$RAW/notifications.json" "$STORE"; then
-        keep_backup=1
-        printf 'Could not restore notification history; recovery copy kept at %s\n' "$RAW/notifications.json" >&2
-      fi
-    else
-      rm -f -- "${STORE:?}"
-    fi
-    restart_shell
-  fi
-  omarchy-shell notifications setDnd "${ORIG_DND:-off}" >/dev/null 2>&1
   if [[ -n $ORIG_LANG ]]; then
     omarchy bar set simayon.notch language "$(jq -n --arg v "$ORIG_LANG" '$v')" --json >/dev/null 2>&1
   else
@@ -128,49 +103,23 @@ restore() {
   hyprctl dispatch "hl.dsp.focus({ workspace = \"$ORIG_WS\" })" >/dev/null
   read -r ox oy <<<"$(tr -d ' ' <<<"$ORIG_CUR" | tr ',' ' ')"
   move_to "$ox" "$oy" 300
-  if ((!keep_backup)); then rm -rf -- "${RAW:?}"; fi
-  echo "restored: theme $ORIG_THEME, background $ORIG_BG, bar $ORIG_BAR_POS/$ORIG_BAR_BG, workspace $ORIG_WS, dnd ${ORIG_DND:-off}, language ${ORIG_LANG:-auto}"
+  rm -rf -- "${RAW:?}"
+  echo "restored: theme $ORIG_THEME, background $ORIG_BG, bar $ORIG_BAR_POS/$ORIG_BAR_BG, workspace $ORIG_WS, language ${ORIG_LANG:-auto}"
 }
 trap restore EXIT
 trap 'exit 130' INT TERM
 
-# --- made-up data -----------------------------------------------------------
-now=$(date +%s%3N)
-min=60000
-jq -n --argjson now "$now" --argjson m "$min" '{version: 1, rows: [
-  {app: "Messages", appIcon: "internet-chat", summary: "Sam", body: "Lunch at 1? The new place on 5th.", time: ($now - 2*$m), read: false, urgency: 1},
-  {app: "Mail", appIcon: "mail-unread", summary: "Weekly report", body: "The draft is ready for review.", time: ($now - 14*$m), read: false, urgency: 1},
-  {app: "Calendar", appIcon: "x-office-calendar", summary: "Design review", body: "Starts in 15 minutes", time: ($now - 41*$m), read: true, urgency: 1},
-  {app: "Updates", appIcon: "system-software-update", summary: "Updates available", body: "12 packages can be updated.", time: ($now - 95*$m), read: true, urgency: 1}
-] | map(. + {iconFile: "", desktopEntry: "", link: ""})}' >"$RAW/demo-store.json" || exit 1
-
-d() { date -d "$1" +%F; }
-jq -n --arg t0 "$(d today)" --arg t1 "$(d tomorrow)" --arg t3 "$(d '+3 days')" --arg t6 "$(d '+6 days')" '{version: 1, events: [
-  {id: "demo1", date: $t0, time: "16:30", title: "Design review", repeat: "none", remind: null},
-  {id: "demo2", date: $t1, time: "09:00", title: "Team sync", repeat: "weekly", remind: null},
-  {id: "demo3", date: $t1, time: "13:00", title: "Lunch with Sam", repeat: "none", remind: null},
-  {id: "demo4", date: $t3, time: "", title: "Release day", repeat: "none", remind: null},
-  {id: "demo5", date: $t6, time: "19:00", title: "Concert", repeat: "none", remind: null}
-]}' >"$RAW/demo-events.json" || exit 1
-
 ffmpeg -loglevel error -y -i "$TRACK" -t 50 -c copy -metadata title="Limit 70" -metadata artist="Kevin MacLeod" "$RAW/track.m4a" || exit 1
 
-# --- setup ------------------------------------------------------------------
-mkdir -p -- "$STATE" || exit 1
-if ! (set -o noclobber; cat -- "$RAW/demo-events.json" >"$EVENTS"); then
-  echo "Could not create a demo agenda without overwriting an existing file." >&2
+if [[ $("${IPC[@]}" island captureStart "$TOKEN" 2>/dev/null) != "$TOKEN" ]]; then
+  echo "Capture needs the current Notch build with its notification service active." >&2
   exit 1
 fi
-CREATED_EVENTS=1
+guard_demo
 DESKTOP_CHANGED=1
-omarchy-shell notifications setDnd on >/dev/null 2>&1
 hyprctl dispatch "hl.dsp.focus({ workspace = \"$WS\" })" >/dev/null
 sleep 0.5
 move_to 1340 640 300
-SWAPPED=1
-cp -- "$RAW/demo-store.json" "$STORE" && chmod 600 "$STORE" || exit 1
-restart_shell || exit 1
-omarchy-shell notifications setDnd on >/dev/null 2>&1
 omarchy bar position top >/dev/null 2>&1
 omarchy bar background glassy >/dev/null 2>&1
 omarchy theme set cupertino >/dev/null 2>&1
@@ -183,17 +132,21 @@ sleep 4
 
 # --- stills (top bar) -------------------------------------------------------
 "${IPC[@]}" island peek >/dev/null 2>&1; sleep 1.5
-grim -o "$MON" "$OUT/peek.png"; echo "shot: peek"
+guard_demo
+grim -o "$MON" "$RAW/peek.png" || exit 1
+guard_demo
+echo "shot: peek"
 sleep 3
 page_shot home home
 page_shot calendar calendar
 page_shot notifications notifications
-page_shot settings settings
+page_shot settings:look settings
 "${IPC[@]}" island close >/dev/null 2>&1; sleep 1
 
 # --- recording: peek, open from the clock, walk the tabs ---------------------
 "${IPC[@]}" island page home >/dev/null 2>&1; sleep 0.3; "${IPC[@]}" island close >/dev/null 2>&1; sleep 1
-gpu-screen-recorder -w "$MON" -f 60 -fm cfr -k h264 -q very_high -cursor yes -o "$OUT/demo.mp4" >"$RAW/gsr.log" 2>&1 &
+guard_demo
+gpu-screen-recorder -w "$MON" -f 60 -fm cfr -k h264 -q very_high -cursor yes -o "$RAW/demo.mp4" >"$RAW/gsr.log" 2>&1 &
 REC_PID=$!
 sleep 1.5
 "${IPC[@]}" island peek >/dev/null 2>&1
@@ -211,6 +164,8 @@ move_to 1340 640 700
 "${IPC[@]}" island close >/dev/null 2>&1
 sleep 1.5
 kill -INT "$REC_PID" 2>/dev/null; wait "$REC_PID" 2>/dev/null; REC_PID=
+guard_demo
+[[ -s $RAW/demo.mp4 ]] || { echo "Recording failed." >&2; exit 1; }
 echo "recorded: demo.mp4"
 
 # --- side and bottom bars ---------------------------------------------------
@@ -219,3 +174,7 @@ for pos in left bottom; do
   page_shot home "bar-$pos"
   "${IPC[@]}" island close >/dev/null 2>&1; sleep 0.8
 done
+
+# If the shell restarted or demo mode expired, never publish staged media.
+guard_demo
+mv -- "$RAW"/*.png "$RAW/demo.mp4" "$OUT/" || exit 1

@@ -126,7 +126,7 @@ Column {
   // click goes to the notifications page.
   Column {
     id: recent
-    readonly property var rows: root.island.notify ? root.island.notify.liveRows : []
+    readonly property var rows: !root.island.captureDemo && root.island.notify ? root.island.notify.liveRows : []
     visible: root.island.notificationsLive && rows.length > 0
     width: parent.width
     spacing: Style.spacing.xs

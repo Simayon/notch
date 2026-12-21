@@ -16,12 +16,12 @@ const localLabel = time => {
   return Agenda.isoDate(d) + " " + [d.getHours(), d.getMinutes()].map(n => String(n).padStart(2, "0")).join(":")
 }
 const labels = events => Array.from(events, e => e.date + " " + e.time)
-const between = (s, from, to) => Ics.parse(s, { from, to })
+const between = (s, from, to, localProbes) => Ics.parse(s, { from, to }, localProbes)
 
 test("RDATE preserves its own time and zone", () => {
   const s = calendar("DTSTART:20261219T090000Z", "RDATE:20261220T170000Z",
-    "RDATE;TZID=Asia/Kolkata:20261221T180000") + "X-ISLAND-TZ2:Asia/Kolkata;+0530\n"
-  assert.deepEqual(labels(between(s, "2026-12-18", "2026-12-23")), [
+    "RDATE;TZID=Asia/Kolkata:20261221T180000")
+  assert.deepEqual(labels(between(s, "2026-12-18", "2026-12-23", "X-ISLAND-TZ2:Asia/Kolkata;+0530")), [
     "2026-12-19T09:00Z", "2026-12-20T17:00Z", "2026-12-21T12:30Z"
   ].map(localLabel))
 })
@@ -49,8 +49,8 @@ test("DST transitions use the exact offset; gaps and repeated times use the earl
     ["20261101T013000", "2026-11-01T05:30Z"],
     ["20261101T090000", "2026-11-01T14:00Z"]
   ]) {
-    const s = calendar("DTSTART;TZID=America/New_York:" + wall) + transitions
-    assert.deepEqual(labels(between(s, "2026-01-01", "2026-12-31")), [localLabel(utc)])
+    const s = calendar("DTSTART;TZID=America/New_York:" + wall)
+    assert.deepEqual(labels(between(s, "2026-01-01", "2026-12-31", transitions)), [localLabel(utc)])
   }
 })
 
@@ -78,9 +78,34 @@ test("ICS helper emits transitions and rejects failed remote refresh without par
     const env = { ...process.env, PATH: root + ":" + process.env.PATH, XDG_RUNTIME_DIR: root }
     const good = spawnSync("bash", [helper, file], { env, encoding: "utf8" })
     assert.equal(good.status, 0, good.stderr)
-    assert.match(good.stdout, /X-ISLAND-TZ2:America\/New_York;/)
+    assert.match(good.stdout, /^ISLAND-ICS-1\nX-ISLAND-TZ2:America\/New_York;/)
+    assert.match(good.stdout, /\n\nBEGIN:VCALENDAR/)
+    const opts = { from: "2026-03-07", to: "2026-03-10" }
+    assert.deepEqual(labels(Ics.parseFetch(good.stdout, opts)), [localLabel("2026-03-08T13:00Z")])
+    assert.equal(Ics.parseFetch("not a loader response", opts), null)
     const failed = spawnSync("bash", [helper, file, "https://example.invalid/private.ics"], { env, encoding: "utf8" })
     assert.equal(failed.status, 1)
     assert.equal(failed.stdout, "")
   } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test("probe metadata is supplied separately from calendar properties", () => {
+  const s = calendar("DTSTART;TZID=Asia/Kolkata:20261221T180000", "X-COLOR:green")
+  const opts = { from: "2026-12-20", to: "2026-12-23" }
+  const withProbe = Ics.parseFetch("ISLAND-ICS-1\nX-ISLAND-TZ2:Asia/Kolkata;+0530\n\n" + s, opts)
+  const noProbe = Ics.parseFetch("ISLAND-ICS-1\n\n" + s, opts)
+  assert.deepEqual(labels(withProbe), [localLabel("2026-12-21T12:30Z")])
+  assert.deepEqual(labels(noProbe), [localLabel(new Date(2026, 11, 21, 18, 0))])
+})
+
+test("recurrence expansion shares a finite work budget", () => {
+  const start = Ics.parseStamp("20261221T090000Z", {})
+  const rule = Ics.parseRule("FREQ=DAILY;COUNT=2")
+  const from = Date.UTC(2026, 11, 21)
+  const to = Date.UTC(2026, 11, 25)
+  const budget = { left: 4 }
+  assert.equal(Ics.expandDates(start, rule, from, to, () => false, budget).length, 2)
+  assert.equal(budget.left, 0)
+  assert.equal(Ics.expandDates(start, rule, from, to, () => false, budget).length, 0)
+  assert.ok(budget.left < 0)
 })

@@ -284,7 +284,7 @@ Item {
     if (!Object.keys(keys).length) return
     setRows(rows.map(r => !r.read && keys[r.key] ? Object.assign({}, r, { read: true }) : r))
   }
-  readonly property bool reading: island.isOpen && island.page === "notifications"
+  readonly property bool reading: !island.captureDemo && island.isOpen && island.page === "notifications"
   onReadingChanged: if (!reading) finishReading()
 
   function markAllRead() {
