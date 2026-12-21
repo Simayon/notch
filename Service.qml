@@ -44,6 +44,7 @@ Item {
   function hoverPanel(screen) { return ownership.enterHover(screen, wantsKeyboard) }
   function leavePanel(screen) { ownership.leaveHover(screen) }
   signal panelCloseRequested()
+  signal cornerPanelRequested(string screen)
   function closePanel() {
     panelCloseRequested()
     ownership.close()
@@ -634,11 +635,13 @@ Item {
 
   // Opens the island on `name`, or closes it if it's already up there.
   function openOn(name, screen, anchor) {
+    if (!pages.includes(name)) return false
     if (pinned && page === name && (!anchor || openAnchor === anchor)
         && (!monitorTargets.includes(screen) || panelScreen === screen)) {
       pinned = false
       return true
     }
+    if (anchor === "corner") cornerPanelRequested(screen)
     if (anchor) openAnchor = anchor
     ownership.pinAt(screen)
     showPage(name)

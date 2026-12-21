@@ -55,11 +55,14 @@ test("only Sideways and Drop-down are offered and the old down preference migrat
 
 test("a fixed corner does not move the main clock panel or its resting face", () => {
   const g = load("IslandGeometry.js")
-  assert.equal(g.panelAtCorner(true, "closed", "clock"), false)
-  assert.equal(g.panelAtCorner(true, "open", "clock"), false)
-  assert.equal(g.panelAtCorner(true, "open", "corner"), true)
-  assert.equal(g.panelAtCorner(true, "peek", "clock"), true)
-  assert.equal(g.panelAtCorner(false, "open", "corner"), false)
+  assert.equal(g.panelAtCorner(true, true, "closed", "clock"), false)
+  assert.equal(g.panelAtCorner(true, true, "open", "clock"), false)
+  assert.equal(g.panelAtCorner(true, true, "open", "corner"), true)
+  assert.equal(g.panelAtCorner(true, false, "open", "corner"), true)
+  assert.equal(g.panelAtCorner(true, false, "open", "clock"), false)
+  assert.equal(g.panelAtCorner(true, true, "peek", "clock"), true)
+  assert.equal(g.panelAtCorner(true, false, "peek", "clock"), false)
+  assert.equal(g.panelAtCorner(false, false, "open", "corner"), false)
 })
 
 test("corner lyrics leave room for the droplet while the card grows in place", () => {
@@ -131,4 +134,20 @@ test("a levitating hat makes room without pushing the droplet off-screen", () =>
   assert.equal(lowerCornerForHat(1010, 46, 1080, 0, 0), 1010)
   assert.equal(prefs.normalize({agentHatStyle:"angel-ring"}).agentHatStyle, "angel-ring")
   assert.equal(prefs.normalize({}).agentHatStyle, "agent")
+})
+
+test("corner panel grows inwards from the actual pill in all four corners", () => {
+  const g = load("IslandGeometry.js")
+  for (const edge of ["top", "bottom"]) {
+    for (const corner of ["top-left", "top-right", "bottom-left", "bottom-right"]) {
+      const left = corner.endsWith("-left"), bottom = corner.startsWith("bottom-")
+      const pill = g.cornerBox(corner, edge, 1920, 1080, 52, 56, 13, 18, 35)
+      const first = g.cornerPanelBox(pill, left, bottom, 1920, 1080, 52, 56)
+      const expanded = g.cornerPanelBox(pill, left, bottom, 1920, 1080, 420, 300)
+      assert.equal(first.x, pill.x)
+      assert.equal(first.y, pill.y)
+      assert.equal(left ? expanded.x : expanded.x + expanded.width, left ? pill.x : pill.x + pill.width)
+      assert.equal(bottom ? expanded.y + expanded.height : expanded.y, bottom ? pill.y + pill.height : pill.y)
+    }
+  }
 })

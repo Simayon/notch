@@ -130,10 +130,17 @@ PanelWindow {
   readonly property bool cornerBottom: fixedCorner ? selectedCorner.startsWith("bottom-") : edge === "bottom"
   readonly property bool cornerLeft: fixedCorner && selectedCorner.endsWith("-left")
   // Fixed placement is for the corner widget, not the main clock panel.
-  readonly property bool cornerBody: !lyricsSurface && IslandGeometry.panelAtCorner(fixedCorner && corner, mode, island.openAnchor)
+  readonly property bool cornerBody: !lyricsSurface && (IslandGeometry.panelAtCorner(corner, fixedCorner, mode, island.openAnchor)
+    || (corner && mode === "closed" && cornerPanelSeed !== null && body.width > 0.5 && body.height > 0.5))
   readonly property bool bodyVertical: vertical && !cornerBody && !lyricsSurface
   readonly property bool bodyBottom: lyricsSurface && corner ? (!pushLyrics && (stackedLyrics ? !cornerBottom : cornerBottom))
     : cornerBody ? cornerBottom : edge === "bottom"
+  property var cornerPanelSeed: null
+  function cornerPanelBox(w, h) {
+    return cornerPanelSeed
+      ? IslandGeometry.cornerPanelBox(cornerPanelSeed, cornerLeft, cornerBottom, width, height, w, h)
+      : atCorner(w, h, lyricsInset)
+  }
   readonly property real cornerMarginX: (triangleCorner ? 0 : Style.space(9)) + Style.space(island.cfg.cornerMarginX ?? 0)
   readonly property real cornerMarginY: (triangleCorner ? 0 : Style.space(4) + gap) + Style.space(island.cfg.cornerMarginY ?? 0)
   readonly property real lyricsGap: Style.space(10)
@@ -269,6 +276,14 @@ PanelWindow {
   function endHover() { island.leavePanel(screenName) }
   Connections {
     target: win.island
+    function onOpenAnchorChanged() {
+      if (win.island.openAnchor !== "corner" && win.expanded) win.cornerPanelSeed = null
+    }
+    function onCornerPanelRequested(screen) {
+      if (screen !== win.screenName || !win.cornerShow || !lyricPill.visible) return
+      win.cornerPanelSeed = { x: lyricPill.x, y: lyricPill.y, width: lyricPill.width, height: lyricPill.height }
+      if (win.morph && win.mode !== "open") body.seedFromCorner(win.cornerPanelSeed)
+    }
     function onPanelCloseRequested() {
       enterTimer.stop()
       leaveTimer.stop()
@@ -379,6 +394,7 @@ PanelWindow {
     + (compact && !cornerGlanceShown ? targetHeight : 0) + (notchShown ? notchDepth : 0)
   onModeChanged: {
     if (mode !== "open") lyricsExpanded = false
+    if (mode === "peek" || (mode === "open" && island.openAnchor !== "corner")) cornerPanelSeed = null
     if (mode === "open" && !lyricsExpanded) keepOpen = true
     else if (mode === "peek") keepPeek = true
     if (mode !== "open") openRelease.restart()
@@ -604,7 +620,7 @@ PanelWindow {
     readonly property var lyricRect: win.lyricsSurface ? win.lyricsBox(Math.ceil(win.targetWidth), Math.ceil(win.targetHeight)) : null
     readonly property var r: lyricRect
       ? ({ x: lyricRect.x, y: lyricRect.y, width: Math.ceil(win.targetWidth), height: Math.ceil(win.targetHeight) })
-      : win.cornerBody ? win.atCorner(active ? Math.ceil(win.targetWidth) : 0, active ? Math.ceil(win.targetHeight) : 0, win.lyricsInset)
+      : win.cornerBody ? win.cornerPanelBox(active ? Math.ceil(win.targetWidth) : 0, active ? Math.ceil(win.targetHeight) : 0)
       : win.place(win.bodyCenter - len / 2, len, win.barSize, active ? win.gap + Math.ceil(win.targetAcross) : 0)
     x: r.x; y: r.y; width: r.width; height: r.height
   }
@@ -1168,6 +1184,12 @@ PanelWindow {
         position = goal + offset
       }
     }
+    function seedFromCorner(box) {
+      horizontal.position = box.width
+      horizontal.velocity = 0
+      heightAxis.position = box.height
+      heightAxis.velocity = 0
+    }
     Axis { id: horizontal; goal: win.targetWidth }
     Axis { id: heightAxis; goal: win.targetHeight }
     readonly property bool closing: win.mode === "closed"
@@ -1175,6 +1197,7 @@ PanelWindow {
     readonly property real rate: (osdMotion ? 43 : closing ? 49 : 46) * (win.soft ? 0.9 : 1)
     readonly property bool resizing: animated && (horizontal.moving || heightAxis.moving)
     readonly property bool animated: win.morph
+    onResizingChanged: if (!resizing && win.mode === "closed") win.cornerPanelSeed = null
     onAnimatedChanged: if (horizontal && heightAxis) { horizontal.settle(); heightAxis.settle() }
     Component.onCompleted: { horizontal.settle(); heightAxis.settle() }
     FrameAnimation {
@@ -1192,7 +1215,7 @@ PanelWindow {
     readonly property real across: win.bodyVertical ? width : height
     readonly property real inset: win.barSize + win.gap
     readonly property var fixedRect: win.lyricsSurface ? win.lyricsBox(width, height)
-      : win.cornerBody ? win.atCorner(width, height, win.lyricsInset) : null
+      : win.cornerBody ? win.cornerPanelBox(width, height) : null
     x: fixedRect ? fixedRect.x : !win.vertical ? win.bodyCenter - width / 2 : win.edge === "right" ? win.width - inset - width : inset
     y: fixedRect ? fixedRect.y : win.vertical ? win.bodyCenter - height / 2 : win.edge === "bottom" ? win.height - inset - height : inset
 

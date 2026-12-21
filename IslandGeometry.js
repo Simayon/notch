@@ -67,9 +67,19 @@ function cornerLabelBox(x, y, w, h, areaW, areaH, labelW, labelH, inset, stacked
     y: Math.round(clamp(labelY, 0, areaH - labelH)), width: width }
 }
 
-// Clock-triggered pages keep their bar anchor even with a fixed corner.
-function panelAtCorner(fixedCorner, mode, openAnchor) {
-  return fixedCorner && (mode === "peek" || (mode === "open" && openAnchor === "corner"))
+// Explicit corner clicks use the droplet even in Auto; passive peeks retain
+// their existing fixed-corner behavior.
+function panelAtCorner(corner, fixedCorner, mode, openAnchor) {
+  return corner && (mode === "open" ? openAnchor === "corner" : mode === "peek" && fixedCorner)
+}
+
+// Keep the two screen-facing edges of the clicked pill fixed while growing
+// inward. Clamp to the screen if the requested card is larger than the room.
+function cornerPanelBox(pill, left, bottom, areaW, areaH, w, h) {
+  var x = left ? pill.x : pill.x + pill.width - w
+  var y = bottom ? pill.y + pill.height - h : pill.y
+  return { x: Math.max(0, Math.min(areaW - w, x)),
+    y: Math.max(0, Math.min(areaH - h, y)), width: w, height: h }
 }
 
 // On a bottom corner, reserve the larger of the open-player and open-menu
