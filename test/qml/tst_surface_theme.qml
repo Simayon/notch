@@ -62,6 +62,23 @@ Item {
       theme.systemInk = "#1e1912"
       theme.mode = "bar"
     }
+    function test_frosted_backdrop_preserves_clear_glass_and_user_opacity() {
+      theme.mode = "liquid-glass"
+      const regular = theme.panel.a
+      theme.frostedBackdrop = true
+      verify(theme.panel.a > 0.15 && theme.panel.a < 0.42)
+      verify(theme.panel.a < regular)
+      verify(theme.rimReflection < theme.rim)
+      verify(theme.pill.a < 0.02)
+      theme.liquidTransparency = 45
+      verify(Math.abs(theme.panel.a - 0.55) < 0.01)
+      theme.liquidLegibility = false
+      compare(theme.panel, theme.pill)
+      theme.frostedBackdrop = false
+      theme.liquidLegibility = true
+      theme.liquidTransparency = 100
+      theme.mode = "bar"
+    }
     function test_live_switch_and_inherited_contrast() {
       compare(theme.panel, Qt.color("#fff5eb"))
       compare(child.item.color, Qt.color("#1e1912"))

@@ -10,8 +10,10 @@ QtObject {
   property int liquidTransparency: 100
   property int liquidRim: 65
   property bool liquidLegibility: true
+  property bool frostedBackdrop: false
   readonly property bool liquid: mode === "liquid-glass"
   readonly property real rim: liquid ? liquidRim / 100 : 0
+  readonly property real rimReflection: rim * (frostedBackdrop ? 0.65 : 1)
   readonly property real glassAlpha: Math.max(0.01, 1 - glassTransparency / 100)
   // Keep a tiny alpha so layer blur can still distinguish the lens from empty space.
   readonly property real liquidAlpha: Math.max(0.01, 1 - liquidTransparency / 100)
@@ -29,9 +31,14 @@ QtObject {
     const lift = neutral * 0.65
     return Qt.rgba(lift + base.r * 0.35, lift + base.g * 0.35, lift + base.b * 0.35, 1)
   }
+  readonly property real contrastTint: liquid && liquidLegibility ? readableAlpha(0, liquidTint) : 0
+  // Let a blurred backdrop lend the glass its color. Without blur, keep
+  // the stronger readability tint because the background retains detail.
+  readonly property real panelTint: Math.max(liquidAlpha,
+    frostedBackdrop ? contrastTint * 0.56 : contrastTint)
   readonly property color panel: liquid
     ? Qt.rgba(liquidTint.r, liquidTint.g, liquidTint.b,
-      liquidLegibility ? readableAlpha(liquidAlpha, liquidTint) : liquidAlpha)
+      panelTint)
     : glass ? tint(glassAlpha + (1 - glassAlpha) / 3) : translucent ? tint(Math.min(base.a, 0.88)) : base
   readonly property color pill: liquid ? tint(liquidAlpha) : glass ? tint(glassAlpha) : panel
 

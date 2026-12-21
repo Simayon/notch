@@ -24,7 +24,7 @@ PanelWindow {
 
   function focusLayout() {
     return { screen: screenName, mode: mode, configuredCorner: configuredCorner,
-      theme: { mode: theme.mode, panel: String(theme.panel), panelAlpha: theme.panel.a, pillAlpha: theme.pill.a, rim: theme.rim, ink: String(theme.ink),
+      theme: { mode: theme.mode, panel: String(theme.panel), panelAlpha: theme.panel.a, pillAlpha: theme.pill.a, rim: theme.rim, frosted: theme.frostedBackdrop, ink: String(theme.ink),
         faceInk: String(glance.palette.windowText), menuInk: String(statusLoader.item?.ink ?? "") },
       cornerPosition: island.cfg.cornerPosition, cornerBottom: cornerBottom,
       effectiveCorner: selectedCorner, dropletStyle: glance.look,
@@ -91,6 +91,7 @@ PanelWindow {
     liquidTransparency: win.island.cfg.liquidTransparency ?? 100
     liquidRim: win.island.cfg.liquidRim ?? 65
     liquidLegibility: win.island.cfg.liquidLegibility !== false
+    frostedBackdrop: liquid && win.island.wantsBlur
   }
   // One palette follows the visual tree of the layer window, including loaders
   // reparented between the bar and the floating corner pill.
@@ -98,7 +99,7 @@ PanelWindow {
   Binding { target: win.contentItem.palette; property: "window"; value: theme.base }
   readonly property color surface: compact ? theme.pill : theme.panel
   readonly property color shellStroke: Commons.Color.composed("island.border", "island.border-alpha",
-    theme.liquid ? "white" : theme.ink, theme.liquid ? theme.rim * 0.19 : theme.base.hslLightness > 0.5 ? 0.16 : 0.08)
+    theme.liquid ? "white" : theme.ink, theme.liquid ? theme.rimReflection * 0.19 : theme.base.hslLightness > 0.5 ? 0.16 : 0.08)
   readonly property real shellStrokeWidth: Number(Commons.Color.pick("island.border-width", "1"))
   readonly property int openWidth: MediaModel.fitWidth(island.openWidth,
     screen ? screen.width - (vertical ? barSize : 0) : 1920, Style.space(100) / 100,
@@ -745,7 +746,7 @@ PanelWindow {
         active: parent.visible && theme.liquid && theme.rim > 0
         sourceComponent: GlassRim {
           radius: Math.min(width / 2, height / 2, win.radius)
-          intensity: theme.rim
+          intensity: theme.rimReflection
         }
       }
     }
@@ -915,7 +916,7 @@ PanelWindow {
     width: glance.implicitWidth; height: glance.implicitHeight
     active: dockLens.visible && !dockLens.timerActive && theme.liquid && theme.rim > 0
     opacity: dockLens.opacity
-    sourceComponent: GlassRim { radius: height / 2; intensity: theme.rim }
+    sourceComponent: GlassRim { radius: height / 2; intensity: theme.rimReflection }
   }
 
   Rectangle {
@@ -1129,7 +1130,7 @@ PanelWindow {
       opacity: lyricPill.baseOpacity
       sourceComponent: GlassRim {
         radius: lyricPill.radius
-        intensity: theme.rim
+        intensity: theme.rimReflection
         // The native border stays visible while moving. Only rebuild the
         // decorative gradient geometry for the final size.
         resizing: expandMotion.running || volumeMotion.running || batteryMotion.running
@@ -1250,7 +1251,7 @@ PanelWindow {
         active: parent.visible && theme.liquid && theme.rim > 0
         sourceComponent: GlassRim {
           radius: Math.min(width / 2, height / 2, win.radius)
-          intensity: theme.rim
+          intensity: theme.rimReflection
           resizing: body.resizing
         }
       }
